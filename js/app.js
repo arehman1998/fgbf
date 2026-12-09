@@ -129,6 +129,12 @@
     $("#period").innerHTML = `<span><b>${esc(d.period.id)}</b> · ${esc(d.period.label)} · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;
     $("#pstatus").innerHTML = statusBadge(d.period.status);
     $("#note").textContent = d.source;
+    if (C.snapshot) {
+      const b = document.createElement("p");
+      b.className = "snapshot"; b.setAttribute("role", "note");
+      b.innerHTML = `<b>Snapshot, not live.</b> Scores are frozen as of ${esc(etTime(d.updatedAt))} and won't change until live updates are switched on. Check the league sheet for the latest.`;
+      $(".periodbar").after(b);
+    }
     window.addEventListener("hashchange", route);
     route();
   }

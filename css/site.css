@@ -106,3 +106,6 @@ h3.day:first-of-type{border-top:0;padding-top:0;margin-top:10px}
 .tbd{color:var(--mute);font-weight:500}.tbd .pro{width:34px;height:34px;font-size:13px}
 .lockline{margin:12px 0 4px;padding:10px 12px;border-radius:10px;background:light-dark(#fff4e5,#2a1f10);color:light-dark(#6b3d00,#ffd8a1);font-size:14px}
 .series.slim{padding:8px 0;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.series.slim .when{margin:0}.series.slim .sline{font-size:13px}
+
+.snapshot{margin:8px 0 0;padding:8px 10px;border-radius:6px;background:#3a2a00;border:1px solid #c99a00;color:#ffe9a8;font-size:13px;line-height:1.35}
+.snapshot b{color:#fff}
