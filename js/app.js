@@ -105,6 +105,36 @@
       <div class="rgrid">${order.map(card).join("")}</div></section>`;
   }
 
+  // Season averages from the sheet's average2.0 tab. Sorting and filtering only reorder what the sheet gives.
+  let statSort = "avg", statTeam = "";
+  function statsView() {
+    $("#picker").innerHTML = "";
+    const owner = name => { const l = D.lineups.find(l => [...l.starters, ...(l.bench || [])].some(p => p.player.toLowerCase() === name.toLowerCase()));
+      return l ? team(l.teamId) : null; };
+    const teamsList = [...new Set(D.stats.map(p => p.proTeam).filter(Boolean))].sort();
+    const by = { avg: (a, b) => (b.avg ?? -1) - (a.avg ?? -1), win: (a, b) => (b.win ?? -1) - (a.win ?? -1),
+      loss: (a, b) => (b.loss ?? -1) - (a.loss ?? -1), name: (a, b) => a.player.localeCompare(b.player) };
+    const list = D.stats.filter(p => !statTeam || p.proTeam === statTeam).sort(by[statSort]);
+    const cell = (label, v) => v == null ? "" : `<span class="kv"><span>${label}</span><b>${pts(v)}</b></span>`;
+    const rows = list.map((p, i) => { const r = roleCls(p.role), o = owner(p.player);
+      return `<details class="srow"><summary>
+        <span class="sn">${statSort === "name" ? "" : i + 1}</span>${proBadge(p.proTeam, p.proTeamLogo)}
+        <span class="who"><span class="nm ${r}">${esc(p.player)}</span>
+          <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${o ? `<span>${tname(o)}</span>` : `<span>Free agent or unrostered</span>`}</span></span>
+        <span class="savg"><b>${pts(p.avg)}</b><span>avg</span></span></summary>
+        <div class="sdet"><div class="kvs">${cell("Win", p.win)}${cell("Loss", p.loss)}${cell("S1", p.s1)}${cell("S2", p.s2)}${cell("S3", p.s3)}${cell("S4+", p.s4)}${cell("Online", p.online)}${cell("LAN", p.lan)}</div>
+          ${p.series && p.series.length ? `<h4>Series</h4><ul class="chipsx">${p.series.map(x => `<li>${proBadge(x.opp, x.oppLogo)}<span>${x.opp ? "vs " + esc(x.opp) : "Series"}${x.periodId ? ` · ${esc(x.periodId)}` : ""}</span><b>${pts(x.score)}</b></li>`).join("")}</ul>` : ""}
+        </div></details>`; }).join("");
+    return `<section aria-labelledby="stt"><div class="mhead"><h2 id="stt">Stats</h2><span class="sub">Season averages</span></div>
+      <p class="fine top">Per-series fantasy points averaged over the season, straight from the league sheet. It updates after each day's matches. Tap a player for splits and every series.</p>
+      <div class="sctl"><label>Pro team <select id="st-team"><option value="">All teams</option>${teamsList.map(t => `<option${t === statTeam ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
+        <div class="seg" role="group" aria-label="Sort by">${[["avg", "Avg"], ["win", "Win"], ["loss", "Loss"], ["name", "Name"]].map(([k, l]) =>
+          `<button type="button" data-sort="${k}" aria-pressed="${k === statSort}">${l}</button>`).join("")}</div></div>
+      ${list.length ? `<div class="slist">${rows}</div>` : `<p class="empty">No stats in the feed yet.</p>`}</section>`;
+  }
+  document.addEventListener("change", e => { if (e.target.id === "st-team") { statTeam = e.target.value; route(); } });
+  document.addEventListener("click", e => { const b = e.target.closest("[data-sort]"); if (b) { statSort = b.dataset.sort; route(); } });
+
   function leagueView() {
     $("#picker").innerHTML = "";
     let h = `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
@@ -153,11 +183,11 @@
 
   function route() {
     const k = location.hash.slice(1) || D.teams[0].id;
-    const tab = ["league", "schedule", "rosters"].includes(k) ? k : "team";
+    const tab = ["league", "schedule", "rosters", "stats"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
     document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
     if (tab === "team") $('.tabs a[data-tab=team]').href = "#" + (team(k) ? k : D.teams[0].id);
-    $("#view").innerHTML = tab === "league" ? leagueView() : tab === "rosters" ? rostersView() : tab === "schedule" ? scheduleView() : teamView(k);
+    $("#view").innerHTML = tab === "league" ? leagueView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : teamView(k);
   }
 
   function paint(d) {

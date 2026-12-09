@@ -7,9 +7,11 @@
  * workbook, has no triggers and runs only when someone loads the site.
  *
  * Tabs read: Lineup Center, Standings 2.0, List2.0 (roles), Matchup Center
- * (player → pro team), FGBF Status (slate and next period). Nothing else.
- * Never read: Commissioner Waivers, Private Lineups, Season Setup, Roster Log,
- * Copy of average2.0, owner emails, waiver responses.
+ * (player → pro team), FGBF Status (slate and next period), average2.0 (season
+ * stats, approved 2026-12-09) and Season Setup A29:A44 (pro team names only, to
+ * name the logo cells in average2.0). Nothing else.
+ * Never read: Commissioner Waivers, Private Lineups, Roster Log, Copy of
+ * average2.0, owner emails, waiver responses.
  *
  * Setup: Project Settings → Script properties → add SHEET_ID = <workbook id>.
  */
@@ -41,10 +43,14 @@ function buildFeed() {
   var proRows = read("'Matchup Center'!J2:K200");
   var status = read("'FGBF Status'!A1:D60");
 
+  var avgRange = ss.getRange("'average2.0'!A1:CG220");
+  var avgVals = avgRange.getDisplayValues(), avgForms = avgRange.getFormulas();
+  var proNames = read("'Season Setup'!A29:A44").map(function (r) { return r[0]; });
+
   var updated = DriveApp.getFileById(id).getLastUpdated();
   return toFeed({
     lineupSheet: lineupSheet, standings: standings, standingsHead: standingsHead, roleRows: roleRows,
-    proRows: proRows, status: status,
+    proRows: proRows, status: status, avgVals: avgVals, avgForms: avgForms, proNames: proNames,
     updatedAt: Utilities.formatDate(updated, TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"),
     store: PropertiesService.getScriptProperties()
   });
@@ -54,7 +60,7 @@ function buildFeed() {
 
 function toFeed(s) {
   var key = function (v) { return String(v || '').trim().toLowerCase(); };
-  var num = function (v) { var t = String(v || '').replace(/[^0-9.\-]/g, ''); var n = Number(t); return t === '' || !isFinite(n) ? null : n; };
+  var num = function (v) { if (/#/.test(String(v))) return null; var t = String(v || '').replace(/[^0-9.\-]/g, ''); var n = Number(t); return t === '' || !isFinite(n) ? null : n; };
   var slug = function (v) { return key(v).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); };
   var teamId = function (owner) { return key(owner); };
 
@@ -103,8 +109,10 @@ function toFeed(s) {
     return pro ? slate.filter(function (m) { return m.periodId === periodId && (m.home === pro || m.away === pro); }).length : null;
   };
   // Role: the Lineup Center's own role column (L for left blocks, N for right), else List2.0. Never guessed.
+  var lineupRoles = {};
   var player = function (name, score, sheetRole, avg) {
     var pro = pros[key(name)] || null;
+    if (asRole(sheetRole)) lineupRoles[key(name)] = asRole(sheetRole);
     return { player: String(name).trim(), role: asRole(sheetRole) || roles[key(name)] || null,
              proTeam: pro, proTeamLogo: pro ? 'logos/pro/' + slug(pro) + '.png' : null,
              score: num(score), avg: num(avg), seriesLeft: seriesLeft(pro) };
@@ -133,6 +141,8 @@ function toFeed(s) {
   // Rank movement: whatever column in Standings 2.0 is headed "Move" (found by name, so it can sit anywhere).
   // Cells like "↑1", "↓2", "-" are read as written; the sheet decides them, the feed never ranks anyone.
   var moveCol = (s.standingsHead || []).map(key).indexOf('move');
+  // If the sheet has a column headed "Rank", teams are listed by it; otherwise in the sheet's row order.
+  var rankCol = (s.standingsHead || []).map(key).indexOf('rank');
   // Ties are read only from a column headed "Ties" (column G may become "Move").
   var tiesCol = s.standingsHead ? s.standingsHead.map(key).indexOf('ties') : 6;
   var move = function (v) {
@@ -144,8 +154,10 @@ function toFeed(s) {
     if (teams.length >= 8 || !r[0] || num(r[1]) === null) return;
     teams.push({ id: teamId(r[0]), owner: String(r[0]).trim(), name: null, logo: null,
                  record: { w: num(r[1]) || 0, l: num(r[2]) || 0, t: tiesCol >= 0 ? num(r[tiesCol]) || 0 : 0 },
-                 standing: teams.length + 1, move: moveCol >= 0 ? move(r[moveCol]) : null });  // Playoff status and points for/against are left out on purpose.
+                 standing: rankCol >= 0 && num(r[rankCol]) ? num(r[rankCol]) : teams.length + 1, move: moveCol >= 0 ? move(r[moveCol]) : null });  // Playoff status and points for/against are left out on purpose.
   });
+
+  if (rankCol >= 0) teams.sort(function (a, b) { return a.standing - b.standing; });
 
   // Standings 2.0 M:T → this period's matchups (and next week's pairings).
   // Results come only from the sheet's Result column; nothing is compared here.
@@ -175,13 +187,44 @@ function toFeed(s) {
     schedule.push({ periodId: w.periodId, homeTeamId: w.owner, awayTeamId: w.opp });
   });
 
+  // average2.0: one block per pro team. Header row has "Avg" in C and the team's logo cell in B
+  // (='Season Setup'!$B$<row>); the row above tags each series column (M onward) with its period,
+  // and the header cells over those columns name the opponent the same way. Values are shown as the sheet gives them.
+  var stats = [];
+  var proFromFormula = function (f) {
+    var m = String(f || '').match(/Season Setup'?!\$?B\$?(\d+)/);
+    return m && s.proNames ? (s.proNames[Number(m[1]) - 29] || null) : null;
+  };
+  var av = s.avgVals || [], af = s.avgForms || [];
+  for (var h = 1; h < av.length; h++) {
+    if (key(av[h][2]) !== 'avg') continue;
+    var team = proFromFormula(af[h] && af[h][1]);
+    var tags = av[h - 1] || [];
+    for (var r2 = h + 1; r2 < av.length; r2++) {
+      var row = av[r2], nm = String(row[1] || '').trim();
+      if (!nm || key(row[2]) === 'avg') break;  // blank row or the next block's tag row
+      if (/\(bench\)/i.test(nm) || num(row[2]) === null) continue;  // no games yet, or a bench note
+      var series = [];
+      for (var c2 = 12; c2 < row.length; c2++) {
+        if (num(row[c2]) === null) continue;
+        var opp = proFromFormula(af[h] && af[h][c2]);
+        series.push({ periodId: String(tags[c2] || '').trim() || null, opp: opp,
+                      oppLogo: opp ? 'logos/pro/' + slug(opp) + '.png' : null, score: num(row[c2]) });
+      }
+      var pro = team || pros[key(nm)] || null;
+      stats.push({ player: nm, role: lineupRoles[key(nm)] || roles[key(nm)] || null, proTeam: pro, proTeamLogo: pro ? 'logos/pro/' + slug(pro) + '.png' : null,
+        avg: num(row[2]), s1: num(row[3]), s2: num(row[4]), s3: num(row[5]), s4: num(row[6]),
+        win: num(row[7]), loss: num(row[8]), online: num(row[9]), lan: num(row[10]), series: series });
+    }
+  }
+
   var pStatus = matchups.length && matchups.every(function (m) { return m.status === 'final'; }) ? 'final' : 'provisional';
   var dates = known[periodId] || {};
   return {
     schema: 1, season: 2027, live: true,
     period: { id: periodId, label: periodLabel, start: dates.start || null, end: dates.end || null, status: pStatus, locked: locked },
     nextPeriod: nextPeriod, updatedAt: s.updatedAt,
-    teams: teams, matchups: matchups, lineups: lineups, schedule: schedule, slate: slate
+    teams: teams, matchups: matchups, lineups: lineups, schedule: schedule, slate: slate, stats: stats
   };
 }
 
