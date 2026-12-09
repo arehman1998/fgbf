@@ -110,3 +110,31 @@ h3.day:first-of-type{border-top:0;padding-top:0;margin-top:10px}
 
 .snapshot{margin:8px 0 0;padding:8px 10px;border-radius:6px;background:#3a2a00;border:1px solid #c99a00;color:#ffe9a8;font-size:13px;line-height:1.35}
 .snapshot b{color:#fff}
+
+/* Rosters tab: all eight lineups, one column on phones, two or more on wide screens. */
+body[data-view=rosters] main.wrap{max-width:1080px}
+.rosters{background:transparent;border:0;padding:0}
+.rosters>.mhead{padding:4px 2px 0}
+.fine.top{border-top:0;padding-top:0;margin-top:6px}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px;margin-top:10px}
+.rcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 14px 8px}
+.rhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rhead .tcell{gap:10px}.rhead .crest{width:36px;height:36px;font-size:13px}
+.rname{display:block;font:700 20px/1.1 "Barlow Condensed",Inter,sans-serif}
+.rrec{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.rtot{display:grid;justify-items:end}
+.rtot .big{font-size:30px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.rtot .lead{color:var(--prov)}
+.ropp{margin:8px 0 0;font-size:13px;color:var(--mute)}.ropp a{color:var(--ink);font-weight:600}.ropp b{font-variant-numeric:tabular-nums;color:var(--ink)}
+.rt{margin-top:8px;font-size:14px}
+.rt th,.rt td{padding:7px 3px}
+.rt td.lg,.rt th.lg{width:36px;padding-right:6px}
+.rt .pro{width:30px;height:30px;border-radius:7px;font-size:9px;padding:3px}
+.rt .nm{font-size:15px}.rt .tag{font-size:10.5px;margin-left:2px;white-space:nowrap}
+.rt .avg{color:var(--mute)}
+.rt .live{font:600 19px "Barlow Condensed",sans-serif}
+.bgrp th{padding-top:12px;font-size:12px;border-bottom:1px dashed var(--line)}
+.bgrp tr.bench td{background:var(--panel2)}
+.bench .nm{font-style:italic;font-weight:600}
+.rt .bench .live{color:var(--mute)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}

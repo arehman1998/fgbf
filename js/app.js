@@ -75,6 +75,36 @@
     return h + `</section>`;
   }
 
+  // Every team's live roster on one page, opponents side by side (like the sheet's Lineup Center).
+  function rostersView() {
+    $("#picker").innerHTML = "";
+    const ms = D.matchups.filter(m => m.periodId === D.period.id);
+    const order = [...ms.flatMap(m => [m.home.teamId, m.away.teamId]), ...D.teams.map(t => t.id)].filter((id, i, a) => a.indexOf(id) === i && team(id));
+    const row = (p, bench) => { const r = roleCls(p.role);
+      return `<tr class="${bench ? "bench" : ""}"><td class="lg">${proBadge(p.proTeam, p.proTeamLogo)}</td>
+        <td><span class="nm ${r}">${esc(p.player)}</span> <span class="tag ${r}">${esc(p.role || "Role not set")}</span></td>
+        <td class="num avg">${pts(p.avg)}</td><td class="num live">${pts(p.score)}</td></tr>`; };
+    const card = id => {
+      const t = team(id), lu = D.lineups.find(l => l.teamId === id && l.periodId === D.period.id);
+      const m = ms.find(x => x.home.teamId === id || x.away.teamId === id);
+      const mine = m && (m.home.teamId === id ? m.home : m.away), theirs = m && (m.home.teamId === id ? m.away : m.home);
+      const opp = theirs && team(theirs.teamId);
+      const flag = m ? (m.status === "final" ? (m.winnerTeamId === id ? "Winner" : "") : (m.leaderTeamId === id ? "Leading" : "")) : "";
+      return `<article class="rcard" aria-labelledby="rc-${esc(id)}">
+        <header class="rhead"><a class="tcell" href="#${esc(id)}">${crest(t)}<span><span id="rc-${esc(id)}" class="rname">${tname(t)}</span>
+          <span class="rrec">Record ${record(t.record)}</span></span></a>
+          <span class="rtot"><span class="big">${pts(mine && mine.total)}</span>${flag ? `<span class="lead">${flag}</span>` : ""}</span></header>
+        ${opp ? `<p class="ropp">vs <a href="#${esc(opp.id)}">${tname(opp)}</a> <b>${pts(theirs.total)}</b></p>` : ""}
+        ${lu ? `<table class="rt"><thead><tr><th class="lg"><span class="vh">Pro team</span></th><th>Starters</th><th class="num">2.0 Avg</th><th class="num">Live</th></tr></thead>
+          <tbody>${lu.starters.map(p => row(p)).join("")}</tbody>
+          <tbody class="bgrp"><tr><th colspan="4">Bench <span class="sub">not counted</span></th></tr>${(lu.bench || []).map(p => row(p, true)).join("")}</tbody></table>`
+          : `<p class="empty">Lineup not in the feed yet.</p>`}
+      </article>`; };
+    return `<section class="rosters" aria-labelledby="ro"><div class="mhead"><h2 id="ro">Live rosters</h2>${statusBadge(D.period.status)}</div>
+      <p class="fine top">${esc(D.period.label)} · live team totals count the 4 starters only. Totals and records come from the sheet.</p>
+      <div class="rgrid">${order.map(card).join("")}</div></section>`;
+  }
+
   function leagueView() {
     $("#picker").innerHTML = "";
     let h = `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
@@ -123,10 +153,11 @@
 
   function route() {
     const k = location.hash.slice(1) || D.teams[0].id;
-    const tab = k === "league" || k === "schedule" ? k : "team";
+    const tab = ["league", "schedule", "rosters"].includes(k) ? k : "team";
+    document.body.dataset.view = tab;
     document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
     if (tab === "team") $('.tabs a[data-tab=team]').href = "#" + (team(k) ? k : D.teams[0].id);
-    $("#view").innerHTML = tab === "league" ? leagueView() : tab === "schedule" ? scheduleView() : teamView(k);
+    $("#view").innerHTML = tab === "league" ? leagueView() : tab === "rosters" ? rostersView() : tab === "schedule" ? scheduleView() : teamView(k);
   }
 
   function paint(d) {

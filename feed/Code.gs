@@ -103,15 +103,16 @@ function toFeed(s) {
     return pro ? slate.filter(function (m) { return m.periodId === periodId && (m.home === pro || m.away === pro); }).length : null;
   };
   // Role: the Lineup Center's own role column (L for left blocks, N for right), else List2.0. Never guessed.
-  var player = function (name, score, sheetRole) {
+  var player = function (name, score, sheetRole, avg) {
     var pro = pros[key(name)] || null;
     return { player: String(name).trim(), role: asRole(sheetRole) || roles[key(name)] || null,
              proTeam: pro, proTeamLogo: pro ? 'logos/pro/' + slug(pro) + '.png' : null,
-             score: num(score), seriesLeft: seriesLeft(pro) };
+             score: num(score), avg: num(avg), seriesLeft: seriesLeft(pro) };
   };
 
   // Lineup Center blocks: header row has the owner in A/G and " (W–L)" in C/I.
   // Next two rows are the opponent line and column titles; then 4 starters and 2 bench rows.
+  // Columns per block: Roster | 2.0 Avg | Starters | Live score (2.0 Avg is shown as the sheet gives it).
   var lineups = [];
   var rows = s.lineupSheet;
   for (var i = 0; i < rows.length; i++) {
@@ -120,7 +121,7 @@ function toFeed(s) {
       var ps = [];
       for (var j = i + 3; j < i + 9 && j < rows.length; j++) {
         var name = rows[j][c + 3];
-        if (name) ps.push(player(name, rows[j][c + 4], rows[j][c === 0 ? 11 : 13]));
+        if (name) ps.push(player(name, rows[j][c + 4], rows[j][c === 0 ? 11 : 13], rows[j][c + 2]));
         else ps.push(null);
       }
       lineups.push({ teamId: teamId(rows[i][c]), periodId: periodId,
