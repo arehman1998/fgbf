@@ -247,7 +247,7 @@ function toFeed(s) {
         maps.push([b.opp, k, dth, num(prow[b.col + 2]), pts]);
       });
       var entry = breakdown[key(pname)] || (breakdown[key(pname)] = { player: pname, modes: [] });
-      entry.modes.push({ mode: mode, avg: num(prow[6]), maps: maps });
+      entry.modes.push({ mode: mode, k: num(prow[3]), d: num(prow[4]), obj: num(prow[5]), avg: num(prow[6]), maps: maps });
     }
   }
 
