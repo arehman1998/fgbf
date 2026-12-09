@@ -206,7 +206,7 @@ function toFeed(s) {
       if (/\(bench\)/i.test(nm) || num(row[2]) === null) continue;  // no games yet, or a bench note
       var series = [];
       for (var c2 = 12; c2 < row.length; c2++) {
-        if (num(row[c2]) === null) continue;
+        if (num(row[c2]) === null || !String(tags[c2] || '').trim()) continue;  // only period-tagged series columns
         var opp = proFromFormula(af[h] && af[h][c2]);
         series.push({ periodId: String(tags[c2] || '').trim() || null, opp: opp,
                       oppLogo: opp ? 'logos/pro/' + slug(opp) + '.png' : null, score: num(row[c2]) });
