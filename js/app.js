@@ -203,12 +203,15 @@
     if (!d.live) {
       const b = document.createElement("p");
       b.className = "snapshot"; b.setAttribute("role", "note");
-      b.innerHTML = `<b>Snapshot, not live.</b> Scores are frozen as of ${esc(etTime(d.updatedAt))} and won't change until live updates are switched on. Check the league sheet for the latest.`;
+      b.innerHTML = d.liveError
+        ? `<b>Scores temporarily unavailable.</b> The live feed didn't respond, so this is the saved snapshot from ${esc(etTime(d.updatedAt))}. It will switch back to live scores on its own. <span class="why">(${esc(d.liveError)})</span>`
+        : `<b>Snapshot, not live.</b> Scores are frozen as of ${esc(etTime(d.updatedAt))} and won't change until live updates are switched on. Check the league sheet for the latest.`;
       $(".periodbar").after(b);
     }
     window.addEventListener("hashchange", route);
     route();
     if (d.live) startRefresh();
+    else if (d.liveError) setTimeout(() => location.reload(), 5 * 60e3);
   }
 
   // Live mode: re-check the feed while the page is open, and when the tab comes back into view.
@@ -227,7 +230,12 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - last > 30e3) check(); });
   }
 
-  window.FGBF_ADAPTER.load(C).then(boot).catch(err => {
+  // If the live feed fails, show the bundled snapshot under a clear "temporarily unavailable" notice
+  // (with its last-updated time) rather than an empty page, and keep retrying the feed.
+  const fallback = err => window.FGBF_ADAPTER.load({ ...C, feedUrl: "" }).then(d => {
+    boot({ ...d, live: false, liveError: String(err && err.message || err) });
+  });
+  window.FGBF_ADAPTER.load(C).then(boot).catch(err => C.feedUrl ? fallback(err) : Promise.reject(err)).catch(err => {
     console.warn(err);
     $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>${err.updatedAt ? "Last updated " + esc(etTime(err.updatedAt)) : "Please check back shortly."}</p></section>`;
   });

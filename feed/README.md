@@ -15,7 +15,7 @@ shows whatever the sheet says within about 1–2 minutes.
 3. **Project Settings** → **Script properties** → **Add script property**:
    `SHEET_ID` = the workbook id (the long code in the workbook's URL between `/d/` and `/edit`).
 4. **Deploy** → **New deployment** → type **Web app** → Execute as **Me**, Who has access **Anyone** → **Deploy**.
-   Approve the permissions prompt (read-only Sheets and Drive). Copy the **Web app URL** (ends in `/exec`).
+   Approve the permissions prompt. Google requires the full Sheets permission for `openById`, even though the script only reads; it never writes. Copy the **Web app URL** (ends in `/exec`).
 5. Open that URL in a browser. You should see JSON with `"live": true` and the current period.
 6. Put the URL in `js/config.js` as `feedUrl` (or send it to Claude). The "Snapshot, not live" banner goes away on its own.
 
