@@ -3,7 +3,7 @@ window.FGBF_CONFIG = {
   leagueName: "FGBF 2027",
   // Live feed: the Apps Script web app URL (ends in /exec). It serves only league-facing fields, never the workbook itself.
   // Leave empty to show the frozen snapshot below with a "Snapshot, not live" banner.
-  feedUrl: "",
+  feedUrl: "https://script.google.com/macros/s/AKfycbyY0WFZWy4GlxCSs80XdxJ9luSMgNGgwfz2Lj9YdvX22mrANVcBR8lFtKKfOU32JhRtlw/exec",
   snapshotUrl: "data/sample.json",
   // Things the workbook doesn't hold: crest colours, exact match times, period dates.
   staticUrl: "data/static.json",
