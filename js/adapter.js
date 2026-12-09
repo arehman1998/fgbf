@@ -3,6 +3,7 @@ window.FGBF_ADAPTER = (() => {
   const num = v => typeof v === "number" && isFinite(v);
   const ROLES = ["AR/Flex", "SMG", null]; // null = role not set in the sheet (shown as such, never guessed)
   const STATUS = ["provisional", "final"];
+  const slug = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
   function validate(d) {
     const errs = [];
@@ -16,7 +17,8 @@ window.FGBF_ADAPTER = (() => {
     });
     (d.matchups || []).forEach((m, i) => {
       if (!STATUS.includes(m.status)) errs.push(`matchups[${i}].status`);
-      if (!num(m.home?.total) || !num(m.away?.total)) errs.push(`matchups[${i}].total`);
+      if (!m.home?.teamId || !m.away?.teamId) errs.push(`matchups[${i}].teamId`);
+      [m.home?.total, m.away?.total].forEach(t => { if (t != null && !num(t)) errs.push(`matchups[${i}].total`); });
     });
     (d.lineups || []).forEach((l, i) => [...(l.starters || []), ...(l.bench || [])].forEach((p, j) => {
       if (!ROLES.includes(p.role ?? null)) errs.push(`lineups[${i}].player[${j}].role`);
@@ -25,17 +27,48 @@ window.FGBF_ADAPTER = (() => {
     return errs;
   }
 
-  async function load(url) {
+  async function getJson(url) {
     const res = await fetch(url, { cache: "no-store" });
     if (!res.ok) throw new Error("HTTP " + res.status);
-    const d = await res.json();
-    const errs = validate(d);
-    if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
+    return res.json();
+  }
+
+  // Live feed + site-side static data → the same shape the snapshot has.
+  function merge(d, st) {
+    const colors = st.teamColors || {}, dates = (st.periods || {})[d.period.id] || {};
+    const period = { ...d.period, start: d.period.start || dates.start, end: d.period.end || dates.end };
+    let nextPeriod = d.nextPeriod || null;
+    if (nextPeriod && st.nextPeriod && st.nextPeriod.id === nextPeriod.id) nextPeriod = { ...st.nextPeriod, ...nextPeriod };
+    // Exact times come from the static list (Breaking Point). Series the sheet confirms that aren't in it yet show their date only.
+    const known = new Set((st.proSchedule || []).map(s => s.breakingPointMatch).filter(Boolean));
+    const extra = (d.slate || []).filter(s => !s.breakingPointMatch || !known.has(s.breakingPointMatch)).map(s => ({
+      periodId: s.periodId, date: s.date, start: null, round: "", home: s.home, away: s.away,
+      homeLogo: s.home ? `logos/pro/${slug(s.home)}.png` : null, awayLogo: s.away ? `logos/pro/${slug(s.away)}.png` : null,
+      breakingPointMatch: s.breakingPointMatch }));
+    return { ...d, period, nextPeriod, source: "Live from the league workbook.",
+      teams: d.teams.map(t => ({ ...t, color: t.color || colors[t.id] })),
+      proSchedule: [...(st.proSchedule || []), ...extra] };
+  }
+
+  async function load(cfg) {
+    let d;
+    if (cfg.feedUrl) {
+      const [feed, st] = await Promise.all([getJson(cfg.feedUrl), getJson(cfg.staticUrl).catch(() => ({}))]);
+      d = feed;
+      const errs = validate(d);
+      if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
+      d = merge(d, st);
+    } else {
+      d = await getJson(cfg.snapshotUrl);
+      const errs = validate(d);
+      if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
+    }
     return {
+      live: !!cfg.feedUrl,
       season: d.season, period: d.period, nextPeriod: d.nextPeriod || null, updatedAt: d.updatedAt, source: d.source || "",
       teams: d.teams.slice(), // keep Standings 2.0 order
       matchups: d.matchups || [], lineups: d.lineups || [],
-      proSchedule: d.proSchedule || [], schedule: d.schedule || []
+      proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || []
     };
   }
   return { load };

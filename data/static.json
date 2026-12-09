@@ -1,0 +1,173 @@
+{
+ "_note": "Site-side data the workbook does not hold: crest colours, exact match times from Breaking Point (UTC converted to ET), and period dates. The live feed supplies everything else.",
+ "teamColors": {
+  "ilya": "#2f4a4f",
+  "roho": "#55496e",
+  "ar": "#2c4272",
+  "lij": "#5a3415",
+  "chin": "#24452a",
+  "shah": "#a35c4a",
+  "tan": "#4a2e14",
+  "huq": "#a9668a"
+ },
+ "periods": {
+  "min1.1": {
+   "start": "2026-12-04",
+   "end": "2026-12-13"
+  },
+  "min1.2": {
+   "start": "2027-01-08",
+   "end": "2027-01-10"
+  }
+ },
+ "nextPeriod": {
+  "id": "min1.2",
+  "event": "CDL Minor 1 Tournament",
+  "lockAt": "2027-01-08T10:00:00-05:00",
+  "proSeries": 15,
+  "firstMatch": "2027-01-08T10:00:00-05:00",
+  "lastMatch": "2027-01-10T13:00:00-05:00"
+ },
+ "proSchedule": [
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-11T14:00:00-05:00",
+   "round": "Winners Round 1",
+   "home": "Toronto KOI",
+   "away": "Paris Gentle Mates",
+   "homeLogo": "logos/pro/toronto-koi.png",
+   "awayLogo": "logos/pro/paris-gentle-mates.png",
+   "breakingPointMatch": "358257"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-11T15:30:00-05:00",
+   "round": "Winners Round 1",
+   "home": "FaZe Vegas",
+   "away": "Vancouver Surge",
+   "homeLogo": "logos/pro/faze-vegas.png",
+   "awayLogo": "logos/pro/vancouver-surge.png",
+   "breakingPointMatch": "358258"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-11T17:00:00-05:00",
+   "round": "Winners Round 1",
+   "home": "Houston Empire",
+   "away": "M80 Boston",
+   "homeLogo": "logos/pro/houston-empire.png",
+   "awayLogo": "logos/pro/m80-boston.png",
+   "breakingPointMatch": "358259"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-11T18:30:00-05:00",
+   "round": "Winners Round 1",
+   "home": "OpTic Texas",
+   "away": "Los Angeles Thieves",
+   "homeLogo": "logos/pro/optic-texas.png",
+   "awayLogo": "logos/pro/los-angeles-thieves.png",
+   "breakingPointMatch": "358260"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-11T20:00:00-05:00",
+   "round": "Elimination Round 1",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358261"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-12T14:00:00-05:00",
+   "round": "Elimination Round 1",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358262"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-12T15:30:00-05:00",
+   "round": "Winners Round 2",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358263"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-12T17:00:00-05:00",
+   "round": "Winners Round 2",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358264"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-12T18:30:00-05:00",
+   "round": "Elimination Round 2",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358265"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-12T20:00:00-05:00",
+   "round": "Elimination Round 2",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358266"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-13T14:00:00-05:00",
+   "round": "Winners Finals",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358267"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-13T15:30:00-05:00",
+   "round": "Elimination Round 3",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358268"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-13T17:00:00-05:00",
+   "round": "Elimination Finals",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358269"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-13T18:30:00-05:00",
+   "round": "Grand Finals",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358270"
+  }
+ ]
+}

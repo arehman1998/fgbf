@@ -7,7 +7,10 @@
   // Date-only strings: show the calendar date as written, no time-zone shift.
   const ymd = (s, o) => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", ...o }); };
   const md = s => ymd(s, { month: "short", day: "numeric" });
-  const range = (a, b) => { const A = md(a), B = md(b); return A.split(" ")[0] === B.split(" ")[0] ? `${A}–${B.split(" ")[1]}` : `${A}–${B}`; };
+  const range = (a, b) => { if (!a || !b) return "dates to be confirmed"; const A = md(a), B = md(b); return A.split(" ")[0] === B.split(" ")[0] ? `${A}–${B.split(" ")[1]}` : `${A}–${B}`; };
+  // Rank movement comes from the sheet's "Move" column; shown only when the feed has it.
+  const moveTag = n => typeof n !== "number" ? "" : n > 0 ? `<span class="mv up" aria-label="up ${n}">↑${n}</span>`
+    : n < 0 ? `<span class="mv dn" aria-label="down ${-n}">↓${-n}</span>` : `<span class="mv same" aria-label="no change">–</span>`;
   const record = r => r.t > 0 ? `${r.w}–${r.l}–${r.t}` : `${r.w}–${r.l}`;
   const crest = t => t.logo ? `<img class="crest" src="${esc(t.logo)}" alt="">` : `<span class="crest" style="background:${esc(t.color || "#555")}" aria-hidden="true">${esc(t.owner.slice(0, 2).toUpperCase())}</span>`;
   const tname = t => esc(t.name || t.owner);
@@ -52,15 +55,15 @@
     let h = "";
     if (m) {
       const mine = m.home.teamId === t.id ? m.home : m.away, theirs = m.home.teamId === t.id ? m.away : m.home, opp = team(theirs.teamId);
-      const same = mine.total.toFixed(2) === theirs.total.toFixed(2) && m.status === "final" && m.winnerTeamId;
+      const same = typeof mine.total === "number" && typeof theirs.total === "number" && mine.total.toFixed(2) === theirs.total.toFixed(2) && m.status === "final" && m.winnerTeamId;
       const flag = x => m.status === "final" ? (m.winnerTeamId === x.id ? "Winner" : "") : (m.leaderTeamId === x.id ? "Leading" : "");
       const side = (x, s) => `<div class="side">${crest(x)}<span class="tn">${tname(x)}</span>
           <span class="rec">Record ${record(x.record)}</span><span class="tot">${pts(s.total)}</span><span class="lead">${flag(x)}</span></div>`;
-      const sum = mine.total + theirs.total, a = sum ? (mine.total / sum) * 100 : 50;
+      const sum = (mine.total || 0) + (theirs.total || 0), a = sum ? ((mine.total || 0) / sum) * 100 : 50;
       h += `<section class="board" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${statusBadge(m.status)}</div>
         <div class="sides">${side(t, mine)}<span class="vs">VS</span>${side(opp, theirs)}</div>
         <div class="tug" aria-hidden="true"><span style="width:${a.toFixed(1)}%;background:${esc(t.color)}"></span><span style="width:${(100 - a).toFixed(1)}%;background:${esc(opp.color)}"></span></div>
-        <p class="fine">${m.status === "final" ? "Final result from Standings 2.0." : "Live totals, not a result. “Leading” is the sheet’s provisional call; records change only when the period is final."}${same ? " Decided on unrounded score." : ""}</p></section>`;
+        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : "Live totals, not a result. “Leading” is the sheet’s provisional call; records change only when the period is final."}${same ? " Decided on unrounded score." : ""}</p></section>`;
     }
     h += `<section aria-labelledby="sh"><div class="mhead"><h2 id="sh">Starters</h2>${D.period.locked ? `<span class="status lock" style="color:var(--mute)">Locked</span>` : ""}</div>`;
     if (lu) {
@@ -72,11 +75,71 @@
     return h + `</section>`;
   }
 
+  // Every team's live roster on one page, opponents side by side (like the sheet's Lineup Center).
+  function rostersView() {
+    $("#picker").innerHTML = "";
+    const ms = D.matchups.filter(m => m.periodId === D.period.id);
+    const order = [...ms.flatMap(m => [m.home.teamId, m.away.teamId]), ...D.teams.map(t => t.id)].filter((id, i, a) => a.indexOf(id) === i && team(id));
+    const row = (p, bench) => { const r = roleCls(p.role);
+      return `<tr class="${bench ? "bench" : ""}"><td class="lg">${proBadge(p.proTeam, p.proTeamLogo)}</td>
+        <td><span class="nm ${r}">${esc(p.player)}</span> <span class="tag ${r}">${esc(p.role || "Role not set")}</span></td>
+        <td class="num avg">${pts(p.avg)}</td><td class="num live">${pts(p.score)}</td></tr>`; };
+    const card = id => {
+      const t = team(id), lu = D.lineups.find(l => l.teamId === id && l.periodId === D.period.id);
+      const m = ms.find(x => x.home.teamId === id || x.away.teamId === id);
+      const mine = m && (m.home.teamId === id ? m.home : m.away), theirs = m && (m.home.teamId === id ? m.away : m.home);
+      const opp = theirs && team(theirs.teamId);
+      const flag = m ? (m.status === "final" ? (m.winnerTeamId === id ? "Winner" : "") : (m.leaderTeamId === id ? "Leading" : "")) : "";
+      return `<article class="rcard" aria-labelledby="rc-${esc(id)}">
+        <header class="rhead"><a class="tcell" href="#${esc(id)}">${crest(t)}<span><span id="rc-${esc(id)}" class="rname">${tname(t)}</span>
+          <span class="rrec">Record ${record(t.record)}</span></span></a>
+          <span class="rtot"><span class="big">${pts(mine && mine.total)}</span>${flag ? `<span class="lead">${flag}</span>` : ""}</span></header>
+        ${opp ? `<p class="ropp">vs <a href="#${esc(opp.id)}">${tname(opp)}</a> <b>${pts(theirs.total)}</b></p>` : ""}
+        ${lu ? `<table class="rt"><thead><tr><th class="lg"><span class="vh">Pro team</span></th><th>Starters</th><th class="num">2.0 Avg</th><th class="num">Live</th></tr></thead>
+          <tbody>${lu.starters.map(p => row(p)).join("")}</tbody>
+          <tbody class="bgrp"><tr><th colspan="4">Bench <span class="sub">not counted</span></th></tr>${(lu.bench || []).map(p => row(p, true)).join("")}</tbody></table>`
+          : `<p class="empty">Lineup not in the feed yet.</p>`}
+      </article>`; };
+    return `<section class="rosters" aria-labelledby="ro"><div class="mhead"><h2 id="ro">Live rosters</h2>${statusBadge(D.period.status)}</div>
+      <p class="fine top">${esc(D.period.label)} · live team totals count the 4 starters only. Totals and records come from the sheet.</p>
+      <div class="rgrid">${order.map(card).join("")}</div></section>`;
+  }
+
+  // Season averages from the sheet's average2.0 tab. Sorting and filtering only reorder what the sheet gives.
+  let statSort = "avg", statTeam = "";
+  function statsView() {
+    $("#picker").innerHTML = "";
+    const owner = name => { const l = D.lineups.find(l => [...l.starters, ...(l.bench || [])].some(p => p.player.toLowerCase() === name.toLowerCase()));
+      return l ? team(l.teamId) : null; };
+    const teamsList = [...new Set(D.stats.map(p => p.proTeam).filter(Boolean))].sort();
+    const by = { avg: (a, b) => (b.avg ?? -1) - (a.avg ?? -1), win: (a, b) => (b.win ?? -1) - (a.win ?? -1),
+      loss: (a, b) => (b.loss ?? -1) - (a.loss ?? -1), name: (a, b) => a.player.localeCompare(b.player) };
+    const list = D.stats.filter(p => !statTeam || p.proTeam === statTeam).sort(by[statSort]);
+    const cell = (label, v) => v == null ? "" : `<span class="kv"><span>${label}</span><b>${pts(v)}</b></span>`;
+    const rows = list.map((p, i) => { const r = roleCls(p.role), o = owner(p.player);
+      return `<details class="srow"><summary>
+        <span class="sn">${statSort === "name" ? "" : i + 1}</span>${proBadge(p.proTeam, p.proTeamLogo)}
+        <span class="who"><span class="nm ${r}">${esc(p.player)}</span>
+          <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${o ? `<span>${tname(o)}</span>` : `<span>Free agent or unrostered</span>`}</span></span>
+        <span class="savg"><b>${pts(p.avg)}</b><span>avg</span></span></summary>
+        <div class="sdet"><div class="kvs">${cell("Win", p.win)}${cell("Loss", p.loss)}${cell("S1", p.s1)}${cell("S2", p.s2)}${cell("S3", p.s3)}${cell("S4+", p.s4)}${cell("Online", p.online)}${cell("LAN", p.lan)}</div>
+          ${p.series && p.series.length ? `<h4>Series</h4><ul class="chipsx">${p.series.map(x => `<li>${proBadge(x.opp, x.oppLogo)}<span>${x.opp ? "vs " + esc(x.opp) : "Series"}${x.periodId ? ` · ${esc(x.periodId)}` : ""}</span><b>${pts(x.score)}</b></li>`).join("")}</ul>` : ""}
+        </div></details>`; }).join("");
+    return `<section aria-labelledby="stt"><div class="mhead"><h2 id="stt">Stats</h2><span class="sub">Season averages</span></div>
+      <p class="fine top">Per-series fantasy points averaged over the season, straight from the league sheet. It updates after each day's matches. Tap a player for splits and every series.</p>
+      <div class="sctl"><label>Pro team <select id="st-team"><option value="">All teams</option>${teamsList.map(t => `<option${t === statTeam ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
+        <div class="seg" role="group" aria-label="Sort by">${[["avg", "Avg"], ["win", "Win"], ["loss", "Loss"], ["name", "Name"]].map(([k, l]) =>
+          `<button type="button" data-sort="${k}" aria-pressed="${k === statSort}">${l}</button>`).join("")}</div></div>
+      ${list.length ? `<div class="slist">${rows}</div>` : `<p class="empty">No stats in the feed yet.</p>`}</section>`;
+  }
+  document.addEventListener("change", e => { if (e.target.id === "st-team") { statTeam = e.target.value; route(); } });
+  document.addEventListener("click", e => { const b = e.target.closest("[data-sort]"); if (b) { statSort = b.dataset.sort; route(); } });
+
   function leagueView() {
     $("#picker").innerHTML = "";
     let h = `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
-      <table><thead><tr><th class="rk">#</th><th>Team</th><th class="num">W–L</th><th class="num">Status</th></tr></thead><tbody>${D.teams.map(t =>
-      `<tr><td class="rk">${esc(t.standing)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}${tname(t)}</a></td><td class="num">${record(t.record)}</td><td class="num sub">${esc(t.playoffStatus || "")}</td></tr>`).join("")}</tbody></table></section>`;
+      <table><thead><tr><th class="rk">#</th><th>Team</th><th class="num">W–L</th></tr></thead><tbody>${D.teams.map(t =>
+      `<tr><td class="rk">${esc(t.standing)}${moveTag(t.move)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}${tname(t)}</a></td><td class="num">${record(t.record)}</td></tr>`).join("")}</tbody></table></section>`;
     h += `<section aria-labelledby="mu"><div class="mhead"><h2 id="mu">${esc(D.period.label)} matchups</h2><span class="sub">Live totals</span></div>${D.matchups.filter(m => m.periodId === D.period.id).map(m => {
       const row = s => { const x = team(s.teamId), ld = m.status === "final" ? m.winnerTeamId === x.id : m.leaderTeamId === x.id;
         return `<span class="r${ld ? " ld" : ""}">${crest(x)}${tname(x)}</span><span class="s">${pts(s.total)}</span>`; };
@@ -93,12 +156,15 @@
     $("#picker").innerHTML = "";
     const owners = proTeam => D.lineups.flatMap(l => l.starters.filter(p => p.proTeam === proTeam).map(p => `<b>${esc(p.player)}</b> (${tname(team(l.teamId))})`));
     const side = (n, logo) => n ? `<span class="pt">${proBadge(n, logo)}${esc(n)}</span>` : `<span class="pt tbd"><span class="pro" aria-hidden="true">?</span>TBD</span>`;
-    const now = Date.now(), list = D.proSchedule.filter(s => s.start && Date.parse(s.start) > now - 3 * 3600e3);
+    const now = Date.now(), todayEt = new Intl.DateTimeFormat("en-CA", { timeZone: C.timeZone }).format(new Date(now));
+    const list = D.proSchedule.filter(s => s.start ? Date.parse(s.start) > now - 3 * 3600e3 : s.date && s.date >= todayEt)
+      .sort((a, b) => (a.start || a.date + "T23:59").localeCompare(b.start || b.date + "T23:59"));
+    const dayOf = s => s.start ? etDay(s.start) : ymd(s.date, { weekday: "long", month: "short", day: "numeric" });
     let h = `<section aria-labelledby="pr"><div class="mhead"><h2 id="pr">Still to play in ${esc(D.period.label)}</h2><span class="sub">All times ET</span></div>`;
-    const days = [...new Set(list.map(s => etDay(s.start)))];
-    h += days.length ? days.map(day => `<h3 class="day">${esc(day)}</h3>` + list.filter(s => etDay(s.start) === day).map(s => {
+    const days = [...new Set(list.map(dayOf))];
+    h += days.length ? days.map(day => `<h3 class="day">${esc(day)}</h3>` + list.filter(s => dayOf(s) === day).map(s => {
         const who = [...owners(s.home), ...owners(s.away)];
-        return `<div class="series${s.home || s.away ? "" : " slim"}"><div class="when"><b>${etClock(s.start)}</b> · ${esc(s.round || "")}</div>
+        return `<div class="series${s.home || s.away ? "" : " slim"}"><div class="when"><b>${s.start ? etClock(s.start) : "Time TBA"}</b>${s.round ? " · " + esc(s.round) : ""}</div>
         ${s.home || s.away ? `<div class="sline">${side(s.home, s.homeLogo)}<span class="v">vs</span>${side(s.away, s.awayLogo)}</div>` : `<div class="sline tbd">Teams set by bracket results</div>`}
         ${s.home || s.away ? `<p class="who-plays">${who.length ? "Fantasy starters: " + who.join(", ") : "No fantasy starters in this series."}</p>` : ""}</div>`; }).join("")).join("")
       : `<p class="empty">No more series this period.</p>`;
@@ -117,19 +183,24 @@
 
   function route() {
     const k = location.hash.slice(1) || D.teams[0].id;
-    const tab = k === "league" || k === "schedule" ? k : "team";
+    const tab = ["league", "schedule", "rosters", "stats"].includes(k) ? k : "team";
+    document.body.dataset.view = tab;
     document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
     if (tab === "team") $('.tabs a[data-tab=team]').href = "#" + (team(k) ? k : D.teams[0].id);
-    $("#view").innerHTML = tab === "league" ? leagueView() : tab === "schedule" ? scheduleView() : teamView(k);
+    $("#view").innerHTML = tab === "league" ? leagueView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : teamView(k);
   }
 
-  function boot(d) {
+  function paint(d) {
     D = d;
     $("#updated").textContent = "Last updated " + etTime(d.updatedAt);
     $("#period").innerHTML = `<span><b>${esc(d.period.id)}</b> · ${esc(d.period.label)} · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;
     $("#pstatus").innerHTML = statusBadge(d.period.status);
     $("#note").textContent = d.source;
-    if (C.snapshot) {
+  }
+
+  function boot(d) {
+    paint(d);
+    if (!d.live) {
       const b = document.createElement("p");
       b.className = "snapshot"; b.setAttribute("role", "note");
       b.innerHTML = `<b>Snapshot, not live.</b> Scores are frozen as of ${esc(etTime(d.updatedAt))} and won't change until live updates are switched on. Check the league sheet for the latest.`;
@@ -137,9 +208,26 @@
     }
     window.addEventListener("hashchange", route);
     route();
+    if (d.live) startRefresh();
   }
 
-  window.FGBF_ADAPTER.load(C.feedUrl).then(boot).catch(err => {
+  // Live mode: re-check the feed while the page is open, and when the tab comes back into view.
+  // Only redraws when the sheet's timestamp changed. A failed check keeps the last good data on screen.
+  function startRefresh() {
+    let busy = false, last = 0;
+    const check = () => {
+      if (busy || document.hidden) return;
+      busy = true; last = Date.now();
+      window.FGBF_ADAPTER.load(C).then(d => {
+        if (d.updatedAt === D.updatedAt && JSON.stringify(d) === JSON.stringify(D)) return;
+        const y = window.scrollY; paint(d); route(); window.scrollTo(0, y);
+      }).catch(err => console.warn("Refresh failed", err)).finally(() => { busy = false; });
+    };
+    setInterval(check, Math.max(30, C.refreshSeconds || 120) * 1000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - last > 30e3) check(); });
+  }
+
+  window.FGBF_ADAPTER.load(C).then(boot).catch(err => {
     console.warn(err);
     $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>${err.updatedAt ? "Last updated " + esc(etTime(err.updatedAt)) : "Please check back shortly."}</p></section>`;
   });

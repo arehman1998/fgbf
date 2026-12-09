@@ -36,8 +36,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 1,
-   "playoffStatus": "In contention"
+   "standing": 1
   },
   {
    "id": "roho",
@@ -50,8 +49,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 2,
-   "playoffStatus": "In contention"
+   "standing": 2
   },
   {
    "id": "ar",
@@ -64,8 +62,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 3,
-   "playoffStatus": "In contention"
+   "standing": 3
   },
   {
    "id": "lij",
@@ -78,8 +75,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 4,
-   "playoffStatus": "In contention"
+   "standing": 4
   },
   {
    "id": "chin",
@@ -92,8 +88,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 5,
-   "playoffStatus": "In contention"
+   "standing": 5
   },
   {
    "id": "shah",
@@ -106,8 +101,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 6,
-   "playoffStatus": "In contention"
+   "standing": 6
   },
   {
    "id": "tan",
@@ -120,8 +114,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 7,
-   "playoffStatus": "In contention"
+   "standing": 7
   },
   {
    "id": "huq",
@@ -134,8 +127,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 8,
-   "playoffStatus": "In contention"
+   "standing": 8
   }
  ],
  "matchups": [
@@ -207,7 +199,8 @@
      "proTeam": "Toronto KOI",
      "proTeamLogo": "logos/pro/toronto-koi.png",
      "score": 73.27,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 74.27
     },
     {
      "player": "Kips",
@@ -215,7 +208,8 @@
      "proTeam": "Toronto KOI",
      "proTeamLogo": "logos/pro/toronto-koi.png",
      "score": 43.05,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 45.24
     },
     {
      "player": "Alluka",
@@ -223,7 +217,8 @@
      "proTeam": "FaZe Vegas",
      "proTeamLogo": "logos/pro/faze-vegas.png",
      "score": 76.34,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 76.22
     },
     {
      "player": "Estreal",
@@ -231,7 +226,8 @@
      "proTeam": "M80 Boston",
      "proTeamLogo": "logos/pro/m80-boston.png",
      "score": 70.12,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 71.52
     }
    ],
    "bench": [
@@ -241,7 +237,8 @@
      "proTeam": "M80 Boston",
      "proTeamLogo": "logos/pro/m80-boston.png",
      "score": 74.62,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 73.07
     },
     {
      "player": "Swooty",
@@ -249,7 +246,8 @@
      "proTeam": "Huntsmen",
      "proTeamLogo": "logos/pro/huntsmen.png",
      "score": 52.53,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 49.96
     }
    ]
   },
@@ -263,7 +261,8 @@
      "proTeam": "FaZe Vegas",
      "proTeamLogo": "logos/pro/faze-vegas.png",
      "score": 79.16,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 80.23
     },
     {
      "player": "Lurqxx",
@@ -271,7 +270,8 @@
      "proTeam": "Cloud9 New York",
      "proTeamLogo": "logos/pro/cloud9-new-york.png",
      "score": 92.85,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 93.89
     },
     {
      "player": "Huke",
@@ -279,7 +279,8 @@
      "proTeam": "OpTic Texas",
      "proTeamLogo": "logos/pro/optic-texas.png",
      "score": 77.78,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 77.77
     },
     {
      "player": "Abe",
@@ -287,7 +288,8 @@
      "proTeam": "Houston Empire",
      "proTeamLogo": "logos/pro/houston-empire.png",
      "score": 56.19,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 58.35
     }
    ],
    "bench": [
@@ -297,7 +299,8 @@
      "proTeam": "Cloud9 New York",
      "proTeamLogo": "logos/pro/cloud9-new-york.png",
      "score": 73.41,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 71.81
     },
     {
      "player": "KB",
@@ -305,7 +308,8 @@
      "proTeam": "Gentle Pink",
      "proTeamLogo": "logos/pro/gentle-pink.png",
      "score": 38.98,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 40.77
     }
    ]
   },
@@ -319,7 +323,8 @@
      "proTeam": "OpTic Texas",
      "proTeamLogo": "logos/pro/optic-texas.png",
      "score": 61.47,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 60.93
     },
     {
      "player": "Cellium",
@@ -327,7 +332,8 @@
      "proTeam": "Riyadh Falcons",
      "proTeamLogo": "logos/pro/riyadh-falcons.png",
      "score": 76.77,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 78.48
     },
     {
      "player": "CleanX",
@@ -335,7 +341,8 @@
      "proTeam": "Toronto KOI",
      "proTeamLogo": "logos/pro/toronto-koi.png",
      "score": 95.89,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 98.97
     },
     {
      "player": "Snoopy",
@@ -343,7 +350,8 @@
      "proTeam": "Miami Heretics",
      "proTeamLogo": "logos/pro/miami-heretics.png",
      "score": 56.59,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 55.83
     }
    ],
    "bench": [
@@ -353,7 +361,8 @@
      "proTeam": "Carolina Royal Ravens",
      "proTeamLogo": "logos/pro/carolina-royal-ravens.png",
      "score": 69.64,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 67.56
     },
     {
      "player": "Craze",
@@ -361,7 +370,8 @@
      "proTeam": "Gentle Green",
      "proTeamLogo": "logos/pro/gentle-green.png",
      "score": 76.93,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 79.64
     }
    ]
   },
@@ -375,7 +385,8 @@
      "proTeam": "Paris Gentle Mates",
      "proTeamLogo": "logos/pro/paris-gentle-mates.png",
      "score": 94.37,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 95.92
     },
     {
      "player": "O4",
@@ -383,7 +394,8 @@
      "proTeam": "Paris Gentle Mates",
      "proTeamLogo": "logos/pro/paris-gentle-mates.png",
      "score": 79.02,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 79.65
     },
     {
      "player": "Super",
@@ -391,7 +403,8 @@
      "proTeam": "Miami Heretics",
      "proTeamLogo": "logos/pro/miami-heretics.png",
      "score": 70.51,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 70.02
     },
     {
      "player": "Sib",
@@ -399,7 +412,8 @@
      "proTeam": "Riyadh Falcons",
      "proTeamLogo": "logos/pro/riyadh-falcons.png",
      "score": 62.21,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 61.76
     }
    ],
    "bench": [
@@ -409,7 +423,8 @@
      "proTeam": "Houston Empire",
      "proTeamLogo": "logos/pro/houston-empire.png",
      "score": 77.91,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 77.68
     },
     {
      "player": "Flames",
@@ -417,7 +432,8 @@
      "proTeam": "Gentle Green",
      "proTeamLogo": "logos/pro/gentle-green.png",
      "score": 60.73,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 59.91
     }
    ]
   },
@@ -431,7 +447,8 @@
      "proTeam": "FaZe Vegas",
      "proTeamLogo": "logos/pro/faze-vegas.png",
      "score": 90.12,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 88.02
     },
     {
      "player": "Ethan",
@@ -439,7 +456,8 @@
      "proTeam": "Toronto KOI",
      "proTeamLogo": "logos/pro/toronto-koi.png",
      "score": 114.28,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 119.62
     },
     {
      "player": "Kremp",
@@ -447,7 +465,8 @@
      "proTeam": "Riyadh Falcons",
      "proTeamLogo": "logos/pro/riyadh-falcons.png",
      "score": 58.69,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 65.38
     },
     {
      "player": "Reeal",
@@ -455,7 +474,8 @@
      "proTeam": "Miami Heretics",
      "proTeamLogo": "logos/pro/miami-heretics.png",
      "score": 75.19,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 73.9
     }
    ],
    "bench": [
@@ -465,7 +485,8 @@
      "proTeam": "OMiT Brooklyn",
      "proTeamLogo": "logos/pro/omit-brooklyn.png",
      "score": 80.87,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 78.9
     },
     {
      "player": "Skyz",
@@ -473,7 +494,8 @@
      "proTeam": "Carolina Royal Ravens",
      "proTeamLogo": "logos/pro/carolina-royal-ravens.png",
      "score": 53.84,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 48.83
     }
    ]
   },
@@ -487,7 +509,8 @@
      "proTeam": "OpTic Texas",
      "proTeamLogo": "logos/pro/optic-texas.png",
      "score": 84.06,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 82.05
     },
     {
      "player": "Abezy",
@@ -495,7 +518,8 @@
      "proTeam": "Los Angeles Thieves",
      "proTeamLogo": "logos/pro/los-angeles-thieves.png",
      "score": 83.48,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 85.17
     },
     {
      "player": "Drazah",
@@ -503,7 +527,8 @@
      "proTeam": "Paris Gentle Mates",
      "proTeamLogo": "logos/pro/paris-gentle-mates.png",
      "score": 76.4,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 75.06
     },
     {
      "player": "Envoy",
@@ -511,7 +536,8 @@
      "proTeam": "Los Angeles Thieves",
      "proTeamLogo": "logos/pro/los-angeles-thieves.png",
      "score": 76.74,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 77.34
     }
    ],
    "bench": [
@@ -521,7 +547,8 @@
      "proTeam": "Carolina Royal Ravens",
      "proTeamLogo": "logos/pro/carolina-royal-ravens.png",
      "score": 46.2,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 43.18
     },
     {
      "player": "Gwinn",
@@ -529,7 +556,8 @@
      "proTeam": "Gentle Green",
      "proTeamLogo": "logos/pro/gentle-green.png",
      "score": 76.96,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 74.59
     }
    ]
   },
@@ -543,7 +571,8 @@
      "proTeam": "FaZe Vegas",
      "proTeamLogo": "logos/pro/faze-vegas.png",
      "score": 77.32,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 75.7
     },
     {
      "player": "Dashy",
@@ -551,7 +580,8 @@
      "proTeam": "OpTic Texas",
      "proTeamLogo": "logos/pro/optic-texas.png",
      "score": 78.82,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 79.19
     },
     {
      "player": "Pred",
@@ -559,7 +589,8 @@
      "proTeam": "Cloud9 New York",
      "proTeamLogo": "logos/pro/cloud9-new-york.png",
      "score": 59.35,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 57.42
     },
     {
      "player": "DK",
@@ -567,7 +598,8 @@
      "proTeam": "Los Angeles Thieves",
      "proTeamLogo": "logos/pro/los-angeles-thieves.png",
      "score": 67.08,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 71.32
     }
    ],
    "bench": [
@@ -577,7 +609,8 @@
      "proTeam": "Gentle Pink",
      "proTeamLogo": "logos/pro/gentle-pink.png",
      "score": 31.63,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 29.54
     },
     {
      "player": "Nemensions",
@@ -585,7 +618,8 @@
      "proTeam": "Vancouver Surge",
      "proTeamLogo": "logos/pro/vancouver-surge.png",
      "score": 69.91,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 69.3
     }
    ]
   },
@@ -599,7 +633,8 @@
      "proTeam": "Paris Gentle Mates",
      "proTeamLogo": "logos/pro/paris-gentle-mates.png",
      "score": 89.36,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 88.18
     },
     {
      "player": "Ghosty",
@@ -607,7 +642,8 @@
      "proTeam": "Los Angeles Thieves",
      "proTeamLogo": "logos/pro/los-angeles-thieves.png",
      "score": 86.8,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 90.69
     },
     {
      "player": "Kismet",
@@ -615,7 +651,8 @@
      "proTeam": "Riyadh Falcons",
      "proTeamLogo": "logos/pro/riyadh-falcons.png",
      "score": 83.62,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 89.2
     },
     {
      "player": "Neptune",
@@ -623,7 +660,8 @@
      "proTeam": "M80 Boston",
      "proTeamLogo": "logos/pro/m80-boston.png",
      "score": 88.09,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 89.77
     }
    ],
    "bench": [
@@ -633,7 +671,8 @@
      "proTeam": "Huntsmen",
      "proTeamLogo": "logos/pro/huntsmen.png",
      "score": 60.67,
-     "seriesLeft": 0
+     "seriesLeft": 0,
+     "avg": 59.17
     },
     {
      "player": "Vik",
@@ -641,7 +680,8 @@
      "proTeam": "Vancouver Surge",
      "proTeamLogo": "logos/pro/vancouver-surge.png",
      "score": 46.97,
-     "seriesLeft": 1
+     "seriesLeft": 1,
+     "avg": 45.83
     }
    ]
   }
@@ -812,6 +852,2056 @@
    "start": "2027-01-08T10:00:00-05:00",
    "homeTeamId": "ilya",
    "awayTeamId": "lij"
+  }
+ ],
+ "stats": [
+  {
+   "player": "Scrap",
+   "role": "AR/Flex",
+   "proTeam": "FaZe Vegas",
+   "proTeamLogo": "logos/pro/faze-vegas.png",
+   "avg": 75.7,
+   "s1": 75.7,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 75.7,
+   "loss": null,
+   "online": 75.7,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Green",
+     "oppLogo": "logos/pro/gentle-green.png",
+     "score": 77.45
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Los Angeles Thieves",
+     "oppLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 73.94
+    }
+   ]
+  },
+  {
+   "player": "Alluka",
+   "role": "AR/Flex",
+   "proTeam": "FaZe Vegas",
+   "proTeamLogo": "logos/pro/faze-vegas.png",
+   "avg": 76.22,
+   "s1": 76.22,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 76.22,
+   "loss": null,
+   "online": 76.22,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Green",
+     "oppLogo": "logos/pro/gentle-green.png",
+     "score": 81.73
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Los Angeles Thieves",
+     "oppLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 70.72
+    }
+   ]
+  },
+  {
+   "player": "Hydra",
+   "role": "SMG",
+   "proTeam": "FaZe Vegas",
+   "proTeamLogo": "logos/pro/faze-vegas.png",
+   "avg": 80.23,
+   "s1": 80.23,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 80.23,
+   "loss": null,
+   "online": 80.23,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Green",
+     "oppLogo": "logos/pro/gentle-green.png",
+     "score": 82.66
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Los Angeles Thieves",
+     "oppLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 77.8
+    }
+   ]
+  },
+  {
+   "player": "Simp",
+   "role": "SMG",
+   "proTeam": "FaZe Vegas",
+   "proTeamLogo": "logos/pro/faze-vegas.png",
+   "avg": 88.02,
+   "s1": 88.02,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 88.02,
+   "loss": null,
+   "online": 88.02,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Green",
+     "oppLogo": "logos/pro/gentle-green.png",
+     "score": 87
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Los Angeles Thieves",
+     "oppLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 89.04
+    }
+   ]
+  },
+  {
+   "player": "Ghosty",
+   "role": "AR/Flex",
+   "proTeam": "Los Angeles Thieves",
+   "proTeamLogo": "logos/pro/los-angeles-thieves.png",
+   "avg": 90.69,
+   "s1": 90.69,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 103.33,
+   "loss": 65.41,
+   "online": 90.69,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Carolina Royal Ravens",
+     "oppLogo": "logos/pro/carolina-royal-ravens.png",
+     "score": 92.3
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "FaZe Vegas",
+     "oppLogo": "logos/pro/faze-vegas.png",
+     "score": 65.41
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Green",
+     "oppLogo": "logos/pro/gentle-green.png",
+     "score": 114.36
+    }
+   ]
+  },
+  {
+   "player": "Abezy",
+   "role": "SMG",
+   "proTeam": "Los Angeles Thieves",
+   "proTeamLogo": "logos/pro/los-angeles-thieves.png",
+   "avg": 85.17,
+   "s1": 85.17,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 89.76,
+   "loss": 75.99,
+   "online": 85.17,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Carolina Royal Ravens",
+     "oppLogo": "logos/pro/carolina-royal-ravens.png",
+     "score": 87.8
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "FaZe Vegas",
+     "oppLogo": "logos/pro/faze-vegas.png",
+     "score": 75.99
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Green",
+     "oppLogo": "logos/pro/gentle-green.png",
+     "score": 91.71
+    }
+   ]
+  },
+  {
+   "player": "Envoy",
+   "role": "SMG",
+   "proTeam": "Los Angeles Thieves",
+   "proTeamLogo": "logos/pro/los-angeles-thieves.png",
+   "avg": 77.34,
+   "s1": 77.34,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 81.22,
+   "loss": 69.59,
+   "online": 77.34,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Carolina Royal Ravens",
+     "oppLogo": "logos/pro/carolina-royal-ravens.png",
+     "score": 90.33
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "FaZe Vegas",
+     "oppLogo": "logos/pro/faze-vegas.png",
+     "score": 69.59
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Green",
+     "oppLogo": "logos/pro/gentle-green.png",
+     "score": 72.11
+    }
+   ]
+  },
+  {
+   "player": "DK",
+   "role": "AR/Flex",
+   "proTeam": "Los Angeles Thieves",
+   "proTeamLogo": "logos/pro/los-angeles-thieves.png",
+   "avg": 71.32,
+   "s1": 71.32,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 77.13,
+   "loss": 59.69,
+   "online": 71.32,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Carolina Royal Ravens",
+     "oppLogo": "logos/pro/carolina-royal-ravens.png",
+     "score": 91.4
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "FaZe Vegas",
+     "oppLogo": "logos/pro/faze-vegas.png",
+     "score": 59.69
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Green",
+     "oppLogo": "logos/pro/gentle-green.png",
+     "score": 62.86
+    }
+   ]
+  },
+  {
+   "player": "Huke",
+   "role": "SMG",
+   "proTeam": "OpTic Texas",
+   "proTeamLogo": "logos/pro/optic-texas.png",
+   "avg": 77.77,
+   "s1": 77.77,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 77.77,
+   "loss": null,
+   "online": 77.77,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "OMiT Brooklyn",
+     "oppLogo": "logos/pro/omit-brooklyn.png",
+     "score": 59.69
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Riyadh Falcons",
+     "oppLogo": "logos/pro/riyadh-falcons.png",
+     "score": 95.85
+    }
+   ]
+  },
+  {
+   "player": "Shotzzy",
+   "role": "SMG",
+   "proTeam": "OpTic Texas",
+   "proTeamLogo": "logos/pro/optic-texas.png",
+   "avg": 60.93,
+   "s1": 60.93,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 60.93,
+   "loss": null,
+   "online": 60.93,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "OMiT Brooklyn",
+     "oppLogo": "logos/pro/omit-brooklyn.png",
+     "score": 47.76
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Riyadh Falcons",
+     "oppLogo": "logos/pro/riyadh-falcons.png",
+     "score": 74.1
+    }
+   ]
+  },
+  {
+   "player": "Mercules",
+   "role": "AR/Flex",
+   "proTeam": "OpTic Texas",
+   "proTeamLogo": "logos/pro/optic-texas.png",
+   "avg": 82.05,
+   "s1": 82.05,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 82.05,
+   "loss": null,
+   "online": 82.05,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "OMiT Brooklyn",
+     "oppLogo": "logos/pro/omit-brooklyn.png",
+     "score": 100.2
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Riyadh Falcons",
+     "oppLogo": "logos/pro/riyadh-falcons.png",
+     "score": 63.9
+    }
+   ]
+  },
+  {
+   "player": "Dashy",
+   "role": "AR/Flex",
+   "proTeam": "OpTic Texas",
+   "proTeamLogo": "logos/pro/optic-texas.png",
+   "avg": 79.19,
+   "s1": 79.19,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 79.19,
+   "loss": null,
+   "online": 79.19,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "OMiT Brooklyn",
+     "oppLogo": "logos/pro/omit-brooklyn.png",
+     "score": 89.33
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Riyadh Falcons",
+     "oppLogo": "logos/pro/riyadh-falcons.png",
+     "score": 69.05
+    }
+   ]
+  },
+  {
+   "player": "Pred",
+   "role": "SMG",
+   "proTeam": "Cloud9 New York",
+   "proTeamLogo": "logos/pro/cloud9-new-york.png",
+   "avg": 57.42,
+   "s1": 57.42,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 42.2,
+   "loss": 65.04,
+   "online": 57.42,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "M80 Boston",
+     "oppLogo": "logos/pro/m80-boston.png",
+     "score": 42.2
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Toronto KOI",
+     "oppLogo": "logos/pro/toronto-koi.png",
+     "score": 64.68
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "M80 Boston",
+     "oppLogo": "logos/pro/m80-boston.png",
+     "score": 65.39
+    }
+   ]
+  },
+  {
+   "player": "Cammy",
+   "role": "AR/Flex",
+   "proTeam": "Cloud9 New York",
+   "proTeamLogo": "logos/pro/cloud9-new-york.png",
+   "avg": 71.81,
+   "s1": 71.81,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 83.8,
+   "loss": 65.82,
+   "online": 71.81,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "M80 Boston",
+     "oppLogo": "logos/pro/m80-boston.png",
+     "score": 83.8
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Toronto KOI",
+     "oppLogo": "logos/pro/toronto-koi.png",
+     "score": 69.94
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "M80 Boston",
+     "oppLogo": "logos/pro/m80-boston.png",
+     "score": 61.7
+    }
+   ]
+  },
+  {
+   "player": "Lurqxx",
+   "role": "SMG",
+   "proTeam": "Cloud9 New York",
+   "proTeamLogo": "logos/pro/cloud9-new-york.png",
+   "avg": 93.89,
+   "s1": 93.89,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 102.65,
+   "loss": 89.51,
+   "online": 93.89,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "M80 Boston",
+     "oppLogo": "logos/pro/m80-boston.png",
+     "score": 102.65
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Toronto KOI",
+     "oppLogo": "logos/pro/toronto-koi.png",
+     "score": 104.12
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "M80 Boston",
+     "oppLogo": "logos/pro/m80-boston.png",
+     "score": 74.91
+    }
+   ]
+  },
+  {
+   "player": "Insight",
+   "role": "AR/Flex",
+   "proTeam": "Cloud9 New York",
+   "proTeamLogo": "logos/pro/cloud9-new-york.png",
+   "avg": 52.6,
+   "s1": 52.6,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 89,
+   "loss": 34.41,
+   "online": 52.6,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "M80 Boston",
+     "oppLogo": "logos/pro/m80-boston.png",
+     "score": 89
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Toronto KOI",
+     "oppLogo": "logos/pro/toronto-koi.png",
+     "score": 28.15
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "M80 Boston",
+     "oppLogo": "logos/pro/m80-boston.png",
+     "score": 40.66
+    }
+   ]
+  },
+  {
+   "player": "Abuzah",
+   "role": "AR/Flex",
+   "proTeam": "Paris Gentle Mates",
+   "proTeamLogo": "logos/pro/paris-gentle-mates.png",
+   "avg": 88.18,
+   "s1": 88.18,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 93.28,
+   "loss": 77.97,
+   "online": 88.18,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Huntsmen",
+     "oppLogo": "logos/pro/huntsmen.png",
+     "score": 96.31
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Houston Empire",
+     "oppLogo": "logos/pro/houston-empire.png",
+     "score": 77.97
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Huntsmen",
+     "oppLogo": "logos/pro/huntsmen.png",
+     "score": 90.25
+    }
+   ]
+  },
+  {
+   "player": "Drazah",
+   "role": "AR/Flex",
+   "proTeam": "Paris Gentle Mates",
+   "proTeamLogo": "logos/pro/paris-gentle-mates.png",
+   "avg": 75.06,
+   "s1": 75.06,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 74.8,
+   "loss": 75.58,
+   "online": 75.06,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Huntsmen",
+     "oppLogo": "logos/pro/huntsmen.png",
+     "score": 95.15
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Houston Empire",
+     "oppLogo": "logos/pro/houston-empire.png",
+     "score": 75.58
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Huntsmen",
+     "oppLogo": "logos/pro/huntsmen.png",
+     "score": 54.45
+    }
+   ]
+  },
+  {
+   "player": "O4",
+   "role": "SMG",
+   "proTeam": "Paris Gentle Mates",
+   "proTeamLogo": "logos/pro/paris-gentle-mates.png",
+   "avg": 79.65,
+   "s1": 79.65,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 83.16,
+   "loss": 72.62,
+   "online": 79.65,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Huntsmen",
+     "oppLogo": "logos/pro/huntsmen.png",
+     "score": 86.23
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Houston Empire",
+     "oppLogo": "logos/pro/houston-empire.png",
+     "score": 72.62
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Huntsmen",
+     "oppLogo": "logos/pro/huntsmen.png",
+     "score": 80.1
+    }
+   ]
+  },
+  {
+   "player": "Decieves",
+   "role": "SMG",
+   "proTeam": "Paris Gentle Mates",
+   "proTeamLogo": "logos/pro/paris-gentle-mates.png",
+   "avg": 95.92,
+   "s1": 95.92,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 108.75,
+   "loss": 70.26,
+   "online": 95.92,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Huntsmen",
+     "oppLogo": "logos/pro/huntsmen.png",
+     "score": 94.59
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Houston Empire",
+     "oppLogo": "logos/pro/houston-empire.png",
+     "score": 70.26
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Huntsmen",
+     "oppLogo": "logos/pro/huntsmen.png",
+     "score": 122.9
+    }
+   ]
+  },
+  {
+   "player": "Ethan",
+   "role": "SMG",
+   "proTeam": "Toronto KOI",
+   "proTeamLogo": "logos/pro/toronto-koi.png",
+   "avg": 119.62,
+   "s1": 119.62,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 119.62,
+   "loss": null,
+   "online": 119.62,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Pink",
+     "oppLogo": "logos/pro/gentle-pink.png",
+     "score": 139.62
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Cloud9 New York",
+     "oppLogo": "logos/pro/cloud9-new-york.png",
+     "score": 99.63
+    }
+   ]
+  },
+  {
+   "player": "Kips",
+   "role": "SMG",
+   "proTeam": "Toronto KOI",
+   "proTeamLogo": "logos/pro/toronto-koi.png",
+   "avg": 45.24,
+   "s1": 45.24,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 45.24,
+   "loss": null,
+   "online": 45.24,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Pink",
+     "oppLogo": "logos/pro/gentle-pink.png",
+     "score": 58.38
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Cloud9 New York",
+     "oppLogo": "logos/pro/cloud9-new-york.png",
+     "score": 32.11
+    }
+   ]
+  },
+  {
+   "player": "Renkor",
+   "role": "AR/Flex",
+   "proTeam": "Toronto KOI",
+   "proTeamLogo": "logos/pro/toronto-koi.png",
+   "avg": 74.27,
+   "s1": 74.27,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 74.27,
+   "loss": null,
+   "online": 74.27,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Pink",
+     "oppLogo": "logos/pro/gentle-pink.png",
+     "score": 80.98
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Cloud9 New York",
+     "oppLogo": "logos/pro/cloud9-new-york.png",
+     "score": 67.56
+    }
+   ]
+  },
+  {
+   "player": "CleanX",
+   "role": "SMG",
+   "proTeam": "Toronto KOI",
+   "proTeamLogo": "logos/pro/toronto-koi.png",
+   "avg": 98.97,
+   "s1": 98.97,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 98.97,
+   "loss": null,
+   "online": 98.97,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Pink",
+     "oppLogo": "logos/pro/gentle-pink.png",
+     "score": 114.28
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Cloud9 New York",
+     "oppLogo": "logos/pro/cloud9-new-york.png",
+     "score": 83.65
+    }
+   ]
+  },
+  {
+   "player": "Teej",
+   "role": "SMG",
+   "proTeam": "Houston Empire",
+   "proTeamLogo": "logos/pro/houston-empire.png",
+   "avg": 77.68,
+   "s1": 77.68,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 77.68,
+   "loss": null,
+   "online": 77.68,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Miami Heretics",
+     "oppLogo": "logos/pro/miami-heretics.png",
+     "score": 86.99
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Paris Gentle Mates",
+     "oppLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 68.38
+    }
+   ]
+  },
+  {
+   "player": "Spart",
+   "role": "AR/Flex",
+   "proTeam": "Houston Empire",
+   "proTeamLogo": "logos/pro/houston-empire.png",
+   "avg": 72.59,
+   "s1": 72.59,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 72.59,
+   "loss": null,
+   "online": 72.59,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Miami Heretics",
+     "oppLogo": "logos/pro/miami-heretics.png",
+     "score": 70.26
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Paris Gentle Mates",
+     "oppLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 74.92
+    }
+   ]
+  },
+  {
+   "player": "Abe",
+   "role": "SMG",
+   "proTeam": "Houston Empire",
+   "proTeamLogo": "logos/pro/houston-empire.png",
+   "avg": 58.35,
+   "s1": 58.35,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 58.35,
+   "loss": null,
+   "online": 58.35,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Miami Heretics",
+     "oppLogo": "logos/pro/miami-heretics.png",
+     "score": 52.45
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Paris Gentle Mates",
+     "oppLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 64.25
+    }
+   ]
+  },
+  {
+   "player": "Prolute",
+   "role": "AR/Flex",
+   "proTeam": "Houston Empire",
+   "proTeamLogo": "logos/pro/houston-empire.png",
+   "avg": 49.94,
+   "s1": 49.94,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 49.94,
+   "loss": null,
+   "online": 49.94,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Miami Heretics",
+     "oppLogo": "logos/pro/miami-heretics.png",
+     "score": 60.6
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Paris Gentle Mates",
+     "oppLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 39.28
+    }
+   ]
+  },
+  {
+   "player": "Neptune",
+   "role": "SMG",
+   "proTeam": "M80 Boston",
+   "proTeamLogo": "logos/pro/m80-boston.png",
+   "avg": 89.77,
+   "s1": 89.77,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 97.25,
+   "loss": 74.8,
+   "online": 89.77,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Cloud9 New York",
+     "oppLogo": "logos/pro/cloud9-new-york.png",
+     "score": 74.8
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Pink",
+     "oppLogo": "logos/pro/gentle-pink.png",
+     "score": 118.25
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Cloud9 New York",
+     "oppLogo": "logos/pro/cloud9-new-york.png",
+     "score": 76.26
+    }
+   ]
+  },
+  {
+   "player": "Nium",
+   "role": "AR/Flex",
+   "proTeam": "M80 Boston",
+   "proTeamLogo": "logos/pro/m80-boston.png",
+   "avg": 57.16,
+   "s1": 57.16,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 64.86,
+   "loss": 41.75,
+   "online": 57.16,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Cloud9 New York",
+     "oppLogo": "logos/pro/cloud9-new-york.png",
+     "score": 41.75
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Pink",
+     "oppLogo": "logos/pro/gentle-pink.png",
+     "score": 73.25
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Cloud9 New York",
+     "oppLogo": "logos/pro/cloud9-new-york.png",
+     "score": 56.47
+    }
+   ]
+  },
+  {
+   "player": "Estreal",
+   "role": "SMG",
+   "proTeam": "M80 Boston",
+   "proTeamLogo": "logos/pro/m80-boston.png",
+   "avg": 71.52,
+   "s1": 71.52,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 77.32,
+   "loss": 59.93,
+   "online": 71.52,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Cloud9 New York",
+     "oppLogo": "logos/pro/cloud9-new-york.png",
+     "score": 59.93
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Pink",
+     "oppLogo": "logos/pro/gentle-pink.png",
+     "score": 90.6
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Cloud9 New York",
+     "oppLogo": "logos/pro/cloud9-new-york.png",
+     "score": 64.03
+    }
+   ]
+  },
+  {
+   "player": "Nastie",
+   "role": "AR/Flex",
+   "proTeam": "M80 Boston",
+   "proTeamLogo": "logos/pro/m80-boston.png",
+   "avg": 73.07,
+   "s1": 73.07,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 87.85,
+   "loss": 43.5,
+   "online": 73.07,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Cloud9 New York",
+     "oppLogo": "logos/pro/cloud9-new-york.png",
+     "score": 43.5
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Pink",
+     "oppLogo": "logos/pro/gentle-pink.png",
+     "score": 104.5
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Cloud9 New York",
+     "oppLogo": "logos/pro/cloud9-new-york.png",
+     "score": 71.2
+    }
+   ]
+  },
+  {
+   "player": "Skyz",
+   "role": "AR/Flex",
+   "proTeam": "Carolina Royal Ravens",
+   "proTeamLogo": "logos/pro/carolina-royal-ravens.png",
+   "avg": 48.83,
+   "s1": 48.83,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 48.83,
+   "online": 48.83,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Los Angeles Thieves",
+     "oppLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 30.75
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Green",
+     "oppLogo": "logos/pro/gentle-green.png",
+     "score": 66.9
+    }
+   ]
+  },
+  {
+   "player": "Renegade",
+   "role": "SMG",
+   "proTeam": "Carolina Royal Ravens",
+   "proTeamLogo": "logos/pro/carolina-royal-ravens.png",
+   "avg": 48.71,
+   "s1": 48.71,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 48.71,
+   "online": 48.71,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Los Angeles Thieves",
+     "oppLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 7.55
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Green",
+     "oppLogo": "logos/pro/gentle-green.png",
+     "score": 89.88
+    }
+   ]
+  },
+  {
+   "player": "Owake",
+   "role": "AR/Flex",
+   "proTeam": "Carolina Royal Ravens",
+   "proTeamLogo": "logos/pro/carolina-royal-ravens.png",
+   "avg": 43.18,
+   "s1": 43.18,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 43.18,
+   "online": 43.18,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Los Angeles Thieves",
+     "oppLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 35.8
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Green",
+     "oppLogo": "logos/pro/gentle-green.png",
+     "score": 50.56
+    }
+   ]
+  },
+  {
+   "player": "Nejra",
+   "role": "SMG",
+   "proTeam": "Carolina Royal Ravens",
+   "proTeamLogo": "logos/pro/carolina-royal-ravens.png",
+   "avg": 67.56,
+   "s1": 67.56,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 67.56,
+   "online": 67.56,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Los Angeles Thieves",
+     "oppLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 56.35
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Gentle Green",
+     "oppLogo": "logos/pro/gentle-green.png",
+     "score": 78.76
+    }
+   ]
+  },
+  {
+   "player": "Vik",
+   "role": "SMG",
+   "proTeam": "Vancouver Surge",
+   "proTeamLogo": "logos/pro/vancouver-surge.png",
+   "avg": 45.83,
+   "s1": 45.83,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 39.98,
+   "loss": 57.54,
+   "online": 45.83,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Riyadh Falcons",
+     "oppLogo": "logos/pro/riyadh-falcons.png",
+     "score": 57.54
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "OMiT Brooklyn",
+     "oppLogo": "logos/pro/omit-brooklyn.png",
+     "score": 41.83
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Riyadh Falcons",
+     "oppLogo": "logos/pro/riyadh-falcons.png",
+     "score": 38.13
+    }
+   ]
+  },
+  {
+   "player": "Nemi",
+   "role": "SMG",
+   "proTeam": "Vancouver Surge",
+   "proTeamLogo": "logos/pro/vancouver-surge.png",
+   "avg": 69.3,
+   "s1": 69.3,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 73.03,
+   "loss": 61.83,
+   "online": 69.3,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Riyadh Falcons",
+     "oppLogo": "logos/pro/riyadh-falcons.png",
+     "score": 61.83
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "OMiT Brooklyn",
+     "oppLogo": "logos/pro/omit-brooklyn.png",
+     "score": 79.37
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Riyadh Falcons",
+     "oppLogo": "logos/pro/riyadh-falcons.png",
+     "score": 66.69
+    }
+   ]
+  },
+  {
+   "player": "Mamba",
+   "role": "AR/Flex",
+   "proTeam": "Vancouver Surge",
+   "proTeamLogo": "logos/pro/vancouver-surge.png",
+   "avg": 58.88,
+   "s1": 58.88,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 68.23,
+   "loss": 40.17,
+   "online": 58.88,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Riyadh Falcons",
+     "oppLogo": "logos/pro/riyadh-falcons.png",
+     "score": 40.17
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "OMiT Brooklyn",
+     "oppLogo": "logos/pro/omit-brooklyn.png",
+     "score": 85.09
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Riyadh Falcons",
+     "oppLogo": "logos/pro/riyadh-falcons.png",
+     "score": 51.36
+    }
+   ]
+  },
+  {
+   "player": "Wevy",
+   "role": "SMG",
+   "proTeam": "Vancouver Surge",
+   "proTeamLogo": "logos/pro/vancouver-surge.png",
+   "avg": 58.34,
+   "s1": 58.34,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 79.46,
+   "loss": 16.11,
+   "online": 58.34,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Riyadh Falcons",
+     "oppLogo": "logos/pro/riyadh-falcons.png",
+     "score": 16.11
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "OMiT Brooklyn",
+     "oppLogo": "logos/pro/omit-brooklyn.png",
+     "score": 92.91
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Riyadh Falcons",
+     "oppLogo": "logos/pro/riyadh-falcons.png",
+     "score": 66.01
+    }
+   ]
+  },
+  {
+   "player": "Reeal",
+   "role": "SMG",
+   "proTeam": "Miami Heretics",
+   "proTeamLogo": "logos/pro/miami-heretics.png",
+   "avg": 73.9,
+   "s1": 73.9,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 73.9,
+   "online": 73.9,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Houston Empire",
+     "oppLogo": "logos/pro/houston-empire.png",
+     "score": 71.14
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Huntsmen",
+     "oppLogo": "logos/pro/huntsmen.png",
+     "score": 76.66
+    }
+   ]
+  },
+  {
+   "player": "Snoopy",
+   "role": "SMG",
+   "proTeam": "Miami Heretics",
+   "proTeamLogo": "logos/pro/miami-heretics.png",
+   "avg": 55.83,
+   "s1": 55.83,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 55.83,
+   "online": 55.83,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Houston Empire",
+     "oppLogo": "logos/pro/houston-empire.png",
+     "score": 58.1
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Huntsmen",
+     "oppLogo": "logos/pro/huntsmen.png",
+     "score": 53.56
+    }
+   ]
+  },
+  {
+   "player": "Super",
+   "role": "AR/Flex",
+   "proTeam": "Miami Heretics",
+   "proTeamLogo": "logos/pro/miami-heretics.png",
+   "avg": 70.02,
+   "s1": 70.02,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 70.02,
+   "online": 70.02,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Houston Empire",
+     "oppLogo": "logos/pro/houston-empire.png",
+     "score": 85.27
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Huntsmen",
+     "oppLogo": "logos/pro/huntsmen.png",
+     "score": 54.77
+    }
+   ]
+  },
+  {
+   "player": "Mettalz",
+   "role": "AR/Flex",
+   "proTeam": "Miami Heretics",
+   "proTeamLogo": "logos/pro/miami-heretics.png",
+   "avg": 56.05,
+   "s1": 56.05,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 56.05,
+   "online": 56.05,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Houston Empire",
+     "oppLogo": "logos/pro/houston-empire.png",
+     "score": 72.27
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Huntsmen",
+     "oppLogo": "logos/pro/huntsmen.png",
+     "score": 39.82
+    }
+   ]
+  },
+  {
+   "player": "Cellium",
+   "role": "AR/Flex",
+   "proTeam": "Riyadh Falcons",
+   "proTeamLogo": "logos/pro/riyadh-falcons.png",
+   "avg": 78.48,
+   "s1": 78.48,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 69.49,
+   "loss": 82.98,
+   "online": 78.48,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Vancouver Surge",
+     "oppLogo": "logos/pro/vancouver-surge.png",
+     "score": 69.49
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "OpTic Texas",
+     "oppLogo": "logos/pro/optic-texas.png",
+     "score": 78.8
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Vancouver Surge",
+     "oppLogo": "logos/pro/vancouver-surge.png",
+     "score": 87.17
+    }
+   ]
+  },
+  {
+   "player": "Kremp",
+   "role": "SMG",
+   "proTeam": "Riyadh Falcons",
+   "proTeamLogo": "logos/pro/riyadh-falcons.png",
+   "avg": 65.38,
+   "s1": 65.38,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 93.9,
+   "loss": 51.12,
+   "online": 65.38,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Vancouver Surge",
+     "oppLogo": "logos/pro/vancouver-surge.png",
+     "score": 93.9
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "OpTic Texas",
+     "oppLogo": "logos/pro/optic-texas.png",
+     "score": 42.5
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Vancouver Surge",
+     "oppLogo": "logos/pro/vancouver-surge.png",
+     "score": 59.74
+    }
+   ]
+  },
+  {
+   "player": "Sib",
+   "role": "AR/Flex",
+   "proTeam": "Riyadh Falcons",
+   "proTeamLogo": "logos/pro/riyadh-falcons.png",
+   "avg": 61.76,
+   "s1": 61.76,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 85.06,
+   "loss": 50.11,
+   "online": 61.76,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Vancouver Surge",
+     "oppLogo": "logos/pro/vancouver-surge.png",
+     "score": 85.06
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "OpTic Texas",
+     "oppLogo": "logos/pro/optic-texas.png",
+     "score": 24.9
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Vancouver Surge",
+     "oppLogo": "logos/pro/vancouver-surge.png",
+     "score": 75.31
+    }
+   ]
+  },
+  {
+   "player": "Kismet",
+   "role": "SMG",
+   "proTeam": "Riyadh Falcons",
+   "proTeamLogo": "logos/pro/riyadh-falcons.png",
+   "avg": 89.2,
+   "s1": 89.2,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 116.92,
+   "loss": 75.33,
+   "online": 89.2,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Vancouver Surge",
+     "oppLogo": "logos/pro/vancouver-surge.png",
+     "score": 116.92
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "OpTic Texas",
+     "oppLogo": "logos/pro/optic-texas.png",
+     "score": 58.65
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Vancouver Surge",
+     "oppLogo": "logos/pro/vancouver-surge.png",
+     "score": 92.02
+    }
+   ]
+  },
+  {
+   "player": "Purj",
+   "role": "SMG",
+   "proTeam": "Huntsmen",
+   "proTeamLogo": "logos/pro/huntsmen.png",
+   "avg": 58.59,
+   "s1": 58.59,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 66.36,
+   "loss": 54.7,
+   "online": 58.59,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Paris Gentle Mates",
+     "oppLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 51
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Miami Heretics",
+     "oppLogo": "logos/pro/miami-heretics.png",
+     "score": 66.36
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Paris Gentle Mates",
+     "oppLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 58.4
+    }
+   ]
+  },
+  {
+   "player": "Mince",
+   "role": "SMG",
+   "proTeam": "Huntsmen",
+   "proTeamLogo": "logos/pro/huntsmen.png",
+   "avg": 59.17,
+   "s1": 59.17,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 76.23,
+   "loss": 50.65,
+   "online": 59.17,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Paris Gentle Mates",
+     "oppLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 52.04
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Miami Heretics",
+     "oppLogo": "logos/pro/miami-heretics.png",
+     "score": 76.23
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Paris Gentle Mates",
+     "oppLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 49.25
+    }
+   ]
+  },
+  {
+   "player": "Swooty",
+   "role": "SMG",
+   "proTeam": "Huntsmen",
+   "proTeamLogo": "logos/pro/huntsmen.png",
+   "avg": 49.96,
+   "s1": 49.96,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 83.04,
+   "loss": 33.42,
+   "online": 49.96,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Paris Gentle Mates",
+     "oppLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 25.79
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Miami Heretics",
+     "oppLogo": "logos/pro/miami-heretics.png",
+     "score": 83.04
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Paris Gentle Mates",
+     "oppLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 41.05
+    }
+   ]
+  },
+  {
+   "player": "Tkay",
+   "role": "AR/Flex",
+   "proTeam": "Huntsmen",
+   "proTeamLogo": "logos/pro/huntsmen.png",
+   "avg": 61.01,
+   "s1": 61.01,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 76.17,
+   "loss": 53.43,
+   "online": 61.01,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Paris Gentle Mates",
+     "oppLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 65.6
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Miami Heretics",
+     "oppLogo": "logos/pro/miami-heretics.png",
+     "score": 76.17
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Paris Gentle Mates",
+     "oppLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 41.25
+    }
+   ]
+  },
+  {
+   "player": "Lunarz",
+   "role": "SMG",
+   "proTeam": "OMiT Brooklyn",
+   "proTeamLogo": "logos/pro/omit-brooklyn.png",
+   "avg": 44.9,
+   "s1": 44.9,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 44.9,
+   "online": 44.9,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "OpTic Texas",
+     "oppLogo": "logos/pro/optic-texas.png",
+     "score": 39.36
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Vancouver Surge",
+     "oppLogo": "logos/pro/vancouver-surge.png",
+     "score": 50.44
+    }
+   ]
+  },
+  {
+   "player": "Gio",
+   "role": "AR/Flex",
+   "proTeam": "OMiT Brooklyn",
+   "proTeamLogo": "logos/pro/omit-brooklyn.png",
+   "avg": 65.66,
+   "s1": 65.66,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 65.66,
+   "online": 65.66,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "OpTic Texas",
+     "oppLogo": "logos/pro/optic-texas.png",
+     "score": 64.75
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Vancouver Surge",
+     "oppLogo": "logos/pro/vancouver-surge.png",
+     "score": 66.57
+    }
+   ]
+  },
+  {
+   "player": "Nate",
+   "role": null,
+   "proTeam": "OMiT Brooklyn",
+   "proTeamLogo": "logos/pro/omit-brooklyn.png",
+   "avg": 71.68,
+   "s1": 71.68,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 71.68,
+   "online": 71.68,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "OpTic Texas",
+     "oppLogo": "logos/pro/optic-texas.png",
+     "score": 67.72
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Vancouver Surge",
+     "oppLogo": "logos/pro/vancouver-surge.png",
+     "score": 75.64
+    }
+   ]
+  },
+  {
+   "player": "Iconz",
+   "role": null,
+   "proTeam": "OMiT Brooklyn",
+   "proTeamLogo": "logos/pro/omit-brooklyn.png",
+   "avg": 78.9,
+   "s1": 78.9,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 78.9,
+   "online": 78.9,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "OpTic Texas",
+     "oppLogo": "logos/pro/optic-texas.png",
+     "score": 75.39
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Vancouver Surge",
+     "oppLogo": "logos/pro/vancouver-surge.png",
+     "score": 82.41
+    }
+   ]
+  },
+  {
+   "player": "Manny",
+   "role": null,
+   "proTeam": "Gentle Pink",
+   "proTeamLogo": "logos/pro/gentle-pink.png",
+   "avg": 29.54,
+   "s1": 29.54,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 29.54,
+   "online": 29.54,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Toronto KOI",
+     "oppLogo": "logos/pro/toronto-koi.png",
+     "score": 6.53
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "M80 Boston",
+     "oppLogo": "logos/pro/m80-boston.png",
+     "score": 52.55
+    }
+   ]
+  },
+  {
+   "player": "Ruper",
+   "role": null,
+   "proTeam": "Gentle Pink",
+   "proTeamLogo": "logos/pro/gentle-pink.png",
+   "avg": 26.49,
+   "s1": 26.49,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 26.49,
+   "online": 26.49,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Toronto KOI",
+     "oppLogo": "logos/pro/toronto-koi.png",
+     "score": 21.18
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "M80 Boston",
+     "oppLogo": "logos/pro/m80-boston.png",
+     "score": 31.8
+    }
+   ]
+  },
+  {
+   "player": "KB",
+   "role": null,
+   "proTeam": "Gentle Pink",
+   "proTeamLogo": "logos/pro/gentle-pink.png",
+   "avg": 40.77,
+   "s1": 40.77,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 40.77,
+   "online": 40.77,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Toronto KOI",
+     "oppLogo": "logos/pro/toronto-koi.png",
+     "score": 38.98
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "M80 Boston",
+     "oppLogo": "logos/pro/m80-boston.png",
+     "score": 42.55
+    }
+   ]
+  },
+  {
+   "player": "Prodahh",
+   "role": null,
+   "proTeam": "Gentle Pink",
+   "proTeamLogo": "logos/pro/gentle-pink.png",
+   "avg": 45.52,
+   "s1": 45.52,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": null,
+   "loss": 45.52,
+   "online": 45.52,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "Toronto KOI",
+     "oppLogo": "logos/pro/toronto-koi.png",
+     "score": 29.18
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "M80 Boston",
+     "oppLogo": "logos/pro/m80-boston.png",
+     "score": 61.85
+    }
+   ]
+  },
+  {
+   "player": "DiamondCon",
+   "role": null,
+   "proTeam": "Gentle Green",
+   "proTeamLogo": "logos/pro/gentle-green.png",
+   "avg": 43.05,
+   "s1": 43.05,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 45.51,
+   "loss": 41.82,
+   "online": 43.05,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "FaZe Vegas",
+     "oppLogo": "logos/pro/faze-vegas.png",
+     "score": 38.17
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Carolina Royal Ravens",
+     "oppLogo": "logos/pro/carolina-royal-ravens.png",
+     "score": 45.51
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Los Angeles Thieves",
+     "oppLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 45.47
+    }
+   ]
+  },
+  {
+   "player": "Flames",
+   "role": null,
+   "proTeam": "Gentle Green",
+   "proTeamLogo": "logos/pro/gentle-green.png",
+   "avg": 59.91,
+   "s1": 59.91,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 88.59,
+   "loss": 45.56,
+   "online": 59.91,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "FaZe Vegas",
+     "oppLogo": "logos/pro/faze-vegas.png",
+     "score": 44.83
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Carolina Royal Ravens",
+     "oppLogo": "logos/pro/carolina-royal-ravens.png",
+     "score": 88.59
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Los Angeles Thieves",
+     "oppLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 46.3
+    }
+   ]
+  },
+  {
+   "player": "Gwinn",
+   "role": null,
+   "proTeam": "Gentle Green",
+   "proTeamLogo": "logos/pro/gentle-green.png",
+   "avg": 74.59,
+   "s1": 74.59,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 86.24,
+   "loss": 68.77,
+   "online": 74.59,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "FaZe Vegas",
+     "oppLogo": "logos/pro/faze-vegas.png",
+     "score": 77.8
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Carolina Royal Ravens",
+     "oppLogo": "logos/pro/carolina-royal-ravens.png",
+     "score": 86.24
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Los Angeles Thieves",
+     "oppLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 59.75
+    }
+   ]
+  },
+  {
+   "player": "Craze",
+   "role": "SMG",
+   "proTeam": "Gentle Green",
+   "proTeamLogo": "logos/pro/gentle-green.png",
+   "avg": 79.64,
+   "s1": 79.64,
+   "s2": null,
+   "s3": null,
+   "s4": null,
+   "win": 74.79,
+   "loss": 82.07,
+   "online": 79.64,
+   "lan": null,
+   "series": [
+    {
+     "periodId": "min1.1",
+     "opp": "FaZe Vegas",
+     "oppLogo": "logos/pro/faze-vegas.png",
+     "score": 76.2
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Carolina Royal Ravens",
+     "oppLogo": "logos/pro/carolina-royal-ravens.png",
+     "score": 74.79
+    },
+    {
+     "periodId": "min1.1",
+     "opp": "Los Angeles Thieves",
+     "oppLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 87.94
+    }
+   ]
   }
  ]
 }
