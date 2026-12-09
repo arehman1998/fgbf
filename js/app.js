@@ -75,8 +75,8 @@
   function leagueView() {
     $("#picker").innerHTML = "";
     let h = `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
-      <table><thead><tr><th class="rk">#</th><th>Team</th><th class="num">W–L</th><th class="num">Status</th></tr></thead><tbody>${D.teams.map(t =>
-      `<tr><td class="rk">${esc(t.standing)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}${tname(t)}</a></td><td class="num">${record(t.record)}</td><td class="num sub">${esc(t.playoffStatus || "")}</td></tr>`).join("")}</tbody></table></section>`;
+      <table><thead><tr><th class="rk">#</th><th>Team</th><th class="num">W–L</th></tr></thead><tbody>${D.teams.map(t =>
+      `<tr><td class="rk">${esc(t.standing)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}${tname(t)}</a></td><td class="num">${record(t.record)}</td></tr>`).join("")}</tbody></table></section>`;
     h += `<section aria-labelledby="mu"><div class="mhead"><h2 id="mu">${esc(D.period.label)} matchups</h2><span class="sub">Live totals</span></div>${D.matchups.filter(m => m.periodId === D.period.id).map(m => {
       const row = s => { const x = team(s.teamId), ld = m.status === "final" ? m.winnerTeamId === x.id : m.leaderTeamId === x.id;
         return `<span class="r${ld ? " ld" : ""}">${crest(x)}${tname(x)}</span><span class="s">${pts(s.total)}</span>`; };

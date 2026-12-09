@@ -133,7 +133,7 @@ function toFeed(s) {
     if (teams.length >= 8 || !r[0] || num(r[1]) === null) return;
     teams.push({ id: teamId(r[0]), owner: String(r[0]).trim(), name: null, logo: null,
                  record: { w: num(r[1]) || 0, l: num(r[2]) || 0, t: num(r[6]) || 0 },
-                 standing: teams.length + 1, playoffStatus: r[9] || '' });
+                 standing: teams.length + 1 });  // Playoff status and points for/against are left out on purpose.
   });
 
   // Standings 2.0 M:T → this period's matchups (and next week's pairings).

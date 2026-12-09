@@ -36,8 +36,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 1,
-   "playoffStatus": "In contention"
+   "standing": 1
   },
   {
    "id": "roho",
@@ -50,8 +49,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 2,
-   "playoffStatus": "In contention"
+   "standing": 2
   },
   {
    "id": "ar",
@@ -64,8 +62,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 3,
-   "playoffStatus": "In contention"
+   "standing": 3
   },
   {
    "id": "lij",
@@ -78,8 +75,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 4,
-   "playoffStatus": "In contention"
+   "standing": 4
   },
   {
    "id": "chin",
@@ -92,8 +88,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 5,
-   "playoffStatus": "In contention"
+   "standing": 5
   },
   {
    "id": "shah",
@@ -106,8 +101,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 6,
-   "playoffStatus": "In contention"
+   "standing": 6
   },
   {
    "id": "tan",
@@ -120,8 +114,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 7,
-   "playoffStatus": "In contention"
+   "standing": 7
   },
   {
    "id": "huq",
@@ -134,8 +127,7 @@
     "l": 0,
     "t": 0
    },
-   "standing": 8,
-   "playoffStatus": "In contention"
+   "standing": 8
   }
  ],
  "matchups": [
