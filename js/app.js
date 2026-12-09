@@ -191,8 +191,29 @@
     $("#view").innerHTML = tab === "league" ? leagueView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : teamView(k);
   }
 
+  // Roster lock countdown: counts to the first match of the next weekend that hasn't started.
+  // Lock times come from the feed (period/nextPeriod lockAt, Breaking Point times in ET); nothing is guessed.
+  let lockTimer;
+  function lockbar() {
+    const el = $("#lock"); if (!el || !D) return;
+    const now = Date.now(), p = D.period, np = D.nextPeriod;
+    const targets = [p && p.lockAt && { at: p.lockAt, label: p.label }, np && np.lockAt && { at: np.lockAt, label: np.label }]
+      .filter(t => t && Date.parse(t.at) > now).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    const lockedNow = p && p.locked && !(p.lockAt && Date.parse(p.lockAt) > now);
+    let h = lockedNow ? `<span class="lk on">🔒 Rosters locked · ${esc(p.label)}</span>` : "";
+    if (targets[0]) {
+      const ms = Date.parse(targets[0].at) - now, s = Math.floor(ms / 1000);
+      const d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+      const pad = n => String(n).padStart(2, "0");
+      h += `<span class="lk"><span class="lbl">${esc(targets[0].label)} locks in</span> <b class="cd">${d ? d + "d " : ""}${pad(hh)}:${pad(mm)}:${pad(ss)}</b> <span class="when">${etFull(targets[0].at)}</span></span>`;
+    } else if (np && np.start && !np.lockAt) {
+      h += `<span class="lk"><span class="lbl">${esc(np.label)} locks at its first match</span> <span class="when">${esc(md(np.start))}, time TBA</span></span>`;
+    }
+    el.innerHTML = h; el.hidden = !h;
+  }
   function paint(d) {
     D = d;
+    lockbar(); if (!lockTimer) lockTimer = setInterval(lockbar, 1000);
     $("#updated").textContent = "Last updated " + etTime(d.updatedAt);
     $("#period").innerHTML = `<span><b>${esc(d.period.id)}</b> · ${esc(d.period.label)} · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;
     $("#pstatus").innerHTML = statusBadge(d.period.status);
