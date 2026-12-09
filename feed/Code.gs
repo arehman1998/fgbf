@@ -1,0 +1,190 @@
+/**
+ * FGBF public feed — read-only.
+ *
+ * A standalone Apps Script web app. It opens the league workbook with the
+ * deployer's own (view-only is enough) access, picks out the league-facing
+ * fields the website shows, and returns them as JSON. It never writes to the
+ * workbook, has no triggers and runs only when someone loads the site.
+ *
+ * Tabs read: Lineup Center, Standings 2.0, List2.0 (roles), Matchup Center
+ * (player → pro team), FGBF Status (slate and next period). Nothing else.
+ * Never read: Commissioner Waivers, Private Lineups, Season Setup, Roster Log,
+ * Copy of average2.0, owner emails, waiver responses.
+ *
+ * Setup: Project Settings → Script properties → add SHEET_ID = <workbook id>.
+ */
+
+var TZ = 'America/New_York';
+var CACHE_SECONDS = 60;          // Sheets are re-read at most once a minute.
+// Period dates the sheet does not state. New periods are learned automatically
+// from FGBF Status "Next approved period" before they start.
+var KNOWN_PERIODS = { 'min1.1': { start: '2026-12-04', end: '2026-12-13' } };
+
+function doGet() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('feed');
+  var body = hit || JSON.stringify(buildFeed());
+  if (!hit) cache.put('feed', body, CACHE_SECONDS);
+  return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON);
+}
+
+function buildFeed() {
+  var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  if (!id) throw new Error('Set the SHEET_ID script property.');
+  var ss = SpreadsheetApp.openById(id);
+  var read = function (range) { return ss.getRange(range).getDisplayValues(); };
+
+  var lineupSheet = read("'Lineup Center'!A1:O60");
+  var standings = read("'Standings 2.0'!A2:T200");
+  var roleRows = read("'List2.0'!U2:V400");
+  var proRows = read("'Matchup Center'!J2:K200");
+  var status = read("'FGBF Status'!A1:D60");
+
+  var updated = DriveApp.getFileById(id).getLastUpdated();
+  return toFeed({
+    lineupSheet: lineupSheet, standings: standings, roleRows: roleRows,
+    proRows: proRows, status: status,
+    updatedAt: Utilities.formatDate(updated, TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"),
+    store: PropertiesService.getScriptProperties()
+  });
+}
+
+/* ---------- pure mapping (no Google services below this line) ---------- */
+
+function toFeed(s) {
+  var key = function (v) { return String(v || '').trim().toLowerCase(); };
+  var num = function (v) { var t = String(v || '').replace(/[^0-9.\-]/g, ''); var n = Number(t); return t === '' || !isFinite(n) ? null : n; };
+  var slug = function (v) { return key(v).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); };
+  var teamId = function (owner) { return key(owner); };
+
+  // Period: Lineup Center A2 "Kickoff Pro-Am  •  min1.1"; A5 starts with 🔒 when locked.
+  var head = String(s.lineupSheet[1][0] || '').split('•');
+  var periodId = (head[1] || '').trim();
+  var periodLabel = (head[0] || '').trim();
+  var locked = String(s.lineupSheet[4][0] || '').indexOf('🔒') === 0;
+
+  // Next approved period, e.g. "Minor 1 • Jan 8–10, 2027 ET • Ready" | min1.2
+  var nextPeriod = null;
+  s.status.forEach(function (r) {
+    if (key(r[0]) === 'next approved period' && r[3]) {
+      var parts = String(r[1]).split('•');
+      var d = parseDates(parts[1] || '');
+      nextPeriod = { id: String(r[3]).trim(), label: (parts[0] || '').trim(),
+                     start: d && d.start, end: d && d.end, state: (parts[2] || '').trim() };
+    }
+  });
+  var known = {};
+  Object.keys(KNOWN_PERIODS).forEach(function (k) { known[k] = KNOWN_PERIODS[k]; });
+  if (s.store) {
+    if (nextPeriod && nextPeriod.start) s.store.setProperty('period:' + nextPeriod.id, JSON.stringify({ start: nextPeriod.start, end: nextPeriod.end }));
+    var saved = s.store.getProperty('period:' + periodId);
+    if (saved && !known[periodId]) known[periodId] = JSON.parse(saved);
+  }
+
+  // Confirmed slate from FGBF Status "What's next": Date ET | Match | Breaking Point | Scoring tab
+  var slate = [], inSlate = false;
+  s.status.forEach(function (r) {
+    if (key(r[0]) === 'date et') { inSlate = true; return; }
+    if (inSlate && !r[0]) { inSlate = false; return; }
+    if (inSlate) {
+      var teams = String(r[1]).split(/\s+vs\.?\s+/i);
+      slate.push({ date: toYmd(r[0]), home: (teams[0] || '').trim(), away: (teams[1] || '').trim(),
+                   breakingPointMatch: (String(r[2]).match(/\d+/) || [null])[0], periodId: String(r[3]).trim() });
+    }
+  });
+
+  // Roles (List2.0 U:V) and pro teams (Matchup Center J:K), matched case-insensitively.
+  var asRole = function (v) { return v === 'AR/Flex' || v === 'SMG' ? v : null; };
+  var roles = {}, pros = {};
+  s.roleRows.forEach(function (r) { if (r[0]) roles[key(r[0])] = asRole(r[1]); });
+  s.proRows.forEach(function (r) { if (r[0] && r[1]) pros[key(r[0])] = String(r[1]).trim(); });
+  var seriesLeft = function (pro) {
+    return pro ? slate.filter(function (m) { return m.periodId === periodId && (m.home === pro || m.away === pro); }).length : null;
+  };
+  // Role: the Lineup Center's own role column (L for left blocks, N for right), else List2.0. Never guessed.
+  var player = function (name, score, sheetRole) {
+    var pro = pros[key(name)] || null;
+    return { player: String(name).trim(), role: asRole(sheetRole) || roles[key(name)] || null,
+             proTeam: pro, proTeamLogo: pro ? 'logos/pro/' + slug(pro) + '.png' : null,
+             score: num(score), seriesLeft: seriesLeft(pro) };
+  };
+
+  // Lineup Center blocks: header row has the owner in A/G and " (W–L)" in C/I.
+  // Next two rows are the opponent line and column titles; then 4 starters and 2 bench rows.
+  var lineups = [];
+  var rows = s.lineupSheet;
+  for (var i = 0; i < rows.length; i++) {
+    [0, 6].forEach(function (c) {
+      if (!rows[i][c] || !/\(\s*\d+\s*[–-]\s*\d+/.test(rows[i][c + 2] || '')) return;
+      var ps = [];
+      for (var j = i + 3; j < i + 9 && j < rows.length; j++) {
+        var name = rows[j][c + 3];
+        if (name) ps.push(player(name, rows[j][c + 4], rows[j][c === 0 ? 11 : 13]));
+        else ps.push(null);
+      }
+      lineups.push({ teamId: teamId(rows[i][c]), periodId: periodId,
+                     starters: ps.slice(0, 4).filter(Boolean), bench: ps.slice(4, 6).filter(Boolean) });
+    });
+  }
+
+  // Standings 2.0 A:J (rows in the sheet's order) → teams.
+  var teams = [];
+  s.standings.forEach(function (r) {
+    if (teams.length >= 8 || !r[0] || num(r[1]) === null) return;
+    teams.push({ id: teamId(r[0]), owner: String(r[0]).trim(), name: null, logo: null,
+                 record: { w: num(r[1]) || 0, l: num(r[2]) || 0, t: num(r[6]) || 0 },
+                 standing: teams.length + 1, playoffStatus: r[9] || '' });
+  });
+
+  // Standings 2.0 M:T → this period's matchups (and next week's pairings).
+  // Results come only from the sheet's Result column; nothing is compared here.
+  var weekly = s.standings.filter(function (r) { return r[13] && r[14] && r[15]; }).map(function (r) {
+    return { week: num(r[12]), periodId: String(r[13]).trim(), owner: teamId(r[14]), opp: teamId(r[15]),
+             points: num(r[16]), against: num(r[17]), publication: key(r[18]), result: String(r[19] || '').trim().toUpperCase() };
+  });
+  var seen = {}, matchups = [];
+  weekly.filter(function (w) { return w.periodId === periodId; }).forEach(function (w) {
+    var pair = [w.owner, w.opp].sort().join('|');
+    if (seen[pair]) return; seen[pair] = 1;
+    var other = weekly.filter(function (x) { return x.periodId === periodId && x.owner === w.opp && x.opp === w.owner; })[0];
+    var fin = w.publication === 'final';
+    var top = w.result === 'W' ? w.owner : other && other.result === 'W' ? w.opp : null;
+    matchups.push({ periodId: periodId,
+      home: { teamId: w.owner, total: w.points }, away: { teamId: w.opp, total: other ? other.points : w.against },
+      status: fin ? 'final' : 'provisional',
+      leaderTeamId: fin ? null : top, winnerTeamId: fin ? top : null,
+      tie: fin && w.result === 'T' });
+  });
+  var curWeek = (weekly.filter(function (w) { return w.periodId === periodId; })[0] || {}).week;
+  var nextWeekRows = weekly.filter(function (w) { return w.week === curWeek + 1; });
+  var schedule = [], seen2 = {};
+  nextWeekRows.forEach(function (w) {
+    var pair = [w.owner, w.opp].sort().join('|');
+    if (seen2[pair]) return; seen2[pair] = 1;
+    schedule.push({ periodId: w.periodId, homeTeamId: w.owner, awayTeamId: w.opp });
+  });
+
+  var pStatus = matchups.length && matchups.every(function (m) { return m.status === 'final'; }) ? 'final' : 'provisional';
+  var dates = known[periodId] || {};
+  return {
+    schema: 1, season: 2027, live: true,
+    period: { id: periodId, label: periodLabel, start: dates.start || null, end: dates.end || null, status: pStatus, locked: locked },
+    nextPeriod: nextPeriod, updatedAt: s.updatedAt,
+    teams: teams, matchups: matchups, lineups: lineups, schedule: schedule, slate: slate
+  };
+}
+
+var MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+// "Dec 11, 2026" → "2026-12-11"
+function toYmd(v) {
+  var m = String(v).match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/);
+  return m ? m[3] + '-' + pad(MONTHS[m[1].toLowerCase()]) + '-' + pad(+m[2]) : null;
+}
+// "Jan 8–10, 2027" or "Dec 28 – Jan 3, 2027" → { start, end }
+function parseDates(v) {
+  var m = String(v).match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})\s*[–-]\s*(?:([A-Za-z]{3})[a-z]*\.?\s+)?(\d{1,2}),?\s+(\d{4})/);
+  if (!m) return null;
+  var m1 = MONTHS[m[1].toLowerCase()], m2 = m[3] ? MONTHS[m[3].toLowerCase()] : m1, y2 = +m[5], y1 = m1 > m2 ? y2 - 1 : y2;
+  return { start: y1 + '-' + pad(m1) + '-' + pad(+m[2]), end: y2 + '-' + pad(m2) + '-' + pad(+m[4]) };
+}

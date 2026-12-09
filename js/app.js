@@ -7,7 +7,7 @@
   // Date-only strings: show the calendar date as written, no time-zone shift.
   const ymd = (s, o) => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", ...o }); };
   const md = s => ymd(s, { month: "short", day: "numeric" });
-  const range = (a, b) => { const A = md(a), B = md(b); return A.split(" ")[0] === B.split(" ")[0] ? `${A}–${B.split(" ")[1]}` : `${A}–${B}`; };
+  const range = (a, b) => { if (!a || !b) return "dates to be confirmed"; const A = md(a), B = md(b); return A.split(" ")[0] === B.split(" ")[0] ? `${A}–${B.split(" ")[1]}` : `${A}–${B}`; };
   const record = r => r.t > 0 ? `${r.w}–${r.l}–${r.t}` : `${r.w}–${r.l}`;
   const crest = t => t.logo ? `<img class="crest" src="${esc(t.logo)}" alt="">` : `<span class="crest" style="background:${esc(t.color || "#555")}" aria-hidden="true">${esc(t.owner.slice(0, 2).toUpperCase())}</span>`;
   const tname = t => esc(t.name || t.owner);
@@ -52,15 +52,15 @@
     let h = "";
     if (m) {
       const mine = m.home.teamId === t.id ? m.home : m.away, theirs = m.home.teamId === t.id ? m.away : m.home, opp = team(theirs.teamId);
-      const same = mine.total.toFixed(2) === theirs.total.toFixed(2) && m.status === "final" && m.winnerTeamId;
+      const same = typeof mine.total === "number" && typeof theirs.total === "number" && mine.total.toFixed(2) === theirs.total.toFixed(2) && m.status === "final" && m.winnerTeamId;
       const flag = x => m.status === "final" ? (m.winnerTeamId === x.id ? "Winner" : "") : (m.leaderTeamId === x.id ? "Leading" : "");
       const side = (x, s) => `<div class="side">${crest(x)}<span class="tn">${tname(x)}</span>
           <span class="rec">Record ${record(x.record)}</span><span class="tot">${pts(s.total)}</span><span class="lead">${flag(x)}</span></div>`;
-      const sum = mine.total + theirs.total, a = sum ? (mine.total / sum) * 100 : 50;
+      const sum = (mine.total || 0) + (theirs.total || 0), a = sum ? ((mine.total || 0) / sum) * 100 : 50;
       h += `<section class="board" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${statusBadge(m.status)}</div>
         <div class="sides">${side(t, mine)}<span class="vs">VS</span>${side(opp, theirs)}</div>
         <div class="tug" aria-hidden="true"><span style="width:${a.toFixed(1)}%;background:${esc(t.color)}"></span><span style="width:${(100 - a).toFixed(1)}%;background:${esc(opp.color)}"></span></div>
-        <p class="fine">${m.status === "final" ? "Final result from Standings 2.0." : "Live totals, not a result. “Leading” is the sheet’s provisional call; records change only when the period is final."}${same ? " Decided on unrounded score." : ""}</p></section>`;
+        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : "Live totals, not a result. “Leading” is the sheet’s provisional call; records change only when the period is final."}${same ? " Decided on unrounded score." : ""}</p></section>`;
     }
     h += `<section aria-labelledby="sh"><div class="mhead"><h2 id="sh">Starters</h2>${D.period.locked ? `<span class="status lock" style="color:var(--mute)">Locked</span>` : ""}</div>`;
     if (lu) {
@@ -93,12 +93,15 @@
     $("#picker").innerHTML = "";
     const owners = proTeam => D.lineups.flatMap(l => l.starters.filter(p => p.proTeam === proTeam).map(p => `<b>${esc(p.player)}</b> (${tname(team(l.teamId))})`));
     const side = (n, logo) => n ? `<span class="pt">${proBadge(n, logo)}${esc(n)}</span>` : `<span class="pt tbd"><span class="pro" aria-hidden="true">?</span>TBD</span>`;
-    const now = Date.now(), list = D.proSchedule.filter(s => s.start && Date.parse(s.start) > now - 3 * 3600e3);
+    const now = Date.now(), todayEt = new Intl.DateTimeFormat("en-CA", { timeZone: C.timeZone }).format(new Date(now));
+    const list = D.proSchedule.filter(s => s.start ? Date.parse(s.start) > now - 3 * 3600e3 : s.date && s.date >= todayEt)
+      .sort((a, b) => (a.start || a.date + "T23:59").localeCompare(b.start || b.date + "T23:59"));
+    const dayOf = s => s.start ? etDay(s.start) : ymd(s.date, { weekday: "long", month: "short", day: "numeric" });
     let h = `<section aria-labelledby="pr"><div class="mhead"><h2 id="pr">Still to play in ${esc(D.period.label)}</h2><span class="sub">All times ET</span></div>`;
-    const days = [...new Set(list.map(s => etDay(s.start)))];
-    h += days.length ? days.map(day => `<h3 class="day">${esc(day)}</h3>` + list.filter(s => etDay(s.start) === day).map(s => {
+    const days = [...new Set(list.map(dayOf))];
+    h += days.length ? days.map(day => `<h3 class="day">${esc(day)}</h3>` + list.filter(s => dayOf(s) === day).map(s => {
         const who = [...owners(s.home), ...owners(s.away)];
-        return `<div class="series${s.home || s.away ? "" : " slim"}"><div class="when"><b>${etClock(s.start)}</b> · ${esc(s.round || "")}</div>
+        return `<div class="series${s.home || s.away ? "" : " slim"}"><div class="when"><b>${s.start ? etClock(s.start) : "Time TBA"}</b>${s.round ? " · " + esc(s.round) : ""}</div>
         ${s.home || s.away ? `<div class="sline">${side(s.home, s.homeLogo)}<span class="v">vs</span>${side(s.away, s.awayLogo)}</div>` : `<div class="sline tbd">Teams set by bracket results</div>`}
         ${s.home || s.away ? `<p class="who-plays">${who.length ? "Fantasy starters: " + who.join(", ") : "No fantasy starters in this series."}</p>` : ""}</div>`; }).join("")).join("")
       : `<p class="empty">No more series this period.</p>`;
@@ -123,13 +126,17 @@
     $("#view").innerHTML = tab === "league" ? leagueView() : tab === "schedule" ? scheduleView() : teamView(k);
   }
 
-  function boot(d) {
+  function paint(d) {
     D = d;
     $("#updated").textContent = "Last updated " + etTime(d.updatedAt);
     $("#period").innerHTML = `<span><b>${esc(d.period.id)}</b> · ${esc(d.period.label)} · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;
     $("#pstatus").innerHTML = statusBadge(d.period.status);
     $("#note").textContent = d.source;
-    if (C.snapshot) {
+  }
+
+  function boot(d) {
+    paint(d);
+    if (!d.live) {
       const b = document.createElement("p");
       b.className = "snapshot"; b.setAttribute("role", "note");
       b.innerHTML = `<b>Snapshot, not live.</b> Scores are frozen as of ${esc(etTime(d.updatedAt))} and won't change until live updates are switched on. Check the league sheet for the latest.`;
@@ -137,9 +144,26 @@
     }
     window.addEventListener("hashchange", route);
     route();
+    if (d.live) startRefresh();
   }
 
-  window.FGBF_ADAPTER.load(C.feedUrl).then(boot).catch(err => {
+  // Live mode: re-check the feed while the page is open, and when the tab comes back into view.
+  // Only redraws when the sheet's timestamp changed. A failed check keeps the last good data on screen.
+  function startRefresh() {
+    let busy = false, last = 0;
+    const check = () => {
+      if (busy || document.hidden) return;
+      busy = true; last = Date.now();
+      window.FGBF_ADAPTER.load(C).then(d => {
+        if (d.updatedAt === D.updatedAt && JSON.stringify(d) === JSON.stringify(D)) return;
+        const y = window.scrollY; paint(d); route(); window.scrollTo(0, y);
+      }).catch(err => console.warn("Refresh failed", err)).finally(() => { busy = false; });
+    };
+    setInterval(check, Math.max(30, C.refreshSeconds || 120) * 1000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - last > 30e3) check(); });
+  }
+
+  window.FGBF_ADAPTER.load(C).then(boot).catch(err => {
     console.warn(err);
     $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>${err.updatedAt ? "Last updated " + esc(etTime(err.updatedAt)) : "Please check back shortly."}</p></section>`;
   });
