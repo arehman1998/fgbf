@@ -27,8 +27,13 @@ window.FGBF_ADAPTER = (() => {
     return errs;
   }
 
-  async function getJson(url) {
-    const res = await fetch(url, { cache: "no-store" });
+  // Give up after 20 s so a slow or stuck feed falls back instead of leaving the page on "Loading…".
+  async function getJson(url, ms = 20000) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+    let res;
+    try { res = await fetch(url, { cache: "no-store", signal: ctl.signal }); }
+    catch (e) { throw new Error(e.name === "AbortError" ? "Feed took longer than " + ms / 1000 + " s" : "Feed unreachable"); }
+    finally { clearTimeout(t); }
     if (!res.ok) throw new Error("HTTP " + res.status);
     return res.json();
   }

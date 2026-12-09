@@ -26,7 +26,7 @@ function doGet() {
   var cache = CacheService.getScriptCache();
   var hit = cache.get('feed');
   var body = hit || JSON.stringify(buildFeed());
-  if (!hit) cache.put('feed', body, CACHE_SECONDS);
+  if (!hit) { try { cache.put('feed', body, CACHE_SECONDS); } catch (e) { /* over the 100 KB cache limit: serve uncached */ } }
   return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON);
 }
 
