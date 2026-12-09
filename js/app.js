@@ -199,45 +199,52 @@
     $("#note").textContent = d.source;
   }
 
-  function boot(d) {
-    paint(d);
-    if (!d.live) {
-      const b = document.createElement("p");
-      b.className = "snapshot"; b.setAttribute("role", "note");
-      b.innerHTML = d.liveError
-        ? `<b>Scores temporarily unavailable.</b> The live feed didn't respond, so this is the saved snapshot from ${esc(etTime(d.updatedAt))}. It will switch back to live scores on its own. <span class="why">(${esc(d.liveError)})</span>`
-        : `<b>Snapshot, not live.</b> Scores are frozen as of ${esc(etTime(d.updatedAt))} and won't change until live updates are switched on. Check the league sheet for the latest.`;
-      $(".periodbar").after(b);
-    }
-    window.addEventListener("hashchange", route);
-    route();
-    if (d.live) startRefresh();
-    else if (d.liveError) setTimeout(() => location.reload(), 5 * 60e3);
+  // Fast start: draw the last live copy this browser saw (or the bundled snapshot) right away,
+  // then swap in the live feed when it answers. The feed can take a while; the page never waits on it.
+  const KEY = "fgbf-last-live";
+  let note;
+  function setNote(html) {
+    if (!html) { if (note) note.remove(); note = null; return; }
+    if (!note) { note = document.createElement("p"); note.className = "snapshot"; note.setAttribute("role", "note"); $(".periodbar").after(note); }
+    note.innerHTML = html;
+  }
+  let started = false;
+  function show(d) {
+    const y = window.scrollY; paint(d);
+    if (!started) { started = true; window.addEventListener("hashchange", route); }
+    route(); window.scrollTo(0, y);
   }
 
-  // Live mode: re-check the feed while the page is open, and when the tab comes back into view.
-  // Only redraws when the sheet's timestamp changed. A failed check keeps the last good data on screen.
-  function startRefresh() {
-    let busy = false, last = 0;
-    const check = () => {
-      if (busy || document.hidden) return;
-      busy = true; last = Date.now();
-      window.FGBF_ADAPTER.load(C).then(d => {
-        if (d.updatedAt === D.updatedAt && JSON.stringify(d) === JSON.stringify(D)) return;
-        const y = window.scrollY; paint(d); route(); window.scrollTo(0, y);
-      }).catch(err => console.warn("Refresh failed", err)).finally(() => { busy = false; });
-    };
-    setInterval(check, Math.max(30, C.refreshSeconds || 120) * 1000);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - last > 30e3) check(); });
+  let busy = false, last = 0;
+  function pull(first) {
+    if (busy || (!first && document.hidden)) return;
+    busy = true; last = Date.now();
+    window.FGBF_ADAPTER.load(C).then(d => {
+      setNote("");
+      try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+      if (!D || JSON.stringify(d) !== JSON.stringify(D)) show(d);
+    }).catch(err => {
+      console.warn("Live feed failed", err);
+      if (D) setNote(`<b>Scores temporarily unavailable.</b> Showing scores as of ${esc(etTime(D.updatedAt))}. Retrying automatically. <span class="why">(${esc(err.message || err)})</span>`);
+    }).finally(() => { busy = false; });
   }
 
-  // If the live feed fails, show the bundled snapshot under a clear "temporarily unavailable" notice
-  // (with its last-updated time) rather than an empty page, and keep retrying the feed.
-  const fallback = err => window.FGBF_ADAPTER.load({ ...C, feedUrl: "" }).then(d => {
-    boot({ ...d, live: false, liveError: String(err && err.message || err) });
-  });
-  window.FGBF_ADAPTER.load(C).then(boot).catch(err => C.feedUrl ? fallback(err) : Promise.reject(err)).catch(err => {
-    console.warn(err);
-    $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>${err.updatedAt ? "Last updated " + esc(etTime(err.updatedAt)) : "Please check back shortly."}</p></section>`;
-  });
+  function start() {
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    const first = cached && cached.teams ? Promise.resolve(cached) : window.FGBF_ADAPTER.load({ ...C, feedUrl: "" });
+    first.then(d => {
+      show(d);
+      if (!C.feedUrl) setNote(`<b>Snapshot, not live.</b> Scores are frozen as of ${esc(etTime(d.updatedAt))}.`);
+      else setNote(`Checking for newer scores…`);
+    }).catch(err => {
+      console.warn(err);
+      $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>Please check back shortly.</p></section>`;
+    });
+    if (!C.feedUrl) return;
+    pull(true);
+    setInterval(() => pull(false), Math.max(30, C.refreshSeconds || 120) * 1000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - last > 30e3) pull(false); });
+  }
+  start();
 }
