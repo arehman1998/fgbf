@@ -24,10 +24,26 @@ var KNOWN_PERIODS = { 'min1.1': { start: '2026-12-04', end: '2026-12-13' } };
 
 function doGet() {
   var cache = CacheService.getScriptCache();
-  var hit = cache.get('feed');
-  var body = hit || JSON.stringify(buildFeed());
-  if (!hit) { try { cache.put('feed', body, CACHE_SECONDS); } catch (e) { /* over the 100 KB cache limit: serve uncached */ } }
+  var body = readCache(cache);
+  if (!body) { body = JSON.stringify(buildFeed()); writeCache(cache, body); }
   return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON);
+}
+
+// The feed can pass the 100 KB per-entry cache limit, so it is stored in 90 KB pieces.
+var CHUNK = 90000;
+function readCache(cache) {
+  var n = Number(cache.get('feed:n') || 0);
+  if (!n) return null;
+  var keys = []; for (var i = 0; i < n; i++) keys.push('feed:' + i);
+  var got = cache.getAll(keys), out = '';
+  for (var j = 0; j < n; j++) { if (got[keys[j]] == null) return null; out += got[keys[j]]; }
+  return out;
+}
+function writeCache(cache, body) {
+  var parts = {}, n = Math.ceil(body.length / CHUNK);
+  for (var i = 0; i < n; i++) parts['feed:' + i] = body.substr(i * CHUNK, CHUNK);
+  parts['feed:n'] = String(n);
+  try { cache.putAll(parts, CACHE_SECONDS); } catch (e) { /* serve uncached */ }
 }
 
 function buildFeed() {
