@@ -163,3 +163,4 @@ body[data-view=rosters] main.wrap{max-width:1080px}
 .chipsx .pro{width:26px;height:26px;border-radius:6px;padding:2px;font-size:8px}
 .chipsx b{font-variant-numeric:tabular-nums}
 @media (max-width:380px){.sdet{padding-left:0}}
+.snapshot .why{opacity:.75;font-size:12px}
