@@ -149,8 +149,13 @@
     h += `<div class="ptot"><span>${esc(D.period.label)} score</span><b>${pts(lp ? lp.score : null)}</b>${statusBadge(D.period.status)}</div>`;
     if (benched) h += `<p class="fine top">Bench: this score doesn't count toward the team total.</p>`;
     if (bd && bd.modes.length) {
-      h += `<p class="fine top">Made up of the player's average in each mode this period:</p><div class="kvs">${bd.modes.map(m => cell(m.mode, m.avg)).join("")}</div>`;
-      h += bd.modes.map(m => `<h3 class="pm">${esc(m.mode)} <span class="sub">avg ${pts(m.avg)}</span></h3>
+      const sum = f => bd.modes.reduce((a, m) => a + ((f === "played" ? m.maps.length : m[f] ?? m.maps.reduce((b, x) => b + (x[{ k: 1, d: 2, obj: 3 }[f]] || 0), 0))), 0);
+      const n = v => v == null ? "—" : v;
+      h += `<h3 class="pm">${esc(D.period.id)} so far</h3><div class="kvs">${["played", "k", "d", "obj"].map(f => `<span class="kv"><span>${{ played: "Maps", k: "Kills", d: "Deaths", obj: "Obj" }[f]}</span><b>${sum(f)}</b></span>`).join("")}</div>
+        <table class="maps"><thead><tr><th>Mode</th><th class="num">Maps</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead><tbody>${bd.modes.map(m =>
+          `<tr><td>${esc(m.mode)}</td><td class="num">${m.maps.length}</td><td class="num">${n(m.k)}</td><td class="num">${n(m.d)}</td><td class="num">${n(m.obj)}</td><td class="num"><b>${pts(m.avg)}</b></td></tr>`).join("")}</tbody></table>
+        <p class="fine">Pts is the player's average in that mode; the score above is these added up by the sheet.</p>`;
+      h += bd.modes.map(m => `<h3 class="pm">${esc(m.mode)} maps <span class="sub">avg ${pts(m.avg)}</span></h3>
         ${m.maps.length ? `<table class="maps"><thead><tr><th>Opp</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead><tbody>${m.maps.map(x =>
           `<tr><td>${esc(x[0] || "")}</td><td class="num">${x[1] ?? "—"}</td><td class="num">${x[2] ?? "—"}</td><td class="num">${x[3] ?? "—"}</td><td class="num"><b>${pts(x[4])}</b></td></tr>`).join("")}</tbody></table>`
           : `<p class="empty">No ${esc(m.mode)} maps played yet.</p>`}`).join("");
