@@ -45,12 +45,16 @@ function buildFeed() {
 
   var avgRange = ss.getRange("'average2.0'!A1:CG220");
   var avgVals = avgRange.getDisplayValues(), avgForms = avgRange.getFormulas();
+  // The current scoring tab (named after the period, e.g. min1.1) holds each player's per-map stat lines.
+  var periodTab = String(lineupSheet[1][0] || '').split('•')[1];
+  var scoring = [];
+  try { scoring = read("'" + String(periodTab || '').trim() + "'!A1:CZ420"); } catch (e) { scoring = []; }
   var proNames = read("'Season Setup'!A29:A44").map(function (r) { return r[0]; });
 
   var updated = DriveApp.getFileById(id).getLastUpdated();
   return toFeed({
     lineupSheet: lineupSheet, standings: standings, standingsHead: standingsHead, roleRows: roleRows,
-    proRows: proRows, status: status, avgVals: avgVals, avgForms: avgForms, proNames: proNames,
+    proRows: proRows, status: status, avgVals: avgVals, avgForms: avgForms, proNames: proNames, scoring: scoring,
     updatedAt: Utilities.formatDate(updated, TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"),
     store: PropertiesService.getScriptProperties()
   });
@@ -218,13 +222,42 @@ function toFeed(s) {
     }
   }
 
+  // Scoring tab: per pro team, one section per mode (header row: mode code in D, e.g. HP / SnD / HJ).
+  // Player rows: C = maps played (first row only), G = the player's average for that mode.
+  // Header cells to the right name each opponent (e.g. "M8G") and mark each map with "↓";
+  // under a "↓" sit kills, deaths, objective, points. Unplayed maps are skipped. Values as the sheet shows them.
+  var breakdown = {};
+  var sc = s.scoring || [];
+  for (var hr = 0; hr < sc.length; hr++) {
+    var hdr = sc[hr] || [], mode = String(hdr[3] || '').trim();
+    if (!mode || String(hdr[1] || '').trim() || !hdr.some(function (v) { return v === '↓'; })) continue;
+    var blocks = [], opp = null;
+    for (var c3 = 8; c3 < hdr.length; c3++) {
+      var hv = String(hdr[c3] || '').trim();
+      if (hv === '↓') blocks.push({ col: c3, opp: opp });
+      else if (hv && !/^[\d.]+$/.test(hv)) opp = hv;  // opponent code, e.g. M8G
+    }
+    for (var pr = hr + 1; pr < sc.length; pr++) {
+      var prow = sc[pr] || [], pname = String(prow[1] || '').trim();
+      if (!pname) break;
+      var maps = [];
+      blocks.forEach(function (b) {
+        var k = num(prow[b.col]), dth = num(prow[b.col + 1]), pts = num(prow[b.col + 3]);
+        if (k === null && dth === null) return;
+        maps.push([b.opp, k, dth, num(prow[b.col + 2]), pts]);
+      });
+      var entry = breakdown[key(pname)] || (breakdown[key(pname)] = { player: pname, modes: [] });
+      entry.modes.push({ mode: mode, avg: num(prow[6]), maps: maps });
+    }
+  }
+
   var pStatus = matchups.length && matchups.every(function (m) { return m.status === 'final'; }) ? 'final' : 'provisional';
   var dates = known[periodId] || {};
   return {
     schema: 1, season: 2027, live: true,
     period: { id: periodId, label: periodLabel, start: dates.start || null, end: dates.end || null, status: pStatus, locked: locked },
     nextPeriod: nextPeriod, updatedAt: s.updatedAt,
-    teams: teams, matchups: matchups, lineups: lineups, schedule: schedule, slate: slate, stats: stats
+    teams: teams, matchups: matchups, lineups: lineups, schedule: schedule, slate: slate, stats: stats, breakdown: breakdown
   };
 }
 
