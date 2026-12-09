@@ -1,0 +1,817 @@
+{
+ "season": 2027,
+ "source": "Built from the FGBF 2027 workbook (Lineup Center, Standings 2.0, FGBF Status, List2.0) and Breaking Point match times, Dec 9 2026. Sample file, not a live feed.",
+ "period": {
+  "id": "min1.1",
+  "label": "Kickoff Pro-Am",
+  "sheetWeek": "Week 1",
+  "start": "2026-12-04",
+  "end": "2026-12-13",
+  "status": "provisional",
+  "locked": true,
+  "lockNote": "Rosters lock when the first match of the weekend starts."
+ },
+ "nextPeriod": {
+  "id": "min1.2",
+  "label": "Minor 1",
+  "sheetWeek": "Week 2",
+  "start": "2027-01-08",
+  "end": "2027-01-10",
+  "event": "CDL Minor 1 Tournament",
+  "lockAt": "2027-01-08T10:00:00-05:00",
+  "proSeries": 15,
+  "firstMatch": "2027-01-08T10:00:00-05:00",
+  "lastMatch": "2027-01-10T13:00:00-05:00"
+ },
+ "updatedAt": "2026-12-09T16:26:41-05:00",
+ "teams": [
+  {
+   "id": "ilya",
+   "owner": "Ilya",
+   "name": null,
+   "logo": null,
+   "color": "#2f4a4f",
+   "record": {
+    "w": 0,
+    "l": 0,
+    "t": 0
+   },
+   "standing": 1,
+   "playoffStatus": "In contention"
+  },
+  {
+   "id": "roho",
+   "owner": "Roho",
+   "name": null,
+   "logo": null,
+   "color": "#55496e",
+   "record": {
+    "w": 0,
+    "l": 0,
+    "t": 0
+   },
+   "standing": 2,
+   "playoffStatus": "In contention"
+  },
+  {
+   "id": "ar",
+   "owner": "AR",
+   "name": null,
+   "logo": null,
+   "color": "#2c4272",
+   "record": {
+    "w": 0,
+    "l": 0,
+    "t": 0
+   },
+   "standing": 3,
+   "playoffStatus": "In contention"
+  },
+  {
+   "id": "lij",
+   "owner": "Lij",
+   "name": null,
+   "logo": null,
+   "color": "#5a3415",
+   "record": {
+    "w": 0,
+    "l": 0,
+    "t": 0
+   },
+   "standing": 4,
+   "playoffStatus": "In contention"
+  },
+  {
+   "id": "chin",
+   "owner": "Chin",
+   "name": null,
+   "logo": null,
+   "color": "#24452a",
+   "record": {
+    "w": 0,
+    "l": 0,
+    "t": 0
+   },
+   "standing": 5,
+   "playoffStatus": "In contention"
+  },
+  {
+   "id": "shah",
+   "owner": "Shah",
+   "name": null,
+   "logo": null,
+   "color": "#a35c4a",
+   "record": {
+    "w": 0,
+    "l": 0,
+    "t": 0
+   },
+   "standing": 6,
+   "playoffStatus": "In contention"
+  },
+  {
+   "id": "tan",
+   "owner": "Tan",
+   "name": null,
+   "logo": null,
+   "color": "#4a2e14",
+   "record": {
+    "w": 0,
+    "l": 0,
+    "t": 0
+   },
+   "standing": 7,
+   "playoffStatus": "In contention"
+  },
+  {
+   "id": "huq",
+   "owner": "Huq",
+   "name": null,
+   "logo": null,
+   "color": "#a9668a",
+   "record": {
+    "w": 0,
+    "l": 0,
+    "t": 0
+   },
+   "standing": 8,
+   "playoffStatus": "In contention"
+  }
+ ],
+ "matchups": [
+  {
+   "periodId": "min1.1",
+   "home": {
+    "teamId": "tan",
+    "total": 290.73
+   },
+   "away": {
+    "teamId": "lij",
+    "total": 306.11
+   },
+   "status": "provisional",
+   "leaderTeamId": "lij",
+   "winnerTeamId": null
+  },
+  {
+   "periodId": "min1.1",
+   "home": {
+    "teamId": "shah",
+    "total": 262.78
+   },
+   "away": {
+    "teamId": "chin",
+    "total": 305.98
+   },
+   "status": "provisional",
+   "leaderTeamId": "chin",
+   "winnerTeamId": null
+  },
+  {
+   "periodId": "min1.1",
+   "home": {
+    "teamId": "roho",
+    "total": 320.68
+   },
+   "away": {
+    "teamId": "ar",
+    "total": 338.27
+   },
+   "status": "provisional",
+   "leaderTeamId": "ar",
+   "winnerTeamId": null
+  },
+  {
+   "periodId": "min1.1",
+   "home": {
+    "teamId": "ilya",
+    "total": 282.57
+   },
+   "away": {
+    "teamId": "huq",
+    "total": 347.87
+   },
+   "status": "provisional",
+   "leaderTeamId": "huq",
+   "winnerTeamId": null
+  }
+ ],
+ "lineups": [
+  {
+   "teamId": "shah",
+   "periodId": "min1.1",
+   "starters": [
+    {
+     "player": "Renkor",
+     "role": "AR/Flex",
+     "proTeam": "Toronto KOI",
+     "proTeamLogo": "logos/pro/toronto-koi.png",
+     "score": 73.27,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Kips",
+     "role": "SMG",
+     "proTeam": "Toronto KOI",
+     "proTeamLogo": "logos/pro/toronto-koi.png",
+     "score": 43.05,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Alluka",
+     "role": "AR/Flex",
+     "proTeam": "FaZe Vegas",
+     "proTeamLogo": "logos/pro/faze-vegas.png",
+     "score": 76.34,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Estreal",
+     "role": "SMG",
+     "proTeam": "M80 Boston",
+     "proTeamLogo": "logos/pro/m80-boston.png",
+     "score": 70.12,
+     "seriesLeft": 1
+    }
+   ],
+   "bench": [
+    {
+     "player": "Nastie",
+     "role": "AR/Flex",
+     "proTeam": "M80 Boston",
+     "proTeamLogo": "logos/pro/m80-boston.png",
+     "score": 74.62,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Swooty",
+     "role": "SMG",
+     "proTeam": "Huntsmen",
+     "proTeamLogo": "logos/pro/huntsmen.png",
+     "score": 52.53,
+     "seriesLeft": 0
+    }
+   ]
+  },
+  {
+   "teamId": "chin",
+   "periodId": "min1.1",
+   "starters": [
+    {
+     "player": "Hydra",
+     "role": "SMG",
+     "proTeam": "FaZe Vegas",
+     "proTeamLogo": "logos/pro/faze-vegas.png",
+     "score": 79.16,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Lurqxx",
+     "role": "SMG",
+     "proTeam": "Cloud9 New York",
+     "proTeamLogo": "logos/pro/cloud9-new-york.png",
+     "score": 92.85,
+     "seriesLeft": 0
+    },
+    {
+     "player": "Huke",
+     "role": "SMG",
+     "proTeam": "OpTic Texas",
+     "proTeamLogo": "logos/pro/optic-texas.png",
+     "score": 77.78,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Abe",
+     "role": "SMG",
+     "proTeam": "Houston Empire",
+     "proTeamLogo": "logos/pro/houston-empire.png",
+     "score": 56.19,
+     "seriesLeft": 1
+    }
+   ],
+   "bench": [
+    {
+     "player": "Cammy",
+     "role": "AR/Flex",
+     "proTeam": "Cloud9 New York",
+     "proTeamLogo": "logos/pro/cloud9-new-york.png",
+     "score": 73.41,
+     "seriesLeft": 0
+    },
+    {
+     "player": "KB",
+     "role": null,
+     "proTeam": "Gentle Pink",
+     "proTeamLogo": "logos/pro/gentle-pink.png",
+     "score": 38.98,
+     "seriesLeft": 0
+    }
+   ]
+  },
+  {
+   "teamId": "tan",
+   "periodId": "min1.1",
+   "starters": [
+    {
+     "player": "Shotzzy",
+     "role": "SMG",
+     "proTeam": "OpTic Texas",
+     "proTeamLogo": "logos/pro/optic-texas.png",
+     "score": 61.47,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Cellium",
+     "role": "AR/Flex",
+     "proTeam": "Riyadh Falcons",
+     "proTeamLogo": "logos/pro/riyadh-falcons.png",
+     "score": 76.77,
+     "seriesLeft": 0
+    },
+    {
+     "player": "CleanX",
+     "role": "SMG",
+     "proTeam": "Toronto KOI",
+     "proTeamLogo": "logos/pro/toronto-koi.png",
+     "score": 95.89,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Snoopy",
+     "role": "SMG",
+     "proTeam": "Miami Heretics",
+     "proTeamLogo": "logos/pro/miami-heretics.png",
+     "score": 56.59,
+     "seriesLeft": 0
+    }
+   ],
+   "bench": [
+    {
+     "player": "Nejra",
+     "role": "SMG",
+     "proTeam": "Carolina Royal Ravens",
+     "proTeamLogo": "logos/pro/carolina-royal-ravens.png",
+     "score": 69.64,
+     "seriesLeft": 0
+    },
+    {
+     "player": "Craze",
+     "role": "SMG",
+     "proTeam": "Gentle Green",
+     "proTeamLogo": "logos/pro/gentle-green.png",
+     "score": 76.93,
+     "seriesLeft": 0
+    }
+   ]
+  },
+  {
+   "teamId": "lij",
+   "periodId": "min1.1",
+   "starters": [
+    {
+     "player": "Decieves",
+     "role": "SMG",
+     "proTeam": "Paris Gentle Mates",
+     "proTeamLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 94.37,
+     "seriesLeft": 1
+    },
+    {
+     "player": "O4",
+     "role": "SMG",
+     "proTeam": "Paris Gentle Mates",
+     "proTeamLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 79.02,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Super",
+     "role": "AR/Flex",
+     "proTeam": "Miami Heretics",
+     "proTeamLogo": "logos/pro/miami-heretics.png",
+     "score": 70.51,
+     "seriesLeft": 0
+    },
+    {
+     "player": "Sib",
+     "role": "AR/Flex",
+     "proTeam": "Riyadh Falcons",
+     "proTeamLogo": "logos/pro/riyadh-falcons.png",
+     "score": 62.21,
+     "seriesLeft": 0
+    }
+   ],
+   "bench": [
+    {
+     "player": "TJHaly",
+     "role": "SMG",
+     "proTeam": "Houston Empire",
+     "proTeamLogo": "logos/pro/houston-empire.png",
+     "score": 77.91,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Flames",
+     "role": null,
+     "proTeam": "Gentle Green",
+     "proTeamLogo": "logos/pro/gentle-green.png",
+     "score": 60.73,
+     "seriesLeft": 0
+    }
+   ]
+  },
+  {
+   "teamId": "ar",
+   "periodId": "min1.1",
+   "starters": [
+    {
+     "player": "Simp",
+     "role": "SMG",
+     "proTeam": "FaZe Vegas",
+     "proTeamLogo": "logos/pro/faze-vegas.png",
+     "score": 90.12,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Ethan",
+     "role": "SMG",
+     "proTeam": "Toronto KOI",
+     "proTeamLogo": "logos/pro/toronto-koi.png",
+     "score": 114.28,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Kremp",
+     "role": "SMG",
+     "proTeam": "Riyadh Falcons",
+     "proTeamLogo": "logos/pro/riyadh-falcons.png",
+     "score": 58.69,
+     "seriesLeft": 0
+    },
+    {
+     "player": "Reeal",
+     "role": "SMG",
+     "proTeam": "Miami Heretics",
+     "proTeamLogo": "logos/pro/miami-heretics.png",
+     "score": 75.19,
+     "seriesLeft": 0
+    }
+   ],
+   "bench": [
+    {
+     "player": "IconZ",
+     "role": null,
+     "proTeam": "OMiT Brooklyn",
+     "proTeamLogo": "logos/pro/omit-brooklyn.png",
+     "score": 80.87,
+     "seriesLeft": 0
+    },
+    {
+     "player": "Skyz",
+     "role": "AR/Flex",
+     "proTeam": "Carolina Royal Ravens",
+     "proTeamLogo": "logos/pro/carolina-royal-ravens.png",
+     "score": 53.84,
+     "seriesLeft": 0
+    }
+   ]
+  },
+  {
+   "teamId": "roho",
+   "periodId": "min1.1",
+   "starters": [
+    {
+     "player": "Mercules",
+     "role": "AR/Flex",
+     "proTeam": "OpTic Texas",
+     "proTeamLogo": "logos/pro/optic-texas.png",
+     "score": 84.06,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Abezy",
+     "role": "SMG",
+     "proTeam": "Los Angeles Thieves",
+     "proTeamLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 83.48,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Drazah",
+     "role": "AR/Flex",
+     "proTeam": "Paris Gentle Mates",
+     "proTeamLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 76.4,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Envoy",
+     "role": "SMG",
+     "proTeam": "Los Angeles Thieves",
+     "proTeamLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 76.74,
+     "seriesLeft": 1
+    }
+   ],
+   "bench": [
+    {
+     "player": "Owake",
+     "role": "AR/Flex",
+     "proTeam": "Carolina Royal Ravens",
+     "proTeamLogo": "logos/pro/carolina-royal-ravens.png",
+     "score": 46.2,
+     "seriesLeft": 0
+    },
+    {
+     "player": "Gwinn",
+     "role": null,
+     "proTeam": "Gentle Green",
+     "proTeamLogo": "logos/pro/gentle-green.png",
+     "score": 76.96,
+     "seriesLeft": 0
+    }
+   ]
+  },
+  {
+   "teamId": "ilya",
+   "periodId": "min1.1",
+   "starters": [
+    {
+     "player": "Scrap",
+     "role": "AR/Flex",
+     "proTeam": "FaZe Vegas",
+     "proTeamLogo": "logos/pro/faze-vegas.png",
+     "score": 77.32,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Dashy",
+     "role": "AR/Flex",
+     "proTeam": "OpTic Texas",
+     "proTeamLogo": "logos/pro/optic-texas.png",
+     "score": 78.82,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Pred",
+     "role": "SMG",
+     "proTeam": "Cloud9 New York",
+     "proTeamLogo": "logos/pro/cloud9-new-york.png",
+     "score": 59.35,
+     "seriesLeft": 0
+    },
+    {
+     "player": "DK",
+     "role": "AR/Flex",
+     "proTeam": "Los Angeles Thieves",
+     "proTeamLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 67.08,
+     "seriesLeft": 1
+    }
+   ],
+   "bench": [
+    {
+     "player": "Manny",
+     "role": null,
+     "proTeam": "Gentle Pink",
+     "proTeamLogo": "logos/pro/gentle-pink.png",
+     "score": 31.63,
+     "seriesLeft": 0
+    },
+    {
+     "player": "Nemensions",
+     "role": "SMG",
+     "proTeam": "Vancouver Surge",
+     "proTeamLogo": "logos/pro/vancouver-surge.png",
+     "score": 69.91,
+     "seriesLeft": 1
+    }
+   ]
+  },
+  {
+   "teamId": "huq",
+   "periodId": "min1.1",
+   "starters": [
+    {
+     "player": "Abuzah",
+     "role": "AR/Flex",
+     "proTeam": "Paris Gentle Mates",
+     "proTeamLogo": "logos/pro/paris-gentle-mates.png",
+     "score": 89.36,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Ghosty",
+     "role": "AR/Flex",
+     "proTeam": "Los Angeles Thieves",
+     "proTeamLogo": "logos/pro/los-angeles-thieves.png",
+     "score": 86.8,
+     "seriesLeft": 1
+    },
+    {
+     "player": "Kismet",
+     "role": "SMG",
+     "proTeam": "Riyadh Falcons",
+     "proTeamLogo": "logos/pro/riyadh-falcons.png",
+     "score": 83.62,
+     "seriesLeft": 0
+    },
+    {
+     "player": "Neptune",
+     "role": "SMG",
+     "proTeam": "M80 Boston",
+     "proTeamLogo": "logos/pro/m80-boston.png",
+     "score": 88.09,
+     "seriesLeft": 1
+    }
+   ],
+   "bench": [
+    {
+     "player": "Mince",
+     "role": "SMG",
+     "proTeam": "Huntsmen",
+     "proTeamLogo": "logos/pro/huntsmen.png",
+     "score": 60.67,
+     "seriesLeft": 0
+    },
+    {
+     "player": "Vik",
+     "role": "SMG",
+     "proTeam": "Vancouver Surge",
+     "proTeamLogo": "logos/pro/vancouver-surge.png",
+     "score": 46.97,
+     "seriesLeft": 1
+    }
+   ]
+  }
+ ],
+ "proSchedule": [
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-11T14:00:00-05:00",
+   "round": "Winners Round 1",
+   "home": "Toronto KOI",
+   "away": "Paris Gentle Mates",
+   "homeLogo": "logos/pro/toronto-koi.png",
+   "awayLogo": "logos/pro/paris-gentle-mates.png",
+   "breakingPointMatch": "358257"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-11T15:30:00-05:00",
+   "round": "Winners Round 1",
+   "home": "FaZe Vegas",
+   "away": "Vancouver Surge",
+   "homeLogo": "logos/pro/faze-vegas.png",
+   "awayLogo": "logos/pro/vancouver-surge.png",
+   "breakingPointMatch": "358258"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-11T17:00:00-05:00",
+   "round": "Winners Round 1",
+   "home": "Houston Empire",
+   "away": "M80 Boston",
+   "homeLogo": "logos/pro/houston-empire.png",
+   "awayLogo": "logos/pro/m80-boston.png",
+   "breakingPointMatch": "358259"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-11T18:30:00-05:00",
+   "round": "Winners Round 1",
+   "home": "OpTic Texas",
+   "away": "Los Angeles Thieves",
+   "homeLogo": "logos/pro/optic-texas.png",
+   "awayLogo": "logos/pro/los-angeles-thieves.png",
+   "breakingPointMatch": "358260"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-11T20:00:00-05:00",
+   "round": "Elimination Round 1",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358261"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-12T14:00:00-05:00",
+   "round": "Elimination Round 1",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358262"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-12T15:30:00-05:00",
+   "round": "Winners Round 2",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358263"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-12T17:00:00-05:00",
+   "round": "Winners Round 2",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358264"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-12T18:30:00-05:00",
+   "round": "Elimination Round 2",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358265"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-12T20:00:00-05:00",
+   "round": "Elimination Round 2",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358266"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-13T14:00:00-05:00",
+   "round": "Winners Finals",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358267"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-13T15:30:00-05:00",
+   "round": "Elimination Round 3",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358268"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-13T17:00:00-05:00",
+   "round": "Elimination Finals",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358269"
+  },
+  {
+   "periodId": "min1.1",
+   "start": "2026-12-13T18:30:00-05:00",
+   "round": "Grand Finals",
+   "home": null,
+   "away": null,
+   "homeLogo": null,
+   "awayLogo": null,
+   "breakingPointMatch": "358270"
+  }
+ ],
+ "schedule": [
+  {
+   "periodId": "min1.2",
+   "start": "2027-01-08T10:00:00-05:00",
+   "homeTeamId": "tan",
+   "awayTeamId": "huq"
+  },
+  {
+   "periodId": "min1.2",
+   "start": "2027-01-08T10:00:00-05:00",
+   "homeTeamId": "shah",
+   "awayTeamId": "ar"
+  },
+  {
+   "periodId": "min1.2",
+   "start": "2027-01-08T10:00:00-05:00",
+   "homeTeamId": "roho",
+   "awayTeamId": "chin"
+  },
+  {
+   "periodId": "min1.2",
+   "start": "2027-01-08T10:00:00-05:00",
+   "homeTeamId": "ilya",
+   "awayTeamId": "lij"
+  }
+ ]
+}

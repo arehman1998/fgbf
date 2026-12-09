@@ -1,0 +1,140 @@
+{
+  const C = window.FGBF_CONFIG;
+  const $ = s => document.querySelector(s);
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pts = n => (typeof n === "number" ? n.toFixed(2) : "—");
+  const etTime = iso => new Intl.DateTimeFormat("en-US", { timeZone: C.timeZone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)) + " ET";
+  // Date-only strings: show the calendar date as written, no time-zone shift.
+  const ymd = (s, o) => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", ...o }); };
+  const md = s => ymd(s, { month: "short", day: "numeric" });
+  const range = (a, b) => { const A = md(a), B = md(b); return A.split(" ")[0] === B.split(" ")[0] ? `${A}–${B.split(" ")[1]}` : `${A}–${B}`; };
+  const record = r => r.t > 0 ? `${r.w}–${r.l}–${r.t}` : `${r.w}–${r.l}`;
+  const crest = t => t.logo ? `<img class="crest" src="${esc(t.logo)}" alt="">` : `<span class="crest" style="background:${esc(t.color || "#555")}" aria-hidden="true">${esc(t.owner.slice(0, 2).toUpperCase())}</span>`;
+  const tname = t => esc(t.name || t.owner);
+  const statusBadge = s => `<span class="status ${s === "final" ? "final" : "prov"}">${s === "final" ? "Final" : "Provisional"}</span>`;
+  const mono = name => esc((name || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 3).toUpperCase());
+  const proBadge = (name, logo) => logo
+    ? `<img class="pro" src="${esc(logo)}" alt="" title="${esc(name)}" data-mono="${mono(name)}">`
+    : `<span class="pro" title="${esc(name || "Pro team not listed")}" aria-hidden="true">${mono(name)}</span>`;
+  const roleCls = r => r === "SMG" ? "smg" : r === "AR/Flex" ? "ar" : "";
+
+  // Pro-team logos are remote images; if one can't load, show the team's initials instead.
+  document.addEventListener("error", e => {
+    const img = e.target;
+    if (img.tagName === "IMG" && img.classList.contains("pro")) {
+      const s = document.createElement("span"); s.className = "pro"; s.title = img.title; s.textContent = img.dataset.mono || ""; img.replaceWith(s);
+    }
+  }, true);
+
+  document.querySelectorAll("[data-waiver]").forEach(a => a.href = C.waiverFormUrl);
+  $("#league").textContent = C.leagueName;
+
+  let D;
+  const team = id => D.teams.find(t => t.id === id);
+  const matchOf = id => D.matchups.find(x => x.periodId === D.period.id && (x.home.teamId === id || x.away.teamId === id));
+
+  function player(p, bench) {
+    const r = roleCls(p.role);
+    const left = typeof p.seriesLeft === "number"
+      ? `<span class="left${p.seriesLeft ? " live" : ""}">${p.seriesLeft ? p.seriesLeft + " series left" : "No series left"}</span>` : "";
+    return `<li class="pl${bench ? " bench" : ""}">${proBadge(p.proTeam, p.proTeamLogo)}
+      <span class="who"><span class="nm ${r}">${esc(p.player)}</span>
+      <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span><span>${esc(p.proTeam || "")}</span>${left}</span></span>
+      <span class="sc">${pts(p.score)}</span></li>`;
+  }
+
+  function teamView(id) {
+    const t = team(id) || D.teams[0];
+    $("#picker").innerHTML = `<nav aria-label="Choose a team"><div class="chips">${D.teams.map(x =>
+      `<a class="chip" href="#${esc(x.id)}" aria-current="${x.id === t.id}">${crest(x)}<span>${tname(x)}</span></a>`).join("")}</div></nav>`;
+    const cur = $(".chip[aria-current=true]"); if (cur) cur.scrollIntoView({ block: "nearest", inline: "center" });
+    const m = matchOf(t.id), lu = D.lineups.find(l => l.teamId === t.id && l.periodId === D.period.id);
+    let h = "";
+    if (m) {
+      const mine = m.home.teamId === t.id ? m.home : m.away, theirs = m.home.teamId === t.id ? m.away : m.home, opp = team(theirs.teamId);
+      const same = mine.total.toFixed(2) === theirs.total.toFixed(2) && m.status === "final" && m.winnerTeamId;
+      const flag = x => m.status === "final" ? (m.winnerTeamId === x.id ? "Winner" : "") : (m.leaderTeamId === x.id ? "Leading" : "");
+      const side = (x, s) => `<div class="side">${crest(x)}<span class="tn">${tname(x)}</span>
+          <span class="rec">Record ${record(x.record)}</span><span class="tot">${pts(s.total)}</span><span class="lead">${flag(x)}</span></div>`;
+      const sum = mine.total + theirs.total, a = sum ? (mine.total / sum) * 100 : 50;
+      h += `<section class="board" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${statusBadge(m.status)}</div>
+        <div class="sides">${side(t, mine)}<span class="vs">VS</span>${side(opp, theirs)}</div>
+        <div class="tug" aria-hidden="true"><span style="width:${a.toFixed(1)}%;background:${esc(t.color)}"></span><span style="width:${(100 - a).toFixed(1)}%;background:${esc(opp.color)}"></span></div>
+        <p class="fine">${m.status === "final" ? "Final result from Standings 2.0." : "Live totals, not a result. “Leading” is the sheet’s provisional call; records change only when the period is final."}${same ? " Decided on unrounded score." : ""}</p></section>`;
+    }
+    h += `<section aria-labelledby="sh"><div class="mhead"><h2 id="sh">Starters</h2>${D.period.locked ? `<span class="status lock" style="color:var(--mute)">Locked</span>` : ""}</div>`;
+    if (lu) {
+      h += `<ul>${lu.starters.map(p => player(p)).join("")}</ul>`;
+      h += `<div class="benchbox"><h3>Bench <span class="sub">doesn’t count toward the total</span></h3>`;
+      h += lu.bench && lu.bench.length ? `<ul>${lu.bench.map(p => player(p, true)).join("")}</ul>` : `<p class="empty">No bench players listed.</p>`;
+      h += `</div>`;
+    } else h += `<p class="empty">${esc(t.owner)}’s lineup isn’t in the feed yet.</p>`;
+    return h + `</section>`;
+  }
+
+  function leagueView() {
+    $("#picker").innerHTML = "";
+    let h = `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
+      <table><thead><tr><th class="rk">#</th><th>Team</th><th class="num">W–L</th><th class="num">Status</th></tr></thead><tbody>${D.teams.map(t =>
+      `<tr><td class="rk">${esc(t.standing)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}${tname(t)}</a></td><td class="num">${record(t.record)}</td><td class="num sub">${esc(t.playoffStatus || "")}</td></tr>`).join("")}</tbody></table></section>`;
+    h += `<section aria-labelledby="mu"><div class="mhead"><h2 id="mu">${esc(D.period.label)} matchups</h2><span class="sub">Live totals</span></div>${D.matchups.filter(m => m.periodId === D.period.id).map(m => {
+      const row = s => { const x = team(s.teamId), ld = m.status === "final" ? m.winnerTeamId === x.id : m.leaderTeamId === x.id;
+        return `<span class="r${ld ? " ld" : ""}">${crest(x)}${tname(x)}</span><span class="s">${pts(s.total)}</span>`; };
+      return `<a class="mini" href="#${esc(m.home.teamId)}">${row(m.home)}${row(m.away)}<span style="grid-column:1/-1">${statusBadge(m.status)}</span></a>`;
+    }).join("")}</section>`;
+    return h;
+  }
+
+  const etDay = iso => new Intl.DateTimeFormat("en-US", { timeZone: C.timeZone, weekday: "long", month: "short", day: "numeric" }).format(new Date(iso));
+  const etClock = iso => new Intl.DateTimeFormat("en-US", { timeZone: C.timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(iso)) + " ET";
+  const etFull = iso => new Intl.DateTimeFormat("en-US", { timeZone: C.timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)) + " ET";
+
+  function scheduleView() {
+    $("#picker").innerHTML = "";
+    const owners = proTeam => D.lineups.flatMap(l => l.starters.filter(p => p.proTeam === proTeam).map(p => `<b>${esc(p.player)}</b> (${tname(team(l.teamId))})`));
+    const side = (n, logo) => n ? `<span class="pt">${proBadge(n, logo)}${esc(n)}</span>` : `<span class="pt tbd"><span class="pro" aria-hidden="true">?</span>TBD</span>`;
+    const now = Date.now(), list = D.proSchedule.filter(s => s.start && Date.parse(s.start) > now - 3 * 3600e3);
+    let h = `<section aria-labelledby="pr"><div class="mhead"><h2 id="pr">Still to play in ${esc(D.period.label)}</h2><span class="sub">All times ET</span></div>`;
+    const days = [...new Set(list.map(s => etDay(s.start)))];
+    h += days.length ? days.map(day => `<h3 class="day">${esc(day)}</h3>` + list.filter(s => etDay(s.start) === day).map(s => {
+        const who = [...owners(s.home), ...owners(s.away)];
+        return `<div class="series${s.home || s.away ? "" : " slim"}"><div class="when"><b>${etClock(s.start)}</b> · ${esc(s.round || "")}</div>
+        ${s.home || s.away ? `<div class="sline">${side(s.home, s.homeLogo)}<span class="v">vs</span>${side(s.away, s.awayLogo)}</div>` : `<div class="sline tbd">Teams set by bracket results</div>`}
+        ${s.home || s.away ? `<p class="who-plays">${who.length ? "Fantasy starters: " + who.join(", ") : "No fantasy starters in this series."}</p>` : ""}</div>`; }).join("")).join("")
+      : `<p class="empty">No more series this period.</p>`;
+    h += `</section>`;
+    if (D.nextPeriod) {
+      const np = D.nextPeriod, ms = D.schedule.filter(s => s.periodId === np.id);
+      h += `<section aria-labelledby="np"><div class="mhead"><h2 id="np">Next: ${esc(np.label)}</h2><span class="sub nw">${esc(np.id)} · ${esc(range(np.start, np.end))}</span></div>
+        ${np.lockAt ? `<p class="lockline"><span aria-hidden="true">🔒</span> Rosters lock <b>${etFull(np.lockAt)}</b>, when the first match of the weekend starts.</p>` : ""}
+        ${np.proSeries ? `<p class="who-plays">${esc(np.event || "")}: ${esc(np.proSeries)} series, ${etFull(np.firstMatch)} to ${etFull(np.lastMatch)}. Bracket teams not set yet.</p>` : ""}
+        <h3>Fantasy matchups</h3>
+        ${ms.map(s => { const a = team(s.homeTeamId), b = team(s.awayTeamId);
+          return `<div class="series"><div class="sline"><a class="tcell" href="#${esc(a.id)}">${crest(a)}${tname(a)}</a><span class="v">vs</span><a class="tcell" href="#${esc(b.id)}">${crest(b)}${tname(b)}</a></div></div>`; }).join("")}</section>`;
+    }
+    return h;
+  }
+
+  function route() {
+    const k = location.hash.slice(1) || D.teams[0].id;
+    const tab = k === "league" || k === "schedule" ? k : "team";
+    document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
+    if (tab === "team") $('.tabs a[data-tab=team]').href = "#" + (team(k) ? k : D.teams[0].id);
+    $("#view").innerHTML = tab === "league" ? leagueView() : tab === "schedule" ? scheduleView() : teamView(k);
+  }
+
+  function boot(d) {
+    D = d;
+    $("#updated").textContent = "Last updated " + etTime(d.updatedAt);
+    $("#period").innerHTML = `<span><b>${esc(d.period.id)}</b> · ${esc(d.period.label)} · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;
+    $("#pstatus").innerHTML = statusBadge(d.period.status);
+    $("#note").textContent = d.source;
+    window.addEventListener("hashchange", route);
+    route();
+  }
+
+  window.FGBF_ADAPTER.load(C.feedUrl).then(boot).catch(err => {
+    console.warn(err);
+    $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>${err.updatedAt ? "Last updated " + esc(etTime(err.updatedAt)) : "Please check back shortly."}</p></section>`;
+  });
+}
