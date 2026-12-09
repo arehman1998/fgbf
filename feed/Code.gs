@@ -35,14 +35,15 @@ function buildFeed() {
   var read = function (range) { return ss.getRange(range).getDisplayValues(); };
 
   var lineupSheet = read("'Lineup Center'!A1:O60");
-  var standings = read("'Standings 2.0'!A2:T200");
+  var standingsHead = read("'Standings 2.0'!A1:Z1")[0];
+  var standings = read("'Standings 2.0'!A2:Z200");
   var roleRows = read("'List2.0'!U2:V400");
   var proRows = read("'Matchup Center'!J2:K200");
   var status = read("'FGBF Status'!A1:D60");
 
   var updated = DriveApp.getFileById(id).getLastUpdated();
   return toFeed({
-    lineupSheet: lineupSheet, standings: standings, roleRows: roleRows,
+    lineupSheet: lineupSheet, standings: standings, standingsHead: standingsHead, roleRows: roleRows,
     proRows: proRows, status: status,
     updatedAt: Utilities.formatDate(updated, TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"),
     store: PropertiesService.getScriptProperties()
@@ -128,12 +129,19 @@ function toFeed(s) {
   }
 
   // Standings 2.0 A:J (rows in the sheet's order) → teams.
+  // Rank movement: whatever column in Standings 2.0 is headed "Move" (found by name, so it can sit anywhere).
+  // Cells like "↑1", "↓2", "-" are read as written; the sheet decides them, the feed never ranks anyone.
+  var moveCol = (s.standingsHead || []).map(key).indexOf('move');
+  var move = function (v) {
+    var m = String(v || '').match(/([↑↓+\-])\s*(\d+)/);
+    return m ? (m[1] === '↑' || m[1] === '+' ? 1 : -1) * Number(m[2]) : (moveCol >= 0 ? 0 : null);
+  };
   var teams = [];
   s.standings.forEach(function (r) {
     if (teams.length >= 8 || !r[0] || num(r[1]) === null) return;
     teams.push({ id: teamId(r[0]), owner: String(r[0]).trim(), name: null, logo: null,
                  record: { w: num(r[1]) || 0, l: num(r[2]) || 0, t: num(r[6]) || 0 },
-                 standing: teams.length + 1 });  // Playoff status and points for/against are left out on purpose.
+                 standing: teams.length + 1, move: moveCol >= 0 ? move(r[moveCol]) : null });  // Playoff status and points for/against are left out on purpose.
   });
 
   // Standings 2.0 M:T → this period's matchups (and next week's pairings).

@@ -8,6 +8,9 @@
   const ymd = (s, o) => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", ...o }); };
   const md = s => ymd(s, { month: "short", day: "numeric" });
   const range = (a, b) => { if (!a || !b) return "dates to be confirmed"; const A = md(a), B = md(b); return A.split(" ")[0] === B.split(" ")[0] ? `${A}–${B.split(" ")[1]}` : `${A}–${B}`; };
+  // Rank movement comes from the sheet's "Move" column; shown only when the feed has it.
+  const moveTag = n => typeof n !== "number" ? "" : n > 0 ? `<span class="mv up" aria-label="up ${n}">↑${n}</span>`
+    : n < 0 ? `<span class="mv dn" aria-label="down ${-n}">↓${-n}</span>` : `<span class="mv same" aria-label="no change">–</span>`;
   const record = r => r.t > 0 ? `${r.w}–${r.l}–${r.t}` : `${r.w}–${r.l}`;
   const crest = t => t.logo ? `<img class="crest" src="${esc(t.logo)}" alt="">` : `<span class="crest" style="background:${esc(t.color || "#555")}" aria-hidden="true">${esc(t.owner.slice(0, 2).toUpperCase())}</span>`;
   const tname = t => esc(t.name || t.owner);
@@ -76,7 +79,7 @@
     $("#picker").innerHTML = "";
     let h = `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
       <table><thead><tr><th class="rk">#</th><th>Team</th><th class="num">W–L</th></tr></thead><tbody>${D.teams.map(t =>
-      `<tr><td class="rk">${esc(t.standing)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}${tname(t)}</a></td><td class="num">${record(t.record)}</td></tr>`).join("")}</tbody></table></section>`;
+      `<tr><td class="rk">${esc(t.standing)}${moveTag(t.move)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}${tname(t)}</a></td><td class="num">${record(t.record)}</td></tr>`).join("")}</tbody></table></section>`;
     h += `<section aria-labelledby="mu"><div class="mhead"><h2 id="mu">${esc(D.period.label)} matchups</h2><span class="sub">Live totals</span></div>${D.matchups.filter(m => m.periodId === D.period.id).map(m => {
       const row = s => { const x = team(s.teamId), ld = m.status === "final" ? m.winnerTeamId === x.id : m.leaderTeamId === x.id;
         return `<span class="r${ld ? " ld" : ""}">${crest(x)}${tname(x)}</span><span class="s">${pts(s.total)}</span>`; };
