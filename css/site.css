@@ -164,3 +164,11 @@ body[data-view=rosters] main.wrap{max-width:1080px}
 .chipsx b{font-variant-numeric:tabular-nums}
 @media (max-width:380px){.sdet{padding-left:0}}
 .snapshot .why{opacity:.75;font-size:12px}
+
+/* Roster lock countdown */
+.lockbar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-top:10px;padding:8px 12px;border-radius:10px;background:#ffffff12;border:1px solid #ffffff22;font-size:13px;color:#d5dde6}
+.lockbar[hidden]{display:none}
+.lk{display:inline-flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.lk.on{color:#ffc857;font-weight:600}
+.lk .cd{font:700 20px "Barlow Condensed",sans-serif;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.lk .when{color:#a9b5c3;font-size:12px}
