@@ -40,7 +40,7 @@
     const r = roleCls(p.role);
     const left = typeof p.seriesLeft === "number"
       ? `<span class="left${p.seriesLeft ? " live" : ""}">${p.seriesLeft ? p.seriesLeft + " series left" : "No series left"}</span>` : "";
-    return `<li class="pl${bench ? " bench" : ""}">${proBadge(p.proTeam, p.proTeamLogo)}
+    return `<li class="pl${bench ? " bench" : ""}" data-player="${esc(p.player)}" tabindex="0" role="button" aria-label="${esc(p.player)}: how they scored">${proBadge(p.proTeam, p.proTeamLogo)}
       <span class="who"><span class="nm ${r}">${esc(p.player)}</span>
       <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span><span>${esc(p.proTeam || "")}</span>${left}</span></span>
       <span class="sc">${pts(p.score)}</span></li>`;
@@ -81,7 +81,7 @@
     const ms = D.matchups.filter(m => m.periodId === D.period.id);
     const order = [...ms.flatMap(m => [m.home.teamId, m.away.teamId]), ...D.teams.map(t => t.id)].filter((id, i, a) => a.indexOf(id) === i && team(id));
     const row = (p, bench) => { const r = roleCls(p.role);
-      return `<tr class="${bench ? "bench" : ""}"><td class="lg">${proBadge(p.proTeam, p.proTeamLogo)}</td>
+      return `<tr class="${bench ? "bench" : ""}" data-player="${esc(p.player)}" tabindex="0" role="button"><td class="lg">${proBadge(p.proTeam, p.proTeamLogo)}</td>
         <td><span class="nm ${r}">${esc(p.player)}</span> <span class="tag ${r}">${esc(p.role || "Role not set")}</span></td>
         <td class="num avg">${pts(p.avg)}</td><td class="num live">${pts(p.score)}</td></tr>`; };
     const card = id => {
@@ -118,16 +118,13 @@
     const cell = (label, v) => v == null ? "" : `<span class="kv"><span>${label}</span><b>${pts(v)}</b></span>`;
     const rows = list.map((p, i) => { const r = roleCls(p.role), o = owner(p.player);
       const ser = (p.series || []).filter(x => x.periodId);  // columns without a period tag are sheet helpers, not series
-      return `<details class="srow"><summary>
+      return `<button type="button" class="srow" data-player="${esc(p.player)}">
         <span class="sn">${statSort === "name" ? "" : i + 1}</span>${proBadge(p.proTeam, p.proTeamLogo)}
         <span class="who"><span class="nm ${r}">${esc(p.player)}</span>
           <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${o ? `<span>${tname(o)}</span>` : `<span>Free agent or unrostered</span>`}</span></span>
-        <span class="savg"><b>${pts(p.avg)}</b><span>avg</span></span></summary>
-        <div class="sdet"><div class="kvs">${cell("Win", p.win)}${cell("Loss", p.loss)}${cell("S1", p.s1)}${cell("S2", p.s2)}${cell("S3", p.s3)}${cell("S4+", p.s4)}${cell("Online", p.online)}${cell("LAN", p.lan)}</div>
-          ${ser.length ? `<h4>Series</h4><ul class="chipsx">${ser.map(x => `<li>${proBadge(x.opp, x.oppLogo)}<span>${x.opp ? "vs " + esc(x.opp) : "Series"}${x.periodId ? ` · ${esc(x.periodId)}` : ""}</span><b>${pts(x.score)}</b></li>`).join("")}</ul>` : ""}
-        </div></details>`; }).join("");
+        <span class="savg"><b>${pts(p.avg)}</b><span>avg</span></span></button>`; }).join("");
     return `<section aria-labelledby="stt"><div class="mhead"><h2 id="stt">Stats</h2><span class="sub">Season averages</span></div>
-      <p class="fine top">Per-series fantasy points averaged over the season, straight from the league sheet. It updates after each day's matches. Tap a player for splits and every series.</p>
+      <p class="fine top">Per-series fantasy points averaged over the season, straight from the league sheet. It updates after each day's matches. Tap a player for splits, every series and how they scored this period.</p>
       <div class="sctl"><label>Pro team <select id="st-team"><option value="">All teams</option>${teamsList.map(t => `<option${t === statTeam ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
         <div class="seg" role="group" aria-label="Sort by">${[["avg", "Avg"], ["win", "Win"], ["loss", "Loss"], ["name", "Name"]].map(([k, l]) =>
           `<button type="button" data-sort="${k}" aria-pressed="${k === statSort}">${l}</button>`).join("")}</div></div>
@@ -135,6 +132,51 @@
   }
   document.addEventListener("change", e => { if (e.target.id === "st-team") { statTeam = e.target.value; route(); } });
   document.addEventListener("click", e => { const b = e.target.closest("[data-sort]"); if (b) { statSort = b.dataset.sort; route(); } });
+
+  // Player sheet: how a player got their points, using only values the sheet already calculated.
+  function playerSheet(name) {
+    const k = name.toLowerCase();
+    const lu = D.lineups.find(l => l.periodId === D.period.id && [...l.starters, ...(l.bench || [])].some(p => p.player.toLowerCase() === k));
+    const lp = lu && [...lu.starters, ...(lu.bench || [])].find(p => p.player.toLowerCase() === k);
+    const benched = lu && (lu.bench || []).some(p => p.player.toLowerCase() === k);
+    const st = (D.stats || []).find(p => p.player.toLowerCase() === k);
+    const bd = (D.breakdown || {})[k];
+    const base = lp || st || { player: name };
+    const r = roleCls(base.role), cell = (l, v) => v == null ? "" : `<span class="kv"><span>${l}</span><b>${pts(v)}</b></span>`;
+    let h = `<header class="ph">${proBadge(base.proTeam, base.proTeamLogo)}<div><h2 class="nm ${r}">${esc(base.player)}</h2>
+      <p class="meta"><span class="tag ${r}">${esc(base.role || "Role not set")}</span><span>${esc(base.proTeam || "")}</span>${lu ? `<span>${tname(team(lu.teamId))}${benched ? " · bench" : ""}</span>` : ""}</p></div>
+      <button type="button" class="x" data-close aria-label="Close">✕</button></header>`;
+    h += `<div class="ptot"><span>${esc(D.period.label)} score</span><b>${pts(lp ? lp.score : null)}</b>${statusBadge(D.period.status)}</div>`;
+    if (benched) h += `<p class="fine top">Bench: this score doesn't count toward the team total.</p>`;
+    if (bd && bd.modes.length) {
+      h += `<p class="fine top">Made up of the player's average in each mode this period:</p><div class="kvs">${bd.modes.map(m => cell(m.mode, m.avg)).join("")}</div>`;
+      h += bd.modes.map(m => `<h3 class="pm">${esc(m.mode)} <span class="sub">avg ${pts(m.avg)}</span></h3>
+        ${m.maps.length ? `<table class="maps"><thead><tr><th>Opp</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead><tbody>${m.maps.map(x =>
+          `<tr><td>${esc(x[0] || "")}</td><td class="num">${x[1] ?? "—"}</td><td class="num">${x[2] ?? "—"}</td><td class="num">${x[3] ?? "—"}</td><td class="num"><b>${pts(x[4])}</b></td></tr>`).join("")}</tbody></table>`
+          : `<p class="empty">No ${esc(m.mode)} maps played yet.</p>`}`).join("");
+    } else h += `<p class="empty">Map-by-map stats for this period aren't in the feed yet.</p>`;
+    if (st) {
+      const ser = (st.series || []).filter(x => x.periodId);
+      h += `<h3 class="pm">Season <span class="sub">avg ${pts(st.avg)}</span></h3><div class="kvs">${cell("Win", st.win)}${cell("Loss", st.loss)}${cell("S1", st.s1)}${cell("S2", st.s2)}${cell("S3", st.s3)}${cell("S4+", st.s4)}${cell("Online", st.online)}${cell("LAN", st.lan)}</div>
+        ${ser.length ? `<ul class="chipsx">${ser.map(x => `<li>${proBadge(x.opp, x.oppLogo)}<span>${x.opp ? "vs " + esc(x.opp) : "Series"} · ${esc(x.periodId)}</span><b>${pts(x.score)}</b></li>`).join("")}</ul>` : ""}`;
+    }
+    return h;
+  }
+  const dlg = $("#pd");
+  function openPlayer(name) {
+    if (!dlg || !D) return;
+    dlg.innerHTML = `<div class="pbody">${playerSheet(name)}</div>`;
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+  }
+  document.addEventListener("click", e => {
+    if (e.target.closest("[data-close]") || e.target === dlg) { dlg.close ? dlg.close() : dlg.removeAttribute("open"); return; }
+    const el = e.target.closest("[data-player]");
+    if (el && !e.target.closest("a")) openPlayer(el.dataset.player);
+  });
+  document.addEventListener("keydown", e => {
+    const el = e.target.closest && e.target.closest("[data-player]");
+    if (el && (e.key === "Enter" || e.key === " ") && el.tagName !== "BUTTON") { e.preventDefault(); openPlayer(el.dataset.player); }
+  });
 
   function leagueView() {
     $("#picker").innerHTML = "";

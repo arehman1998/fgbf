@@ -147,7 +147,9 @@ body[data-view=rosters] main.wrap{max-width:1080px}
 .seg button{font:600 13px Inter,sans-serif;background:transparent;color:var(--mute);border:0;padding:8px 10px;min-height:40px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
 .srow{border-top:1px solid var(--line)}.srow:first-child{border-top:0}
-.srow summary{display:grid;grid-template-columns:22px 36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;cursor:pointer;list-style:none}
+.srow{display:grid;grid-template-columns:22px 36px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:10px 0;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.srow:first-child{border-top:0}
+.srow-old summary{display:grid;grid-template-columns:22px 36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;cursor:pointer;list-style:none}
 .srow summary::-webkit-details-marker{display:none}
 .srow .pro{width:36px;height:36px;border-radius:9px;padding:3px;font-size:9px}
 .sn{color:var(--mute);font-weight:700;font-size:13px;text-align:right}
@@ -172,3 +174,19 @@ body[data-view=rosters] main.wrap{max-width:1080px}
 .lk.on{color:#ffc857;font-weight:600}
 .lk .cd{font:700 20px "Barlow Condensed",sans-serif;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .lk .when{color:#a9b5c3;font-size:12px}
+
+/* Player sheet */
+[data-player]{cursor:pointer}
+.pl[data-player]:hover,.rt tr[data-player]:hover td,.srow:hover{background:var(--panel2)}
+.psheet{border:0;padding:0;width:min(560px,100vw);max-height:88vh;margin:auto auto 0;border-radius:18px 18px 0 0;background:var(--panel);color:var(--ink);box-shadow:0 -10px 40px #0008}
+@media (min-width:640px){.psheet{margin:auto;border-radius:18px}}
+.psheet::backdrop{background:#000a}
+.pbody{padding:16px 16px 22px;overflow:auto;max-height:88vh}
+.ph{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}
+.ph .pro{width:44px;height:44px}
+.ph h2{margin:0;font-size:26px}.ph .meta{margin:2px 0 0}
+.x{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:999px;width:40px;height:40px;font-size:16px;cursor:pointer}
+.ptot{display:flex;align-items:center;gap:10px;margin:14px 0 4px;padding:10px 12px;border-radius:12px;background:var(--panel2)}
+.ptot span{color:var(--mute);font-size:13px}.ptot b{font:700 30px "Barlow Condensed",sans-serif;margin-left:auto;font-variant-numeric:tabular-nums}
+h3.pm{margin:16px 0 4px;font-size:18px}
+table.maps{margin-top:4px;font-size:14px}table.maps td,table.maps th{padding:6px 4px}
