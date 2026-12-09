@@ -17,7 +17,7 @@
  */
 
 var TZ = 'America/New_York';
-var CACHE_SECONDS = 60;          // Sheets are re-read at most once a minute.
+var CACHE_SECONDS = 120;         // Sheets are re-read at most every 2 minutes.
 // Period dates the sheet does not state. New periods are learned automatically
 // from FGBF Status "Next approved period" before they start.
 var KNOWN_PERIODS = { 'min1.1': { start: '2026-12-04', end: '2026-12-13' } };

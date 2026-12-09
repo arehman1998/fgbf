@@ -28,7 +28,7 @@ window.FGBF_ADAPTER = (() => {
   }
 
   // Give up after 20 s so a slow or stuck feed falls back instead of leaving the page on "Loading…".
-  async function getJson(url, ms = 20000) {
+  async function getJson(url, ms = 60000) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
     let res;
     try { res = await fetch(url, { cache: "no-store", signal: ctl.signal }); }
