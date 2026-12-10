@@ -404,3 +404,6 @@ table.eff{width:100%}table.eff th,table.eff td{padding-left:3px;padding-right:3p
 .ob.done{box-shadow:0 0 0 1.5px var(--fin)}
 .ob.next{opacity:.55;box-shadow:0 0 0 1.5px var(--prov)}
 .ob.tbd{background:var(--panel);border:1px dashed var(--mute)}
+.ob.done{box-shadow:0 0 0 2px var(--line)}
+.ob.done.w{box-shadow:0 0 0 2px #22c55e}
+.ob.done.l{box-shadow:0 0 0 2px #ef4444}

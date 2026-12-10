@@ -87,10 +87,18 @@
     const per = (D.proSchedule || []).filter(x => x.periodId === D.period.id);
     const mine = per.filter(x => x.home === pro || x.away === pro);
     const up = mine.filter(fut).map(x => { const o = x.home === pro ? x.away : x.home, ol = x.home === pro ? x.awayLogo : x.homeLogo; return { opp: o, logo: ol, start: x.start, date: x.date }; });
-    const tbd = mine.length > 0 && per.some(x => fut(x) && (!x.home || !x.away));
+    // Series results from Breaking Point: the k-th series vs an opponent this period = the k-th finished BP match between them.
+    const bp = (D.bp || []).filter(m => m.periodId === D.period.id).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+    const done = bp.filter(m => m.w && (m.t1 === pro || m.t2 === pro));
+    const seen = {};
+    const resOf = x => { const k = seen[x.opp] = (seen[x.opp] || 0) + 1;
+      const m = done.filter(m => m.t1 === x.opp || m.t2 === x.opp)[k - 1]; if (!m) return null;
+      const me = m.t1 === pro ? 1 : 2; return { won: m.w === me, score: me === 1 ? `${m.s1}–${m.s2}` : `${m.s2}–${m.s1}` }; };
+    const out = done.some(m => m.w !== (m.t1 === pro ? 1 : 2) && !m.lnx);  // lost a series with no next match = eliminated
+    const tbd = !out && mine.length > 0 && per.some(x => fut(x) && (!x.home || !x.away));
     if (!played.length && !up.length && !tbd) return "";
     const when = x => x.start ? new Date(x.start).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }) + " ET" : x.date || "";
-    const b = [...played.map(x => `<span class="ob done" title="vs ${esc(x.opp)}: ${pts(x.score)}">${x.oppLogo ? `<img src="${esc(x.oppLogo)}" alt="vs ${esc(x.opp)}">` : "?"}</span>`),
+    const b = [...played.map(x => { const r = resOf(x); return `<span class="ob done${r ? (r.won ? " w" : " l") : ""}" title="${r ? (r.won ? "Won " : "Lost ") + r.score + " " : ""}vs ${esc(x.opp)}: ${pts(x.score)}">${x.oppLogo ? `<img src="${esc(x.oppLogo)}" alt="${r ? (r.won ? "Won" : "Lost") + " " : ""}vs ${esc(x.opp)}">` : "?"}</span>`; }),
       ...up.map(x => `<span class="ob next" title="vs ${esc(x.opp)} · ${esc(when(x))}">${x.logo ? `<img src="${esc(x.logo)}" alt="vs ${esc(x.opp)}, upcoming">` : "?"}</span>`),
       ...(tbd ? [`<span class="ob tbd" title="Bracket opponent not set yet">TBD</span>`] : [])];
     return `<span class="ostrip" aria-label="Series this period">${b.join("")}</span>`;
@@ -141,7 +149,7 @@
       h += `<h3 class="bhd">Bench <span class="sub">doesn’t count toward the total</span></h3>`;
       h += bl.length || br.length ? `<div class="pgrid">${pairs(bl, br, true)}</div>` : `<p class="empty">No bench players listed.</p>`;
     } else h += `<p class="empty">${esc(t.ownerName || t.owner)}’s lineup isn’t in the feed yet.</p>`;
-    return h + `<p class="fine">Tap any player for their breakdown. Small logos are this event's series: green ring played, gold ring upcoming, TBD while the bracket isn't set. “proj” is each player's season average (average2.0), the number the sheet's forecast uses.</p></section>` + seasonView(t);
+    return h + `<p class="fine">Tap any player for their breakdown. Small logos are this event's series: green ring won, red ring lost (results from Breaking Point), gold ring upcoming, TBD while the bracket isn't set. “proj” is each player's season average (average2.0), the number the sheet's forecast uses.</p></section>` + seasonView(t);
   }
 
 
