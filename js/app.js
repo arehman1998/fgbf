@@ -245,13 +245,80 @@
     return h;
   }
 
+  // Owner lineup form. The only thing on the site that writes: picks go to the owner's own
+  // Private Lineup file through the Apps Script (feed/Lineups.gs), which checks the PIN, the lock and the picks.
+  // The PIN and the owner's picks stay in this page's memory only.
+  const LU = { team: "", pin: "", data: null, picks: [], msg: "", err: false, busy: false };
+  const roleOf = name => { const k = String(name || "").toLowerCase();
+    for (const l of D.lineups) for (const p of [...l.starters, ...(l.bench || [])]) if (p.player.toLowerCase() === k) return p.role;
+    const s = (D.stats || []).find(p => p.player.toLowerCase() === k); return s ? s.role : null; };
+  const canonName = n => (C.playerAliases || {})[String(n || "").toLowerCase()] || n;
+  function lineupView() {
+    $("#picker").innerHTML = "";
+    if (!C.lineupUrl) return `<section><h2>Set my lineup</h2><p class="empty">The lineup form isn't switched on yet.</p></section>`;
+    const opts = D.teams.map(t => `<option value="${esc(t.id)}"${t.id === LU.team ? " selected" : ""}>${tname(t)}</option>`).join("");
+    let h = `<section class="lineup" aria-labelledby="lu"><h2 id="lu">Set my lineup</h2>
+      <p class="fine top">Pick your 4 starters before rosters lock at the first match of the slate. Your picks stay private; only you and the commissioner see them. If you don't change anything, your default four start. Commissioner overrides take priority.</p>
+      <form id="luopen" class="luform" autocomplete="off">
+        <label>Team <select name="team" required><option value="">Choose your team</option>${opts}</select></label>
+        <label>PIN <input name="pin" type="password" inputmode="numeric" autocomplete="off" required value="${esc(LU.pin)}"></label>
+        <button type="submit"${LU.busy ? " disabled" : ""}>${LU.data ? "Reload" : "Open my lineup"}</button>
+      </form>`;
+    const d = LU.data;
+    if (d) {
+      const lk = d.lock || {};
+      h += lk.locked ? `<p class="lumsg lockd">🔒 ${esc(lk.reason || "Lineups are locked.")}</p>`
+        : `<p class="lumsg open">Open for changes${lk.locksAt ? ` until ${etTime(lk.locksAt)}` : ""}.</p>`;
+      const dup = LU.picks.filter((p, i) => p && LU.picks.indexOf(p) !== i);
+      const bench = d.lineup.eligible.filter(p => !LU.picks.includes(p));
+      h += `<form id="lusave" class="lupicks">${[0, 1, 2, 3].map(i => {
+          const cur = LU.picks[i], r = roleCls(roleOf(canonName(cur)));
+          return `<label class="slot"><span class="sl">Starter ${i + 1}${d.lineup.defaults[i] ? ` <span class="sub">default ${esc(d.lineup.defaults[i])}</span>` : ""}</span>
+            <select name="s${i}" class="nm ${r}"${lk.locked ? " disabled" : ""}>${d.lineup.eligible.map(p => `<option${p === cur ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>
+            <span class="tag ${r}">${esc(roleOf(canonName(cur)) || "Role not set")}</span></label>`; }).join("")}
+        <div class="benchbox"><h3>Bench <span class="sub">not counted</span></h3><ul class="lubench">${bench.map(p => {
+          const r = roleCls(roleOf(canonName(p))); return `<li><span class="nm ${r}">${esc(p)}</span> <span class="tag ${r}">${esc(roleOf(canonName(p)) || "Role not set")}</span></li>`; }).join("")}</ul></div>
+        ${dup.length ? `<p class="lumsg err">${esc(dup[0])} is picked twice.</p>` : ""}
+        <button type="submit"${lk.locked || dup.length || LU.busy ? " disabled" : ""}>Save lineup</button>
+        ${d.lineup.savedNote ? `<p class="fine">${esc(d.lineup.savedNote)}</p>` : ""}
+      </form>`;
+    }
+    if (LU.msg) h += `<p class="lumsg ${LU.busy ? "wait" : LU.err ? "err" : "ok"}" role="status">${esc(LU.msg)}</p>`;
+    return h + `</section>`;
+  }
+  async function lineupCall(body) {
+    LU.busy = true; LU.msg = body.action === "save" ? "Saving…" : "Opening…"; LU.err = false; route();
+    try {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
+      const res = await fetch(C.lineupUrl, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: ctl.signal });
+      clearTimeout(t);
+      const r = await res.json();
+      if (r.lineup) { LU.data = r; LU.picks = r.lineup.defaults.map((x, i) => r.lineup.changes[i] || x); }
+      else if (r.lock && LU.data) LU.data.lock = r.lock;
+      LU.err = !r.ok; LU.msg = r.ok ? (r.saved ? "Saved. Your lineup is in." : "") : r.error || "Couldn't reach the lineup service.";
+      if (!r.ok && /PIN|Unknown team|set up/.test(r.error || "")) LU.data = null;
+    } catch (e) { LU.err = true; LU.msg = "Couldn't reach the lineup service. Check your connection and try again."; }
+    LU.busy = false; route();
+  }
+  document.addEventListener("submit", e => {
+    if (e.target.id === "luopen") { e.preventDefault(); const f = new FormData(e.target);
+      LU.team = f.get("team"); LU.pin = f.get("pin"); LU.data = null; lineupCall({ action: "load", team: LU.team, pin: LU.pin }); }
+    if (e.target.id === "lusave") { e.preventDefault(); lineupCall({ action: "save", team: LU.team, pin: LU.pin, starters: LU.picks }); }
+  });
+  document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#luopen") && e.target.name === "pin") LU.pin = e.target.value; });
+  document.addEventListener("change", e => {
+    const m = e.target.name && e.target.closest("#lusave") && e.target.name.match(/^s(\d)$/);
+    if (m) { LU.picks[+m[1]] = e.target.value; LU.msg = ""; route(); }
+    if (e.target.closest("#luopen")) { if (e.target.name === "pin") LU.pin = e.target.value; if (e.target.name === "team") LU.team = e.target.value; }
+  });
+
   function route() {
     const k = location.hash.slice(1) || D.teams[0].id;
-    const tab = ["league", "schedule", "rosters", "stats"].includes(k) ? k : "team";
+    const tab = ["league", "schedule", "rosters", "stats", "lineup"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
     document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
     if (tab === "team") $('.tabs a[data-tab=team]').href = "#" + (team(k) ? k : D.teams[0].id);
-    $("#view").innerHTML = tab === "league" ? leagueView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : teamView(k);
+    $("#view").innerHTML = tab === "league" ? leagueView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : teamView(k);
   }
 
   // Roster lock countdown: counts to the first match of the next weekend that hasn't started.
