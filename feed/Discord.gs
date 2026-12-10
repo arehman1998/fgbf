@@ -1,8 +1,8 @@
 /**
  * FGBF Discord pings (commissioner asked, 2026-12-10). Posts to one Discord channel through a webhook:
  *
- *   1. Lock reminder, about 1 hour before rosters lock. A lock is the first pro match of each weekend
- *      of a scoring period (same match times the lineup form uses: the site's data/static.json, with
+ *   1. Lock reminder, about 1 hour before rosters lock. A lock is the first pro match of a scoring
+ *      period; later weekends of the same period stay locked, so they get no reminder (same match times the lineup form uses: the site's data/static.json, with
  *      live Breaking Point times when they differ).
  *   2. Heads-up when a starter's pro team has no series left in the current period while other teams
  *      are still playing (eliminated, or not in this period's bracket at all). Each player is flagged
@@ -20,7 +20,6 @@
 
 var SITE_URL = 'https://arehman1998.github.io/fgbf/';
 var REMIND_MINUTES = 60;          // ping this long before the lock
-var WEEKEND_GAP_HOURS = 36;       // a gap this long between matches starts a new weekend (new lock)
 var CHECK_EVERY_MINUTES = 30;     // how often the series-left check opens the workbook
 
 // ── Run these from the editor ──────────────────────────────────────────────
@@ -126,19 +125,19 @@ function context_() {
   return { st: st, bpOk: bp !== null && bp.length > 0, matches: matches, sheet: null };
 }
 
-// One lock per weekend of each period: that weekend's first match.
+// One lock per period: its first match. Rosters stay locked until the period ends, so a later weekend of the
+// same period (e.g. Kickoff's second weekend) gets no reminder. If the earliest match we know of starts more than
+// 3 days after the period's start date (static.json "periods"), the first weekend is missing from the list, so skip.
 function locks_(ctx) {
-  var by = {};
+  var by = {}, periods = ctx.st.periods || {};
   ctx.matches.forEach(function (m) { (by[m.periodId] = by[m.periodId] || []).push(m); });
   var out = [];
   Object.keys(by).forEach(function (p) {
-    var list = by[p].sort(function (a, b) { return a.start - b.start; }), prev = null;
-    list.forEach(function (m) {
-      if (!prev || m.start - prev.start > WEEKEND_GAP_HOURS * 3600000) {
-        out.push({ periodId: p, at: m.start, first: m.home && m.away ? m.home + ' vs ' + m.away : null });
-      }
-      prev = m;
-    });
+    var m = by[p].sort(function (a, b) { return a.start - b.start; })[0];
+    var startYmd = (periods[p] || {}).start;
+    if (startYmd && Utilities.formatDate(m.start, 'America/New_York', 'yyyy-MM-dd') >
+        Utilities.formatDate(new Date(new Date(startYmd + 'T12:00:00Z').getTime() + 3 * 86400000), 'UTC', 'yyyy-MM-dd')) return;
+    out.push({ periodId: p, at: m.start, first: m.home && m.away ? m.home + ' vs ' + m.away : null });
   });
   return out.sort(function (a, b) { return a.at - b.at; });
 }

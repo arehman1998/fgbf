@@ -71,7 +71,7 @@ The script only sends raw, league-facing sheet ranges. All mapping lives in the 
 
 Posts to one Discord channel through a webhook, from a trigger that runs every 5 minutes:
 
-- **Lock reminder** about 1 hour before rosters lock (the first pro match of each weekend of a period),
+- **Lock reminder** about 1 hour before rosters lock (the first pro match of each period; a later weekend of the same period, like Kickoff's second, gets none),
   with a link to the site's Lineup tab. Times: `data/static.json`, updated by live Breaking Point times.
 - **"No series left" heads-up** when a starter's pro team is eliminated or not in the current period's
   bracket while other teams still play. Each player is flagged once per period; the lock reminder repeats them.
