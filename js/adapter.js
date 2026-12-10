@@ -38,6 +38,11 @@ window.FGBF_ADAPTER = (() => {
     return res.json();
   }
 
+  // Bracket series in the static list start as TBD; once the sheet's slate (FGBF Status) names the teams for that
+  // Breaking Point match, use them.
+  const fillTeams = slate => s => { if (s.home && s.away) return s;
+    const m = slate.find(x => x.breakingPointMatch && x.breakingPointMatch === s.breakingPointMatch && x.home && x.away);
+    return m ? { ...s, home: m.home, away: m.away, homeLogo: `logos/pro/${slug(m.home)}.png`, awayLogo: `logos/pro/${slug(m.away)}.png` } : s; };
   // Live feed + site-side static data → the same shape the snapshot has.
   function merge(d, st) {
     const colors = st.teamColors || {}, dates = (st.periods || {})[d.period.id] || {};
@@ -52,7 +57,7 @@ window.FGBF_ADAPTER = (() => {
       breakingPointMatch: s.breakingPointMatch }));
     return { ...d, period, nextPeriod, source: "Live from the league workbook.",
       teams: d.teams.map(t => ({ ...t, color: t.color || colors[t.id] })),
-      proSchedule: [...(st.proSchedule || []), ...extra] };
+      proSchedule: [...(st.proSchedule || []).map(fillTeams(d.slate || [])), ...extra] };
   }
 
   async function load(cfg) {

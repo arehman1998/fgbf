@@ -75,13 +75,33 @@
     return `<section aria-labelledby="ssh"><div class="mhead"><h2 id="ssh">Season schedule</h2><span class="sub">Tap a week</span></div>${det}</div><div class="wklist">${rows}</div></section>`;
   }
 
+  // Opponent strip (Sleeper-style): series this period for the player's pro team.
+  // Played = average2.0 series tagged with this period (sheet score). Upcoming = Breaking Point times + the sheet's
+  // confirmed slate (FGBF Status). "?" = the team is in a bracket whose later rounds aren't set yet.
+  function oppStrip(p) {
+    const pro = p.proTeam; if (!pro) return "";
+    const st = (D.stats || []).find(x => x.player.toLowerCase() === String(p.player).toLowerCase());
+    const played = ((st && st.series) || []).filter(x => x.periodId === D.period.id);
+    const now = Date.now(), todayEt = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    const fut = x => x.start ? Date.parse(x.start) > now : !!x.date && x.date >= todayEt;
+    const per = (D.proSchedule || []).filter(x => x.periodId === D.period.id);
+    const mine = per.filter(x => x.home === pro || x.away === pro);
+    const up = mine.filter(fut).map(x => { const o = x.home === pro ? x.away : x.home, ol = x.home === pro ? x.awayLogo : x.homeLogo; return { opp: o, logo: ol, start: x.start, date: x.date }; });
+    const tbd = mine.length > 0 && per.some(x => fut(x) && (!x.home || !x.away));
+    if (!played.length && !up.length && !tbd) return "";
+    const when = x => x.start ? new Date(x.start).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }) + " ET" : x.date || "";
+    const b = [...played.map(x => `<span class="ob done" title="vs ${esc(x.opp)}: ${pts(x.score)}">${x.oppLogo ? `<img src="${esc(x.oppLogo)}" alt="vs ${esc(x.opp)}">` : "?"}</span>`),
+      ...up.map(x => `<span class="ob next" title="vs ${esc(x.opp)} · ${esc(when(x))}">${x.logo ? `<img src="${esc(x.logo)}" alt="vs ${esc(x.opp)}, upcoming">` : "?"}</span>`),
+      ...(tbd ? [`<span class="ob tbd" title="Bracket opponent not set yet">TBD</span>`] : [])];
+    return `<span class="ostrip" aria-label="Series this period">${b.join("")}</span>`;
+  }
   // One half of a Sleeper-style paired row. side "r" mirrors the layout for the opponent.
   function pcell(p, bench, side) {
     if (!p) return `<div class="pc empty ${side}"></div>`;
     const r = roleCls(p.role), nm = String(p.player || "");
     return `<div class="pc ${side}${bench ? " bench" : ""}" data-player="${esc(nm)}" tabindex="0" role="button" aria-label="${esc(nm)}: how they scored">${proBadge(p.proTeam, p.proTeamLogo)}
       <span class="nm ${r}${nm.length >= 9 ? " long xl" : nm.length >= 7 ? " long" : ""}">${esc(nm)}</span><span class="sc${p.seriesLeft > 0 ? " on" : ""}">${pts(p.score)}</span>
-      <span class="tag ${r}">${esc(p.role || "No role")}</span>${typeof p.avg === "number" ? `<span class="proj">proj ${pts(p.avg)}</span>` : `<span></span>`}</div>`;
+      <span class="tag ${r}">${esc(p.role || "No role")}</span>${typeof p.avg === "number" ? `<span class="proj">proj ${pts(p.avg)}</span>` : `<span class="proj"></span>`}${oppStrip(p)}</div>`;
   }
   const pairs = (a, b, bench) => { const n = Math.max(a.length, b.length); let h = "";
     for (let i = 0; i < n; i++) h += `<div class="prow">${pcell(a[i], bench, "l")}${pcell(b[i], bench, "r")}</div>`;
@@ -121,7 +141,7 @@
       h += `<h3 class="bhd">Bench <span class="sub">doesn’t count toward the total</span></h3>`;
       h += bl.length || br.length ? `<div class="pgrid">${pairs(bl, br, true)}</div>` : `<p class="empty">No bench players listed.</p>`;
     } else h += `<p class="empty">${esc(t.ownerName || t.owner)}’s lineup isn’t in the feed yet.</p>`;
-    return h + `<p class="fine">Tap any player for their breakdown. “proj” is each player's season average (average2.0), the number the sheet's forecast uses.</p></section>` + seasonView(t);
+    return h + `<p class="fine">Tap any player for their breakdown. Small logos are this event's series: green ring played, gold ring upcoming, TBD while the bracket isn't set. “proj” is each player's season average (average2.0), the number the sheet's forecast uses.</p></section>` + seasonView(t);
   }
 
 

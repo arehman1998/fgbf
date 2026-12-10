@@ -393,3 +393,14 @@ table.eff{width:100%}table.eff th,table.eff td{padding-left:3px;padding-right:3p
 .wser>span{display:inline-flex;align-items:center;gap:4px}
 .wser .pro.opp{width:20px;height:20px;border-radius:5px;padding:1px}
 .savg b.dim{color:var(--mute)}
+/* Opponent strip on matchup cards */
+.pc{grid-template-areas:"lg nm sc" "lg tg pj" "os os os"}
+.pc.r{grid-template-areas:"sc nm lg" "pj tg lg" "os os os"}
+.pc>.proj{grid-area:pj}
+.ostrip{grid-area:os;display:flex;gap:4px;margin-top:3px;padding-top:5px;border-top:1px solid var(--line);flex-wrap:wrap}
+.pc.r .ostrip{justify-content:flex-end}
+.ob{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#fff;overflow:hidden;flex:none;font:700 7px/1 Inter,sans-serif;color:var(--mute)}
+.ob img{width:16px;height:16px;object-fit:contain}
+.ob.done{box-shadow:0 0 0 1.5px var(--fin)}
+.ob.next{opacity:.55;box-shadow:0 0 0 1.5px var(--prov)}
+.ob.tbd{background:var(--panel);border:1px dashed var(--mute)}
