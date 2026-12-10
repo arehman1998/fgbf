@@ -210,7 +210,11 @@ function toFeed(s) {
     schema: 1, season: 2027, live: true,
     period: { id: periodId, label: periodLabel, start: dates.start || null, end: dates.end || null, status: pStatus, locked: locked },
     nextPeriod: nextPeriod, updatedAt: s.updatedAt,
-    teams: teams, matchups: matchups, lineups: lineups, schedule: schedule, slate: slate, stats: stats, breakdown: breakdown
+    teams: teams, matchups: matchups, lineups: lineups, schedule: schedule, slate: slate, stats: stats, breakdown: breakdown,
+    // Every week's per-owner row from Standings 2.0 that has points (for the weekly recap and its history).
+    results: weekly.filter(function (w) { return w.points !== null && w.points !== undefined; }).map(function (w) {
+      return { week: w.week, periodId: w.periodId, owner: w.owner, opp: w.opp, points: w.points, against: w.against,
+               status: w.publication === 'final' ? 'final' : 'provisional', result: w.result || null }; })
   };
 }
 
