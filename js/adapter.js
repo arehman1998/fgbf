@@ -57,7 +57,7 @@ window.FGBF_ADAPTER = (() => {
       breakingPointMatch: s.breakingPointMatch }));
     return { ...d, period, nextPeriod, source: "Live from the league workbook.",
       teams: d.teams.map(t => ({ ...t, color: t.color || colors[t.id] })),
-      proSchedule: [...(st.proSchedule || []).map(fillTeams(d.slate || [])), ...extra] };
+      proSchedule: [...(st.proSchedule || []).map(fillTeams([...(d.bp || []).filter(m => m.t1 && m.t2).map(m => ({ breakingPointMatch: m.id, home: m.t1, away: m.t2 })), ...(d.slate || [])])), ...extra] };
   }
 
   async function load(cfg) {
@@ -66,6 +66,10 @@ window.FGBF_ADAPTER = (() => {
       const [feed, st] = await Promise.all([getJson(cfg.feedUrl), getJson(cfg.staticUrl).catch(() => ({}))]);
       // Raw feed (schema 2): the site maps the sheet ranges itself. Older feeds arrive already mapped.
       d = feed && feed.raw && window.FGBF_TOFEED ? window.FGBF_TOFEED({ ...feed.raw, periods: st.periods || {} }) : feed;
+      // Breaking Point matches: from the feed when it carries them, else the copy in static.json.
+      const bpRaw = feed && feed.raw && Array.isArray(feed.raw.bp) && feed.raw.bp.length ? feed.raw.bp : (st.bp || []);
+      const evp = st.eventPeriods || {};
+      if (d) d.bp = bpRaw.map(m => ({ ...m, periodId: evp[String(m.ev)] || null }));
       const errs = validate(d);
       if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
       d = merge(d, st);
@@ -79,7 +83,7 @@ window.FGBF_ADAPTER = (() => {
       season: d.season, period: d.period, nextPeriod: d.nextPeriod || null, updatedAt: d.updatedAt, source: d.source || "",
       teams: d.teams.slice(), // keep Standings 2.0 order
       matchups: d.matchups || [], lineups: d.lineups || [],
-      proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || []
+      proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || []
     };
   }
   return { load };
