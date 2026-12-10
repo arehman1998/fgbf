@@ -335,3 +335,15 @@ table.eff{width:100%}table.eff th,table.eff td{padding-left:3px;padding-right:3p
 .pcs{flex-direction:column;align-items:flex-start;gap:3px}
 .pc.r .pcs{flex-direction:column;align-items:flex-end}
 .mh.l{text-align:left;justify-items:start}
+/* Bigger pro logos on paired cards; names sit beside them */
+.pc{padding:8px}
+.pch{gap:9px}
+.pch .pro{width:44px;height:44px;border-radius:10px;padding:3px}
+.mhtop .crest{width:52px;height:52px;font-size:17px}
+.mhs>.vs{margin-top:58px}
+.prow{grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);gap:4px}
+.slot{height:22px;font-size:10px}
+.pc{padding:8px 7px}
+.pch{gap:7px}
+.pch .pro{width:42px;height:42px}
+.pch .nm{font-size:14.5px;letter-spacing:-.01em}
