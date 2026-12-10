@@ -159,7 +159,7 @@
       const n = v => v ?? "—";
       const head = first => `<thead><tr><th>${first}</th><th class="num">Maps</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead>`;
       const kd = ms => { const k = add(ms, 1), d = add(ms, 2); return d ? (k / d).toFixed(2) : k ? k.toFixed(2) : "—"; };
-      h += `<h3 class="pm">${esc(D.period.id)} K/D</h3><div class="kvs kd">${bd.modes.map(m => `<span class="kv"><span>${esc(modeName(m.mode))}</span><b>${kd(m.maps)}</b></span>`).join("")}</div>
+      h += `<h3 class="pm">${esc(D.period.id)} K/D</h3><div class="kvs kd"><span class="kv all"><span>Overall K/D</span><b>${kd(all.map(x => x.slice(1)))}</b></span>${bd.modes.map(m => `<span class="kv"><span>${esc(modeName(m.mode))}</span><b>${kd(m.maps)}</b></span>`).join("")}</div>
         <table class="maps">${head("Mode")}<tbody>${bd.modes.map(m =>
           `<tr><td>${esc(modeName(m.mode))}</td><td class="num">${m.maps.length}</td><td class="num">${add(m.maps, 1)}</td><td class="num">${add(m.maps, 2)}</td><td class="num">${add(m.maps, 3)}</td><td class="num"><b>${pts(m.avg)}</b></td></tr>`).join("")}</tbody>
           <tfoot><tr><td>Total</td><td class="num">${tot.Maps}</td><td class="num">${tot.Kills}</td><td class="num">${tot.Deaths}</td><td class="num">${tot.Obj}</td><td class="num"><b>${pts(lp ? lp.score : null)}</b></td></tr></tfoot></table>
