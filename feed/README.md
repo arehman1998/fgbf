@@ -77,8 +77,8 @@ assistant reading the page can't find them. Checked against the hand-entered min
 K, D, Plants, Defuses, Obj, Rounds, Checked ET). It never edits a scoring tab. K, D and Rounds are there so each row
 can be matched to the right map block in the scoring tab.
 
-**Setup (only after the commissioner approves the new tab):**
+**Setup (tab approved and created Dec 10, 2026):**
 1. **+ → Script**, name it `SnD`, paste [`SnD.gs`](SnD.gs). No new permissions are needed.
 2. Run `previewSnD` and read the Execution log (writes nothing).
-3. Run `refreshSnD` once to create the tab. Optional: run `setupSnD` for an hourly refresh.
+3. Run `refreshSnD` once, then `setupSnD` to refresh every 15 minutes (approved by the commissioner, Dec 10, 2026).
 4. For each new event, add its Breaking Point event id to `SND_EVENT_PERIODS`; add new name mismatches to `SND_ALIASES`.
