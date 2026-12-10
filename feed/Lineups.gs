@@ -4,8 +4,10 @@
  * An owner picks their 4 starters on the website. The site POSTs here with the
  * owner's team and PIN. This file checks the PIN, checks the lock, checks the
  * picks, then writes them into that owner's own "Private Lineup" file
- * (Lineup!C7:C10, the "Your change" column). It writes nothing else, and never
- * touches the league workbook.
+ * (Lineup!C7:C10, the "Your change" column), and copies the same lineup to one
+ * row per owner in the workbook's "Lineup Submissions" tab (commissioner
+ * approved, 2026-12-10) so the scorer reads all 8 in one place. It writes
+ * nothing else.
  *
  * Locked (saves refused) when ANY of these is true:
  *   1. Lineup Center A5 in the workbook starts with 🔒 (the sheet's own lock).
@@ -31,6 +33,9 @@ var LINEUP_FILES = {
   shah: '1UGVeb3it6so_hyYbVEbKPTpd7992v_0s5HHZy3lhVqY',
   tan:  '1J5Pb6v1XOLSl4RormuwAttFQR-7QhpNkZsN6F78jJ-Q'
 };
+var OWNER_NAMES = { ar: 'AR', chin: 'Chin', huq: 'Huq', ilya: 'Ilya', lij: 'Lij', roho: 'Roho', shah: 'Shah', tan: 'Tan' };
+var SUBMISSIONS_TAB = 'Lineup Submissions';
+var SUBMISSIONS_HEAD = ['Owner', 'Starter 1', 'Starter 2', 'Starter 3', 'Starter 4', 'Saved (ET)'];
 var DEFAULT_STATIC_URL = 'https://arehman1998.github.io/fgbf/data/static.json';
 var MAX_TRIES = 5, TRY_WINDOW = 900;  // 5 wrong PINs → that team's form pauses for 15 minutes.
 
@@ -67,14 +72,26 @@ function handleLineup(req) {
       var bad = checkPicks(picks, view.eligible);
       if (bad) return { ok: false, error: bad };
       sh.getRange('C7:C10').setValues(picks.map(function (p) { return [p]; }));
-      sh.getRange('A5').setValue('Last saved from the website: ' +
-        Utilities.formatDate(new Date(), TZ, "EEE MMM d, h:mm a") + ' ET');
+      var when = Utilities.formatDate(new Date(), TZ, "EEE MMM d, h:mm a") + ' ET';
+      sh.getRange('A5').setValue('Last saved from the website: ' + when);
+      copyToSubmissions(team, picks, when);
       SpreadsheetApp.flush();
     } finally { guard.releaseLock(); }
     console.log('Lineup saved for ' + team + ': ' + picks.join(', '));
     return { ok: true, saved: true, lineup: readLineup(sh), lock: lock };
   }
   return { ok: true, lineup: readLineup(sh), lock: lock };
+}
+
+// One row per owner in the workbook's Lineup Submissions tab, replaced on each save.
+function copyToSubmissions(team, picks, when) {
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  var tab = ss.getSheetByName(SUBMISSIONS_TAB);
+  if (!tab) { tab = ss.insertSheet(SUBMISSIONS_TAB); tab.getRange(1, 1, 1, SUBMISSIONS_HEAD.length).setValues([SUBMISSIONS_HEAD]); }
+  var owner = OWNER_NAMES[team], last = Math.max(tab.getLastRow(), 1);
+  var names = tab.getRange(1, 1, last, 1).getDisplayValues().map(function (r) { return String(r[0]).trim().toLowerCase(); });
+  var row = names.indexOf(owner.toLowerCase()) + 1 || last + 1;
+  tab.getRange(row, 1, 1, 6).setValues([[owner].concat(picks, [when])]);
 }
 
 // The owner's file: B7:B10 default starters, C7:C10 their change, D7:D12 eligible roster.
