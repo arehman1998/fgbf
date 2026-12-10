@@ -62,4 +62,4 @@ or that lock info can't be read (it fails closed).
    Send each owner only their own PIN. Running `makePins` again replaces every PIN; to change just one, edit its property by hand.
 4. **Deploy → Manage deployments → Edit → Version: New version → Deploy.** The URL stays the same.
 
-Five wrong PINs pause that team's form for 6 hours (3-digit PINs need the longer pause). To clear a pause sooner, redeploy or wait it out.
+Five wrong PINs pause that team's form for 6 hours (3-digit PINs need the longer pause).

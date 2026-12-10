@@ -53,7 +53,7 @@ function handleLineup(req) {
   var pin = props.getProperty('PIN_' + team.toUpperCase());
   if (!pin) return { ok: false, error: 'Lineups are not set up for this team yet. Ask the commissioner.' };
   var triesKey = 'tries:' + team, tries = Number(cache.get(triesKey) || 0);
-  if (tries >= MAX_TRIES) return { ok: false, error: 'Too many wrong PINs. The form is paused for this team for a few hours; ask the commissioner if you need in sooner.' };
+  if (tries >= MAX_TRIES) return { ok: false, error: 'Too many wrong PINs. The form is paused for this team for a few hours. Try again later.' };
   if (!sameText(String(req.pin || ''), pin)) {
     cache.put(triesKey, String(tries + 1), TRY_WINDOW);
     return { ok: false, error: 'Wrong PIN.' };
