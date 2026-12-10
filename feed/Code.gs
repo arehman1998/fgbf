@@ -20,6 +20,9 @@ var TZ = 'America/New_York';
 var CACHE_SECONDS = 120;         // Sheets are re-read at most every 2 minutes.
 // Period dates the sheet does not state. New periods are learned automatically
 // from FGBF Status "Next approved period" before they start.
+// Same player under two names in different tabs → one name (the one the scoring tabs and average2.0 use).
+var ALIASES = { 'nemensions': 'Nemi', 'tjhaly': 'Teej', 'tjhaley': 'Teej', 'scrappy': 'Scrap', 'deceives': 'Decieves' };
+function canon(v) { var t = String(v || '').trim(); return ALIASES[t.toLowerCase()] || t; }
 var KNOWN_PERIODS = { 'min1.1': { start: '2026-12-04', end: '2026-12-13' } };
 
 function doGet() {
@@ -79,7 +82,7 @@ function buildFeed() {
 /* ---------- pure mapping (no Google services below this line) ---------- */
 
 function toFeed(s) {
-  var key = function (v) { return String(v || '').trim().toLowerCase(); };
+  var key = function (v) { return canon(v).toLowerCase(); };
   var num = function (v) { if (/#/.test(String(v))) return null; var t = String(v || '').replace(/[^0-9.\-]/g, ''); var n = Number(t); return t === '' || !isFinite(n) ? null : n; };
   var slug = function (v) { return key(v).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); };
   var teamId = function (owner) { return key(owner); };
@@ -133,7 +136,7 @@ function toFeed(s) {
   var player = function (name, score, sheetRole, avg) {
     var pro = pros[key(name)] || null;
     if (asRole(sheetRole)) lineupRoles[key(name)] = asRole(sheetRole);
-    return { player: String(name).trim(), role: asRole(sheetRole) || roles[key(name)] || null,
+    return { player: canon(name), role: asRole(sheetRole) || roles[key(name)] || null,
              proTeam: pro, proTeamLogo: pro ? 'logos/pro/' + slug(pro) + '.png' : null,
              score: num(score), avg: num(avg), seriesLeft: seriesLeft(pro) };
   };
