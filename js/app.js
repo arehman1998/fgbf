@@ -223,6 +223,72 @@
     return h;
   }
 
+
+  // Weekly recap: every number is a sheet value (Standings 2.0 points, Lineup Center scores, scoring-tab stats);
+  // the site only sorts, adds and subtracts them for display. Win/loss comes only from Standings 2.0's Result column.
+  let recapWeek = null;
+  document.addEventListener("click", e => { const b = e.target.closest("[data-week]"); if (b) { recapWeek = Number(b.dataset.week); route(); } });
+  function recapView() {
+    $("#picker").innerHTML = "";
+    const rs = (D.results || []).filter(r => typeof r.week === "number");
+    if (!rs.length) return `<section><h2>Weekly recap</h2><p class="empty">The recap appears once this week's scores are in the feed.</p></section>`;
+    const weeks = [...new Set(rs.map(r => r.week))].sort((a, b) => a - b);
+    const cur = (rs.find(r => r.periodId === D.period.id) || {}).week;
+    const wk = weeks.includes(recapWeek) ? recapWeek : (weeks.includes(cur) ? cur : weeks[weeks.length - 1]);
+    const rows = rs.filter(r => r.week === wk), pid = rows[0].periodId, fin = rows.every(r => r.status === "final");
+    const pairs = []; const seen = new Set();
+    rows.forEach(r => { const k = [r.owner, r.opp].sort().join("|"); if (seen.has(k)) return; seen.add(k);
+      const o = rows.find(x => x.owner === r.opp && x.opp === r.owner) || { owner: r.opp, points: r.against, result: null };
+      pairs.push({ a: r, b: o, margin: Math.abs((r.points || 0) - (o.points || 0)) }); });
+    const tn = id => team(id) ? tname(team(id)) : esc(id), cr = id => team(id) ? crest(team(id)) : "";
+    const won = r => r.result === "W", lost = r => r.result === "L";
+    const word = fin ? { W: "Won", L: "Lost", T: "Tied" } : { W: "Leading", L: "Trailing", T: "Level" };
+    const award = (icon, title, who, val, sub) => `<li class="aw"><span class="ai" aria-hidden="true">${icon}</span><span class="at">${title}</span><span class="aw-who">${who}</span><b>${val}</b>${sub ? `<span class="as">${sub}</span>` : ""}</li>`;
+    const by = (arr, f) => arr.slice().sort((x, y) => f(y) - f(x));
+    const hi = by(rows, r => r.points)[0], lo = by(rows, r => -r.points)[0];
+    const close = by(pairs, p => -p.margin)[0], blow = by(pairs, p => p.margin)[0];
+    const loss = by(rows.filter(lost), r => r.points)[0], win = by(rows.filter(won), r => -r.points)[0];
+    const pr = p => `${cr(p.a.owner)}${tn(p.a.owner)} <span class="v">vs</span> ${cr(p.b.owner)}${tn(p.b.owner)}`;
+    let aw = [award("🔥", "Top score", `${cr(hi.owner)}${tn(hi.owner)}`, pts(hi.points)),
+      award("🧊", "Lowest score", `${cr(lo.owner)}${tn(lo.owner)}`, pts(lo.points)),
+      award("⚔️", "Closest game", pr(close), pts(close.margin), "margin"),
+      award("💥", "Biggest blowout", pr(blow), pts(blow.margin), "margin")];
+    if (loss) aw.push(award("😤", fin ? "Highest-scoring loss" : "Highest score trailing", `${cr(loss.owner)}${tn(loss.owner)}`, pts(loss.points)));
+    if (win) aw.push(award("🍀", fin ? "Lowest-scoring win" : "Lowest score leading", `${cr(win.owner)}${tn(win.owner)}`, pts(win.points)));
+    // Player awards: only for the week whose lineups are in the feed (the current period).
+    let players = "", eff = "";
+    if (pid === D.period.id && D.lineups.length) {
+      const all = D.lineups.flatMap(l => [...l.starters.map(p => ({ ...p, teamId: l.teamId, bench: false })), ...(l.bench || []).map(p => ({ ...p, teamId: l.teamId, bench: true }))]).filter(p => typeof p.score === "number");
+      const st = all.filter(p => !p.bench), bn = all.filter(p => p.bench);
+      const pl = (p, extra) => `<button type="button" class="plink" data-player="${esc(p.player)}">${proBadge(p.proTeam, p.proTeamLogo)}<span class="nm ${roleCls(p.role)}">${esc(p.player)}</span></button> <span class="as">${tn(p.teamId)}${extra || ""}</span>`;
+      const pa = [];
+      if (st.length) { const t = by(st, p => p.score)[0], w = by(st, p => -p.score)[0];
+        pa.push(award("👑", "Player of the week", pl(t), pts(t.score)), award("🪫", "Lowest starter", pl(w), pts(w.score))); }
+      if (bn.length) { const b = by(bn, p => p.score)[0]; pa.push(award("🪑", "Best on the bench", pl(b, " · didn't count"), pts(b.score))); }
+      const bd = D.breakdown || {}, kdOf = n => { const m = (bd[n.toLowerCase()] || {}).modes || []; let k = 0, d = 0, maps = 0;
+        m.forEach(x => x.maps.forEach(y => { k += y[1] || 0; d += y[2] || 0; maps++; })); return maps >= 3 && d ? k / d : null; };
+      const kds = st.map(p => ({ p, kd: kdOf(p.player) })).filter(x => x.kd != null);
+      if (kds.length) { const t = by(kds, x => x.kd)[0]; pa.push(award("🎯", "Best K/D (starters)", pl(t.p), t.kd.toFixed(2))); }
+      players = `<h3 class="pm">Players</h3><ul class="awards">${pa.join("")}</ul>`;
+      // Lineup efficiency: starters' total vs the best 4 of the 6 on the roster.
+      const effRows = D.lineups.map(l => { const sc = [...l.starters, ...(l.bench || [])].map(p => p.score).filter(v => typeof v === "number").sort((a, b) => b - a);
+        const best = sc.slice(0, 4).reduce((a, b) => a + b, 0), mine = rows.find(r => r.owner === l.teamId);
+        const got = mine && typeof mine.points === "number" ? mine.points : l.starters.reduce((a, p) => a + (p.score || 0), 0);
+        return { id: l.teamId, got, best, left: Math.max(0, best - got), pct: best ? got / best * 100 : null }; }).sort((a, b) => b.pct - a.pct);
+      eff = `<h3 class="pm">Lineup efficiency</h3><table class="eff"><thead><tr><th>Team</th><th class="num">Score</th><th class="num">Best 4</th><th class="num">Left</th><th class="num">Eff</th></tr></thead><tbody>${effRows.map(r =>
+        `<tr><td><a class="tcell" href="#${esc(r.id)}">${cr(r.id)}${tn(r.id)}</a></td><td class="num">${pts(r.got)}</td><td class="num">${pts(r.best)}</td><td class="num">${pts(r.left)}</td><td class="num"><b>${r.pct == null ? "—" : r.pct.toFixed(1) + "%"}</b></td></tr>`).join("")}</tbody></table>
+        <p class="fine">Best 4 is the highest-scoring 4 of each team's 6 players; Left is what the bench would have added.</p>`;
+    }
+    const games = pairs.map(p => { const side = r => `<span class="r">${cr(r.owner)}${tn(r.owner)}${r.result ? ` <span class="res ${r.result.toLowerCase()}">${word[r.result] || ""}</span>` : ""}</span><span class="s">${pts(r.points)}</span>`;
+      return `<a class="mini" href="#${esc(p.a.owner)}">${side(p.a)}${side(p.b)}<span class="mg">Margin ${pts(p.margin)}</span></a>`; }).join("");
+    return `<section aria-labelledby="rc"><div class="mhead"><h2 id="rc">Week ${wk} recap</h2>${statusBadge(fin ? "final" : "provisional")}</div>
+      <p class="sub">${esc(periodName(pid))}${fin ? "" : " · live, updates as scores come in"}</p>
+      <div class="weeks" role="tablist">${weeks.map(w => `<button type="button" data-week="${w}" aria-pressed="${w === wk}">Wk ${w}</button>`).join("")}</div>
+      <h3 class="pm">Awards</h3><ul class="awards">${aw.join("")}</ul>${players}
+      <h3 class="pm">Results</h3>${games}${eff}
+      <p class="fine">${fin ? "Final results from Standings 2.0." : "Provisional: results can change until Standings 2.0 marks the week Final."}</p></section>`;
+  }
+
   const etDay = iso => new Intl.DateTimeFormat("en-US", { timeZone: C.timeZone, weekday: "long", month: "short", day: "numeric" }).format(new Date(iso));
   const etClock = iso => new Intl.DateTimeFormat("en-US", { timeZone: C.timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(iso)) + " ET";
   const etFull = iso => new Intl.DateTimeFormat("en-US", { timeZone: C.timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)) + " ET";
@@ -335,11 +401,11 @@
 
   function route() {
     const k = location.hash.slice(1) || D.teams[0].id;
-    const tab = ["league", "schedule", "rosters", "stats", "lineup"].includes(k) ? k : "team";
+    const tab = ["league", "recap", "schedule", "rosters", "stats", "lineup"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
     document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
     if (tab === "team") $('.tabs a[data-tab=team]').href = "#" + (team(k) ? k : D.teams[0].id);
-    $("#view").innerHTML = tab === "league" ? leagueView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : teamView(k);
+    $("#view").innerHTML = tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : teamView(k);
   }
 
   // Roster lock countdown: counts to the first match of the next weekend that hasn't started.
