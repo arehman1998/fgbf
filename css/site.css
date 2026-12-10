@@ -193,3 +193,6 @@ table.maps{margin-top:4px;font-size:14px}table.maps td,table.maps th{padding:6px
 table.maps tfoot td { border-top: 1px solid var(--line, rgba(127,127,127,.35)); font-weight: 700; }
 table.maps caption { text-align: left; font-weight: 700; padding: .5rem 0 .25rem; }
 table.maps.ser { margin-top: .25rem; }
+.kvs.kd { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+.kvs.kd .kv { flex-direction: column; align-items: flex-start; gap: .1rem; line-height: 1.2; }
+.kvs.kd .kv b { font-size: 1.15rem; }
