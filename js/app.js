@@ -485,13 +485,56 @@
     if (e.target.closest("#luopen")) { if (e.target.name === "pin") LU.pin = e.target.value; if (e.target.name === "team") LU.team = e.target.value; }
   });
 
+  // Home: a landing page for any owner. "My team" is remembered on this device only (localStorage).
+  const MYKEY = "fgbf-myteam";
+  const myTeam = () => { try { const id = localStorage.getItem(MYKEY); return id && team(id) ? id : ""; } catch (e) { return ""; } };
+  document.addEventListener("click", e => { const b = e.target.closest("[data-myteam]"); if (!b) return;
+    try { b.dataset.myteam ? localStorage.setItem(MYKEY, b.dataset.myteam) : localStorage.removeItem(MYKEY); } catch (x) {} route(); });
+  function homeView() {
+    $("#picker").innerHTML = "";
+    const me = myTeam(), t = me && team(me);
+    const pick = `<div class="hpick">${D.teams.map(x => `<button type="button" class="chip" data-myteam="${esc(x.id)}" aria-pressed="${x.id === me}">${crest(x)}<span>${tname(x)}</span></button>`).join("")}</div>`;
+    let h = "";
+    if (!t) return `<section class="hero" aria-labelledby="hh"><h2 id="hh">Welcome to ${esc(C.leagueName)}</h2><p class="fine top">Pick your team. This device remembers it, so Home opens on your matchup next time.</p>${pick}</section>` + homeLeague(null);
+    const m = matchOf(t.id);
+    h += `<section class="board hero" aria-labelledby="hh"><div class="mhead"><h2 id="hh">${tname(t)}</h2>${m ? statusBadge(m.status) : ""}</div>
+      <p class="hsub">${t.ownerName ? esc(t.ownerName) + " · " : ""}${record(t.record)}${stk(t.streak) ? " " + stk(t.streak) : ""} · ${ordinal(t.standing)} place${t.waiver ? ` · waiver #${esc(t.waiver)}` : ""}</p>`;
+    if (m) {
+      const mine = m.home.teamId === t.id ? m.home : m.away, theirs = m.home.teamId === t.id ? m.away : m.home, o = team(theirs.teamId);
+      const pa = projOf(t.id), pb = projOf(o.id), w = m.status !== "final" && pa != null && pb != null ? Math.round(winEst(pa, pb) * 100) : null;
+      const flag = m.status === "final" ? (m.winnerTeamId === t.id ? "Won" : m.winnerTeamId ? "Lost" : m.tie ? "Tie" : "") : (m.leaderTeamId === t.id ? "Leading" : m.leaderTeamId ? "Trailing" : "");
+      h += `<a class="hmatch" href="#${esc(t.id)}"><span class="hs">${crest(t)}<b>${pts(mine.total)}</b></span><span class="hv">${esc(D.period.label)}<br><span class="lead">${flag}</span></span><span class="hs r"><b>${pts(theirs.total)}</b>${crest(o)}</span></a>
+        <p class="hsub c">vs ${tname(o)}${w != null ? ` · ${w}% win estimate` : ""} · <a href="#${esc(t.id)}">Open matchup ›</a></p>`;
+    }
+    const np = D.nextPeriod, lockAt = D.period.lockAt && Date.parse(D.period.lockAt) > Date.now() ? D.period.lockAt : np && np.lockAt;
+    h += `<p class="hlock">${D.period.locked && !(D.period.lockAt && Date.parse(D.period.lockAt) > Date.now()) ? `🔒 ${esc(D.period.label)} rosters are locked.` : ""}${lockAt ? ` Next lock <b>${etFull(lockAt)}</b>.` : ""} <a href="#lineup">Set your lineup ›</a></p></section>`;
+    // Your best starter this period, from the sheet's live scores.
+    const lu = D.lineups.find(l => l.teamId === t.id && l.periodId === D.period.id);
+    if (lu && lu.starters.length) { const top = lu.starters.filter(p => typeof p.score === "number").sort((a, b) => b.score - a.score)[0];
+      if (top) h += `<section aria-labelledby="htop"><h2 id="htop">Your top starter</h2><div class="pgrid"><div class="prow one">${pcell(top, false, "l")}</div></div></section>`; }
+    return h + homeLeague(t.id) + `<details class="hchange"><summary>Not ${tname(t)}? Change team</summary>${pick}<button type="button" class="linkbtn" data-myteam="">Forget my team</button></details>`;
+  }
+  const ordinal = n => { n = Number(n); if (!n) return "—"; const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+  function homeLeague(me) {
+    const ms = D.matchups.filter(x => x.periodId === D.period.id);
+    const row = x => { const a = team(x.home.teamId), b = team(x.away.teamId); if (!a || !b) return "";
+      const lead = id => (x.status === "final" ? x.winnerTeamId : x.leaderTeamId) === id ? " ld" : "";
+      return `<a class="hgame${a.id === me || b.id === me ? " mine" : ""}" href="#${esc(a.id)}"><span class="ht${lead(a.id)}">${crest(a)}<span>${tname(a)}</span><b>${pts(x.home.total)}</b></span><span class="ht${lead(b.id)}">${crest(b)}<span>${tname(b)}</span><b>${pts(x.away.total)}</b></span></a>`; };
+    const st = D.teams.map(x => `<a class="hst${x.id === me ? " mine" : ""}" href="#${esc(x.id)}"><span class="hrk">${esc(x.standing)}</span>${crest(x)}<span class="hn">${tname(x)}</span><span class="wl">${record(x.record)}</span></a>`).join("");
+    const links = [["#rosters", "Rosters"], ["#league", "Standings"], ["#recap", "Weekly recap"], ["#stats", "Player stats"], ["#schedule", "Pro schedule"], ["#lineup", "Set lineup"]];
+    return `<section aria-labelledby="hgm"><div class="mhead"><h2 id="hgm">This week</h2><span class="sub">${esc(D.period.label)}</span></div><div class="hgames">${ms.map(row).join("")}</div>
+        <p class="fine">Live totals from the sheet; the highlighted side is the sheet's ${ms.some(x => x.status === "final") ? "winner" : "provisional leader"}.</p></section>
+      <section aria-labelledby="hstn"><div class="mhead"><h2 id="hstn">Standings</h2><a class="sub" href="#league">Full table ›</a></div><div class="hsts">${st}</div></section>
+      <nav class="hlinks" aria-label="Go to">${links.map(([h, l]) => `<a href="${h}">${l}</a>`).join("")}<a data-waiver href="${esc(C.waiverFormUrl)}" target="_blank" rel="noopener">Waivers ↗</a></nav>`;
+  }
+
   function route() {
-    const k = location.hash.slice(1) || D.teams[0].id;
-    const tab = ["league", "recap", "schedule", "rosters", "stats", "lineup"].includes(k) ? k : "team";
+    const k = location.hash.slice(1) || "home";
+    const tab = ["home", "league", "recap", "schedule", "rosters", "stats", "lineup"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
     document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
-    if (tab === "team") $('.tabs a[data-tab=team]').href = "#" + (team(k) ? k : D.teams[0].id);
-    $("#view").innerHTML = tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : teamView(k);
+    $('.tabs a[data-tab=team]').href = "#" + (tab === "team" && team(k) ? k : myTeam() || D.teams[0].id);
+    $("#view").innerHTML = tab === "home" ? homeView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : teamView(k);
   }
 
   // Roster lock countdown: counts to the first match of the next weekend that hasn't started.
