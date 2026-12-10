@@ -66,3 +66,19 @@ Five wrong PINs pause that team's form for 6 hours (3-digit PINs need the longer
 
 ## Since schema 2 (Dec 10, 2026)
 The script only sends raw, league-facing sheet ranges. All mapping lives in the site's `js/feedmap.js`, so site and feed changes ship with a normal site deploy. Redeploy the script only if the list of tabs/ranges it reads has to change.
+
+## S&D plants and defuses (`SnD.gs`)
+Breaking Point records every player's plants and defuses per S&D map. They sit in the match page's embedded data
+(`__NEXT_DATA__` → `games[].player_stats[].plant_count / defuse_count`), not in the visible text, which is why a chat
+assistant reading the page can't find them. Checked against the hand-entered min1.1 Obj column on Dec 10, 2026:
+38 of 40 players matched exactly; the only difference was one HOU vs MIA map (sheet Teej 2 / Spart 1, Breaking Point Teej 0 / Spart 2).
+
+`SnD.gs` writes **one tab only**, `SnD Objectives` (Period, Series ET, BP match, Map #, Team, Opponent, Player, BP tag,
+K, D, Plants, Defuses, Obj, Rounds, Checked ET). It never edits a scoring tab. K, D and Rounds are there so each row
+can be matched to the right map block in the scoring tab.
+
+**Setup (only after the commissioner approves the new tab):**
+1. **+ → Script**, name it `SnD`, paste [`SnD.gs`](SnD.gs). No new permissions are needed.
+2. Run `previewSnD` and read the Execution log (writes nothing).
+3. Run `refreshSnD` once to create the tab. Optional: run `setupSnD` for an hourly refresh.
+4. For each new event, add its Breaking Point event id to `SND_EVENT_PERIODS`; add new name mismatches to `SND_ALIASES`.
