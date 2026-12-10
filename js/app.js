@@ -231,6 +231,7 @@
         <span class="sn">${statSort === "name" ? "" : i + 1}</span>${proBadge(p.proTeam, p.proTeamLogo)}
         <span class="who"><span class="nm ${r}">${esc(p.player)}</span>
           <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${o ? `<span class="own">${crest(o)}${tname(o)}</span>` : `<span class="fa">Free agent</span>`}</span>
+          ${!wk && ser.length > 1 ? spark(ser.map(x => x.score), 90, 18, p.avg, true) : ""}
           ${wk && wkSer(p).length ? `<span class="wser">${wkSer(p).map(x => `<span>${x.oppLogo ? `<img class="pro opp" src="${esc(x.oppLogo)}" alt="vs ${esc(x.opp)}" title="vs ${esc(x.opp)}">` : "vs " + esc(x.opp || "?")}${pts(x.score)}</span>`).join("")}</span>` : ""}</span>
         ${wk ? (isCur ? `<span class="savg"><b class="${wkScore(p) == null ? "dim" : ""}">${wkScore(p) == null ? "—" : pts(wkScore(p))}</b><span>Wk ${wk.week}</span></span>`
           : `<span class="savg"><b class="dim">${wkSer(p).length ? wkSer(p).length + "×" : "—"}</b><span>${wkSer(p).length ? "series" : "no games"}</span></span>`)
@@ -299,9 +300,19 @@
     if (st) {
       const ser = (st.series || []).filter(x => x.periodId);
       h += `<h3 class="pm">Season <span class="sub">avg ${pts(st.avg)}</span></h3><div class="kvs">${cell("Win", st.win)}${cell("Loss", st.loss)}${cell("S1", st.s1)}${cell("S2", st.s2)}${cell("S3", st.s3)}${cell("S4+", st.s4)}${cell("Online", st.online)}${cell("LAN", st.lan)}</div>
+        ${ser.length > 1 ? `<div class="trend"><div class="mhead"><span class="sub">Points per series, oldest → newest</span><span class="sub">dashed = season avg</span></div>${spark(ser.map(x => x.score), 300, 70, st.avg)}</div>` : ""}
         ${ser.length ? `<ul class="chipsx">${ser.map(x => `<li>${proBadge(x.opp, x.oppLogo)}<span>${x.opp ? "vs " + esc(x.opp) : "Series"} · ${esc(periodName(x.periodId))}</span><b>${pts(x.score)}</b></li>`).join("")}</ul>` : ""}`;
     }
     return h;
+  }
+  // Trend line (inline SVG) of the sheet's per-series points. Display only.
+  function spark(v, w, h, avg, mini) {
+    const lo = Math.min(...v, avg ?? Infinity), hi = Math.max(...v, avg ?? -Infinity), pad = mini ? 2 : 6, span = hi - lo || 1;
+    const X = i => pad + i * (w - 2 * pad) / Math.max(1, v.length - 1), Y = y => h - pad - (y - lo) * (h - 2 * pad) / span;
+    const pts2 = v.map((y, i) => `${X(i).toFixed(1)},${Y(y).toFixed(1)}`).join(" "), up = v[v.length - 1] >= (avg ?? v[0]);
+    return `<svg class="spark${mini ? " mini" : ""} ${up ? "up" : "dn"}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Trend: ${v.map(x => x.toFixed(1)).join(", ")}">
+      ${typeof avg === "number" ? `<line x1="${pad}" x2="${w - pad}" y1="${Y(avg).toFixed(1)}" y2="${Y(avg).toFixed(1)}" class="avg"/>` : ""}
+      <polyline points="${pts2}" class="ln"/>${mini ? `<circle cx="${X(v.length - 1).toFixed(1)}" cy="${Y(v[v.length - 1]).toFixed(1)}" r="2.2" class="dot"/>` : v.map((y, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="3" class="dot"><title>${y.toFixed(2)}</title></circle>`).join("")}</svg>`;
   }
   const dlg = $("#pd");
   function openPlayer(name) {

@@ -459,3 +459,12 @@ table.stand tr.mine td{background:light-dark(#fff4ec,#2a1d16)}
 .h2hl .hev{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hhs{font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:5px}.hhs b{font-size:15px}
 .h2hl .hwk{font-weight:700}
+/* Trend lines */
+.spark{display:block;max-width:100%;height:auto;overflow:visible}
+.spark .ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.spark.up .ln,.spark.up .dot{stroke:#22c55e;fill:#22c55e}.spark.up .ln{fill:none}
+.spark.dn .ln,.spark.dn .dot{stroke:#ef4444;fill:#ef4444}.spark.dn .ln{fill:none}
+.spark .avg{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 3}
+.spark.mini{margin-top:4px}.spark.mini .ln{stroke-width:1.5}
+.trend{margin:10px 0;padding:8px 10px;border-radius:12px;background:var(--panel2)}
+.trend .mhead{margin-bottom:4px}
