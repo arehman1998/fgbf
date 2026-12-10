@@ -28,5 +28,6 @@ window.FGBF_CONFIG = {
   waiverFormUrl: "https://docs.google.com/forms/d/e/1FAIpQLSdEJeuL7N28hD7y1DkRXkGt2NRun-xk6cdEVprTL2dB3OFyYg/viewform",
   timeZone: "America/New_York",
   // Role colours match the workbook's Lineup Center: blue = AR/Flex, green = SMG.
+  // Installed-app name, short name ("FGBF"), icons and bar colour (#0a0e14) live in manifest.webmanifest and index.html: keep them in step with these.
   colors: { arFlex: "#1e5ec1", smg: "#147c3d", accent: "#ff5a1f" }
 };

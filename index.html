@@ -4,10 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FGBF Lineup Center</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a0e14">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FGBF">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="claude:search" content="A mobile Lineup Center for an eight-team Call of Duty fantasy league. Pick a team to see its live matchup, starters and bench with role tags and scores, then switch to league standings or the upcoming match schedule in Eastern Time. Dark broadcast scoreboard style with a waiver button at the top.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=202612102000">
+<link rel="stylesheet" href="css/site.css?v=202612100730">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -25,9 +33,10 @@
   <footer><p>Scores, records and Provisional/Final status come from the league workbook as finished values; nothing is calculated here. The only thing you can change is your own lineup, with your PIN.</p><p id="note"></p></footer>
 </main>
 <dialog id="pd" class="psheet" aria-label="Player details"></dialog>
-<script src="js/config.js?v=202612102000"></script>
-<script src="js/feedmap.js?v=202612102000"></script>
-<script src="js/adapter.js?v=202612102000"></script>
-<script src="js/app.js?v=202612102000"></script>
+<script src="js/config.js?v=202612100730"></script>
+<script src="js/feedmap.js?v=202612100730"></script>
+<script src="js/adapter.js?v=202612100730"></script>
+<script src="js/app.js?v=202612100730"></script>
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>
