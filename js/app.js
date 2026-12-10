@@ -408,6 +408,17 @@
         ${x.added ? `<span class="txa">+ <span data-player="${esc(x.added)}" class="plink">${esc(x.added)}</span></span>` : ""}${x.dropped ? `<span class="txr">− ${esc(x.dropped)}</span>` : ""}${x.note ? `<span class="txn">${esc(x.note)}</span>` : ""}</span></li>`; }).join("")}</ul>`;
   }
 
+  // Playoff picture: seeds are the Standings 2.0 order; status ("In contention"/"Eliminated") and the clinch number
+  // ("Clinched" or wins+5th-place losses needed) are the sheet's own columns J and V. Top 4 per the sheet's formula.
+  function playoffView() {
+    const me = myTeam(), ts = D.teams.slice().sort((a, b) => (a.standing || 9) - (b.standing || 9));
+    if (!ts.some(t => t.playoff || t.clinch != null)) return "";
+    const chip = t => t.clinch === "Clinched" ? `<span class="po cl">Clinched</span>` : /elim/i.test(t.playoff || "") ? `<span class="po el">Eliminated</span>` : `<span class="po ic">${esc(t.playoff || "In contention")}</span>`;
+    const row = (t, i) => `${i === 4 ? `<li class="cut" aria-hidden="true"><span>Playoff line</span></li>` : ""}<li class="${t.id === me ? "mine" : ""}${i < 4 ? " in" : ""}"><span class="sd">${i < 4 ? i + 1 : "–"}</span>${crest(t)}<span class="pn">${tname(t)}<span class="sub">${record(t.record)}</span></span>${chip(t)}<span class="mn">${typeof t.clinch === "number" ? `<b>${t.clinch}</b><span class="sub">clinch #</span>` : ""}</span></li>`;
+    return `<section aria-labelledby="poh"><div class="mhead"><h2 id="poh">Playoff picture</h2><span class="sub">top 4</span></div><ol class="pol">${ts.map(row).join("")}</ol>
+      <p class="fine">Seeds follow Standings 2.0. Status and clinch number are sheet columns: the clinch number is how many of your wins plus losses by the team you need to stay ahead of it takes to lock a top-4 spot.</p></section>`;
+  }
+
   function leagueView() {
     $("#picker").innerHTML = "";
     const dash = v => v == null ? "—" : v;
@@ -416,6 +427,7 @@
       `<tr${t.id === myTeam() ? ' class="mine"' : ""}><td class="rk"><b>${esc(t.standing)}</b>${moveTag(t.move)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}<span class="tinfo"><span class="tnm">${tname(t)}</span>${t.name && t.ownerName ? `<span class="oname">${esc(t.ownerName)}</span>` : ""}<span class="wl">${record(t.record)}${stk(t.streak) ? ` · ${stk(t.streak)}` : ""}</span></span></a></td>
         <td class="num wv">${dash(t.waiver)}</td><td class="num">${t.pf == null ? "—" : pts(t.pf)}</td><td class="num">${t.pa == null ? "—" : pts(t.pa)}</td></tr>`).join("")}</tbody></table>
       <p class="fine">Rank, arrows, streak, waiver order and points for/against come straight from Standings 2.0.</p></section>
+      ${playoffView()}
       <section aria-labelledby="txh"><div class="mhead"><h2 id="txh">Transactions</h2><span class="sub">adds, drops, waivers</span></div>${txList(30, myTeam())}</section>`;
     h += `<section aria-labelledby="mu"><div class="mhead"><h2 id="mu">${esc(D.period.label)} matchups</h2><span class="sub">Live totals</span></div>${D.matchups.filter(m => m.periodId === D.period.id).map(m => {
       const row = s => { const x = team(s.teamId), ld = m.status === "final" ? m.winnerTeamId === x.id : m.leaderTeamId === x.id;

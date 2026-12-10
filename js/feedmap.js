@@ -96,6 +96,7 @@ function toFeed(s) {
   // Points for/against, streak and waiver order: found by header name too; shown exactly as the sheet has them.
   var hdrIdx = function (re) { var h = (s.standingsHead || []).map(key); for (var i = 0; i < h.length; i++) if (re.test(h[i])) return i; return -1; };
   var pfCol = hdrIdx(/^points for$/), paCol = hdrIdx(/^points against$/), streakCol = hdrIdx(/^streak$/), waiverCol = hdrIdx(/waiver/);
+  var poCol = hdrIdx(/^playoff status$/), clinchCol = hdrIdx(/^clinch/);
   var streak = function (v) {
     var m = String(v || '').toUpperCase().match(/([WLT])\s*(\d+)|(\d+)\s*([WLT])/);
     return m ? { type: m[1] || m[4], n: Number(m[2] || m[3]) } : null;
@@ -111,7 +112,9 @@ function toFeed(s) {
                  record: { w: num(r[1]) || 0, l: num(r[2]) || 0, t: tiesCol >= 0 ? num(r[tiesCol]) || 0 : 0 },
                  standing: rankCol >= 0 && num(r[rankCol]) ? num(r[rankCol]) : teams.length + 1, move: moveCol >= 0 ? move(r[moveCol]) : null,
                  pf: pfCol >= 0 ? num(r[pfCol]) : null, pa: paCol >= 0 ? num(r[paCol]) : null,
-                 streak: streakCol >= 0 ? streak(r[streakCol]) : null, waiver: waiverCol >= 0 ? num(r[waiverCol]) : null });  // Playoff status is left out on purpose.
+                 streak: streakCol >= 0 ? streak(r[streakCol]) : null, waiver: waiverCol >= 0 ? num(r[waiverCol]) : null,
+                 playoff: poCol >= 0 ? String(r[poCol] || '').trim() || null : null,
+                 clinch: clinchCol >= 0 ? (num(r[clinchCol]) !== null ? num(r[clinchCol]) : String(r[clinchCol] || '').trim() || null) : null });
   });
 
   if (rankCol >= 0) teams.sort(function (a, b) { return a.standing - b.standing; });
