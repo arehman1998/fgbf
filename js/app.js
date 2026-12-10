@@ -58,7 +58,7 @@
       const mine = m.home.teamId === t.id ? m.home : m.away, theirs = m.home.teamId === t.id ? m.away : m.home, opp = team(theirs.teamId);
       const same = typeof mine.total === "number" && typeof theirs.total === "number" && mine.total.toFixed(2) === theirs.total.toFixed(2) && m.status === "final" && m.winnerTeamId;
       const flag = x => m.status === "final" ? (m.winnerTeamId === x.id ? "Winner" : "") : (m.leaderTeamId === x.id ? "Leading" : "");
-      const side = (x, s) => `<div class="side">${crest(x)}<span class="tn">${tname(x)}${oname(x)}</span>
+      const side = (x, s) => `<div class="side"><a class="sidelink" href="#${esc(x.id)}" aria-label="Open ${tname(x)}">${crest(x)}<span class="tn">${tname(x)}${oname(x)}</span></a>
           <span class="rec">Record ${record(x.record)}</span><span class="tot">${pts(s.total)}</span><span class="lead">${flag(x)}</span></div>`;
       const sum = (mine.total || 0) + (theirs.total || 0), a = sum ? ((mine.total || 0) / sum) * 100 : 50;
       h += `<section class="board" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${statusBadge(m.status)}</div>

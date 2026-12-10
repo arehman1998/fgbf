@@ -201,3 +201,4 @@ table.maps.ser { margin-top: .25rem; }
 /* Gold score = player still has a series left this period */
 .sc.on,.bench .sc.on,.rt .live.on,.rt .bench .live.on{color:var(--prov)}
 .gold{color:var(--prov);font-weight:600}
+.sidelink{display:flex;flex-direction:column;align-items:center;gap:inherit;color:inherit;text-decoration:none;border-radius:10px}.sidelink:hover .tn,.sidelink:focus-visible .tn{text-decoration:underline}
