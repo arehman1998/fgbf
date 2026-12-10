@@ -211,6 +211,10 @@ function toFeed(s) {
     period: { id: periodId, label: periodLabel, start: dates.start || null, end: dates.end || null, status: pStatus, locked: locked },
     nextPeriod: nextPeriod, updatedAt: s.updatedAt,
     teams: teams, matchups: matchups, lineups: lineups, schedule: schedule, slate: slate, stats: stats, breakdown: breakdown,
+    // Transactions tab (Date ET | Owner | Type | Added | Dropped | Note), newest first, shown as logged.
+    transactions: (s.transactions || []).filter(function (r) { return r[1] && (r[3] || r[4]); }).map(function (r) {
+      return { date: String(r[0] || '').trim(), teamId: teamId(r[1]), type: String(r[2] || '').trim(), added: canon(String(r[3] || '').trim()) || null,
+               dropped: canon(String(r[4] || '').trim()) || null, note: String(r[5] || '').trim() }; }).reverse(),
     // Every week's per-owner row from Standings 2.0 that has points (for the weekly recap and its history).
     // The whole season's schedule (every week's pairing), with points/results once the sheet has them.
     weeks: weekly.map(function (w) { return { week: w.week, periodId: w.periodId, owner: w.owner, opp: w.opp, points: w.points, against: w.against,

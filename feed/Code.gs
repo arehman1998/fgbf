@@ -62,6 +62,7 @@ function buildRaw() {
       proNames: read('Season Setup', 29, 1, 16, 1).map(function (r) { return r[0]; }),
       scoring: periodTab ? read(String(periodTab).trim(), 1, 1, 420, 104) : [],
       bp: fetchBp(),
+      transactions: read('Transactions', 2, 1, 299, 6),
       updatedAt: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX")
     }
   };
