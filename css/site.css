@@ -452,3 +452,10 @@ table.maps caption .oppf{font-size:14px}
 /* My team highlights */
 .rcard.mine{outline:2px solid var(--hot);outline-offset:-1px}
 table.stand tr.mine td{background:light-dark(#fff4ec,#2a1d16)}
+/* Head-to-head */
+.h2hrec{margin:8px 0 4px;font-size:14px}.h2hrec b{font:700 26px/1 "Barlow Condensed",sans-serif;margin-right:6px}
+.h2hl{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.h2hl li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 10px;border-radius:10px;background:var(--panel2);font-size:13px}
+.h2hl .hev{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hhs{font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:5px}.hhs b{font-size:15px}
+.h2hl .hwk{font-weight:700}
