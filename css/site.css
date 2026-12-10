@@ -411,3 +411,4 @@ table.eff{width:100%}table.eff th,table.eff td{padding-left:3px;padding-right:3p
 .oppf{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;font-weight:600;font-size:13px;line-height:1.15;text-align:left}
 .oppf .pro.opp{flex:none}
 table.maps caption .oppf{font-size:14px}
+.rs.w{color:light-dark(#15803d,#4ade80)}.rs.l{color:light-dark(#b42318,#f87171)}
