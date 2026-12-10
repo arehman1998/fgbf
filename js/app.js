@@ -157,6 +157,47 @@
       <p class="fine">A suggestion, not a rule: best 4 season averages among players whose team plays this event. Matchups, form and roles aren't weighed.</p></div>`;
   }
 
+  // Share card: a 1200×675 PNG of the matchup (good for Discord), drawn on a canvas from what's on screen.
+  const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+  async function shareCard(id) {
+    const t = team(id), m = matchOf(id); if (!t || !m) return;
+    const mine = m.home.teamId === id ? m.home : m.away, theirs = m.home.teamId === id ? m.away : m.home, o = team(theirs.teamId);
+    const W = 1200, H = 675, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+    await (document.fonts && document.fonts.ready);
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0c1420"); bg.addColorStop(1, "#1b2d47"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#ff5a1f"; g.fillRect(0, 0, W, 8);
+    const font = (w, sz, fam) => `${w} ${sz}px ${fam === "b" ? '"Barlow Condensed",Inter,sans-serif' : "Inter,sans-serif"}`;
+    g.textBaseline = "alphabetic"; g.fillStyle = "#a9b5c3"; g.font = font(600, 26); g.textAlign = "left";
+    g.fillText(`${C.leagueName} · ${D.period.label}`, 48, 62);
+    g.textAlign = "right"; g.fillStyle = m.status === "final" ? "#7ee0a5" : "#ffc857"; g.fillText(m.status === "final" ? "FINAL" : "LIVE · PROVISIONAL", W - 48, 62);
+    const crestAt = async (x, cx, cy) => { const img = await loadImg(x.logo); g.save(); g.beginPath(); g.arc(cx, cy, 70, 0, Math.PI * 2); g.closePath(); g.clip();
+      if (img) { const s = Math.max(140 / img.width, 140 / img.height); g.drawImage(img, cx - img.width * s / 2, cy - img.height * s / 2, img.width * s, img.height * s); }
+      else { g.fillStyle = x.color || "#555"; g.fillRect(cx - 70, cy - 70, 140, 140); g.fillStyle = "#fff"; g.font = font(700, 48); g.textAlign = "center"; g.fillText(x.owner.slice(0, 2).toUpperCase(), cx, cy + 17); }
+      g.restore(); };
+    const side = async (x, s, cx, align, won) => {
+      await crestAt(x, cx, 190);
+      g.textAlign = "center"; g.fillStyle = "#fff"; g.font = font(700, 44, "b"); g.fillText(x.name || x.ownerName || x.owner, cx, 310);
+      g.fillStyle = "#a9b5c3"; g.font = font(500, 22); g.fillText(`${x.name && x.ownerName ? x.ownerName + " · " : ""}${record(x.record)}`, cx, 342);
+      g.fillStyle = won ? "#ffc857" : "#fff"; g.font = font(700, 110, "b"); g.fillText(pts(s.total), cx, 455);
+    };
+    const lead = m.status === "final" ? m.winnerTeamId : m.leaderTeamId;
+    await side(t, mine, 300, "l", lead === t.id); await side(o, theirs, 900, "r", lead === o.id);
+    g.fillStyle = "#8494a8"; g.font = font(700, 40, "b"); g.textAlign = "center"; g.fillText("VS", 600, 230);
+    // Top 2 starters each side.
+    const tops = x => { const l = D.lineups.find(l => l.teamId === x.id && l.periodId === D.period.id); return l ? l.starters.filter(p => typeof p.score === "number").sort((a, b) => b.score - a.score).slice(0, 2) : []; };
+    g.font = font(600, 24);
+    tops(t).forEach((p, i) => { g.textAlign = "center"; g.fillStyle = "#c9d3de"; g.fillText(`${p.player}  ${pts(p.score)}`, 300, 510 + i * 34); });
+    tops(o).forEach((p, i) => { g.textAlign = "center"; g.fillStyle = "#c9d3de"; g.fillText(`${p.player}  ${pts(p.score)}`, 900, 510 + i * 34); });
+    g.fillStyle = "#2b3a4f"; g.fillRect(48, 600, W - 96, 2);
+    g.fillStyle = "#8494a8"; g.font = font(500, 20); g.textAlign = "left"; g.fillText(m.status === "final" ? "Final result from Standings 2.0" : "Live totals, not a result", 48, 640);
+    g.textAlign = "right"; g.fillText(location.host + location.pathname.replace(/index\.html$/, ""), W - 48, 640);
+    const blob = await new Promise(r => cv.toBlob(r, "image/png")); if (!blob) return;
+    const file = new File([blob], `fgbf-${t.id}-vs-${o.id}.png`, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: `${tname(t)} vs ${tname(o)}` }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  document.addEventListener("click", e => { const b = e.target.closest("[data-share]"); if (b) shareCard(b.dataset.share); });
+
   function teamView(id) {
     const t = team(id) || D.teams[0];
     $("#picker").innerHTML = `<nav aria-label="Choose a team"><div class="chips">${D.teams.map(x =>
@@ -181,7 +222,8 @@
           ${mp != null && m.status !== "final" ? `<span class="mproj">proj ${pts(mp)}</span>` : ""}${w != null && flag(x) ? `<span class="lead">${flag(x)}</span>` : ""}</div>`; };
       h += `<section class="board sl" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${statusBadge(m.status)}</div>
         <div class="mhs">${half(t, mine, pa, pb, "l")}<span class="vs">VS</span>${half(opp, theirs, pb, pa, "r")}</div>
-        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : "Live totals, not a result. Win % is an estimate from each side's 4 starters' season averages (the sheet's forecast). Gold scores still have a series to play."}${same ? " Decided on unrounded score." : ""}</p></section>`;
+        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : "Live totals, not a result. Win % is an estimate from each side's 4 starters' season averages (the sheet's forecast). Gold scores still have a series to play."}${same ? " Decided on unrounded score." : ""}</p>
+        <button type="button" class="sharebtn" data-share="${esc(t.id)}">Share matchup card</button></section>`;
     }
     if (opp) h += h2hView(t, opp);
     const olu = luOf(opp);
