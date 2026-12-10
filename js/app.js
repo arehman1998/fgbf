@@ -78,13 +78,13 @@
   // One half of a Sleeper-style paired row. side "r" mirrors the layout for the opponent.
   function pcell(p, bench, side) {
     if (!p) return `<div class="pc empty ${side}"></div>`;
-    const r = roleCls(p.role);
-    return `<div class="pc ${side}${bench ? " bench" : ""}" data-player="${esc(p.player)}" tabindex="0" role="button" aria-label="${esc(p.player)}: how they scored">
-      <div class="pch">${proBadge(p.proTeam, p.proTeamLogo)}<span class="who"><span class="nm ${r}">${esc(p.player)}</span><span class="tag ${r}">${esc(p.role || "Role not set")}</span></span></div>
-      <div class="pcs"><span class="sc${p.seriesLeft > 0 ? " on" : ""}">${pts(p.score)}</span>${typeof p.avg === "number" ? `<span class="proj">proj ${pts(p.avg)}</span>` : ""}</div></div>`;
+    const r = roleCls(p.role), nm = String(p.player || "");
+    return `<div class="pc ${side}${bench ? " bench" : ""}" data-player="${esc(nm)}" tabindex="0" role="button" aria-label="${esc(nm)}: how they scored">${proBadge(p.proTeam, p.proTeamLogo)}
+      <span class="nm ${r}${nm.length >= 9 ? " long xl" : nm.length >= 7 ? " long" : ""}">${esc(nm)}</span><span class="sc${p.seriesLeft > 0 ? " on" : ""}">${pts(p.score)}</span>
+      <span class="tag ${r}">${esc(p.role || "No role")}</span>${typeof p.avg === "number" ? `<span class="proj">proj ${pts(p.avg)}</span>` : `<span></span>`}</div>`;
   }
   const pairs = (a, b, bench) => { const n = Math.max(a.length, b.length); let h = "";
-    for (let i = 0; i < n; i++) h += `<div class="prow">${pcell(a[i], bench, "l")}<span class="slot" aria-hidden="true">${bench ? "BN" : i + 1}</span>${pcell(b[i], bench, "r")}</div>`;
+    for (let i = 0; i < n; i++) h += `<div class="prow">${pcell(a[i], bench, "l")}${pcell(b[i], bench, "r")}</div>`;
     return h; };
 
   function teamView(id) {

@@ -347,3 +347,27 @@ table.eff{width:100%}table.eff th,table.eff td{padding-left:3px;padding-right:3p
 .pch{gap:7px}
 .pch .pro{width:42px;height:42px}
 .pch .nm{font-size:14.5px;letter-spacing:-.01em}
+/* Compact cards: logo | name + score on one line, role + proj under */
+.pgrid{margin:0 -8px;gap:6px}
+.prow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.pc{display:grid;grid-template-columns:36px minmax(0,1fr) auto;grid-template-areas:"lg nm sc" "lg tg pj";column-gap:6px;row-gap:3px;align-items:center;align-content:center;padding:7px}
+.pc.r{grid-template-columns:auto minmax(0,1fr) 36px;grid-template-areas:"sc nm lg" "pj tg lg";text-align:right}
+.pc>.pro{grid-area:lg;width:36px;height:36px;border-radius:9px;padding:3px}
+.pc>.nm{grid-area:nm;font:700 16px/1.1 "Barlow Condensed",Inter,sans-serif;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc>.nm.long{font-size:14px}
+.pc>.sc{grid-area:sc;font-size:20px;line-height:1}
+.pc>.tag{grid-area:tg;justify-self:start;font-size:9.5px;padding:0 3px;white-space:nowrap}
+.pc.r>.tag{justify-self:end}
+.pc>.proj,.pc>span:last-child:empty{grid-area:pj}
+.pc>.proj{font-size:10.5px;color:var(--mute);white-space:nowrap;text-align:right}
+.pc.r>.proj{text-align:left}
+.pc.bench>.sc{font-size:17px}
+.pc.bench>.nm{font-style:italic}
+.pgrid{margin:0 -11px}
+.prow{gap:5px}
+.pc{grid-template-columns:32px minmax(0,1fr) auto;column-gap:5px;padding:6px}
+.pc.r{grid-template-columns:auto minmax(0,1fr) 32px}
+.pc>.pro{width:32px;height:32px;padding:2px}
+.pc>.nm{font-size:15.5px}.pc>.nm.long{font-size:13.5px}
+.pc>.sc{font-size:19px;letter-spacing:-.01em}
+.pc>.nm.xl{font-size:12.5px}
