@@ -282,3 +282,12 @@ table.eff{width:100%}table.eff th,table.eff td{padding-left:3px;padding-right:3p
 .wkdet{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .wkdet h3{margin:0;font-size:16px}
 .wkdet .sides{margin-top:8px}.wkdet .side .crest{width:40px;height:40px}.wkdet .tot{font-size:28px}
+/* Centered opponent in schedule rows, centered projection */
+.wkrow{grid-template-columns:1fr auto 1fr}
+.wko{justify-content:center}
+.wks{justify-self:end}
+.projrow{text-align:center;justify-items:center}
+.projrow .wc{width:100%;justify-items:center}
+.wcbar{width:100%}
+.wks{display:flex;align-items:center;gap:4px}
+.sc2{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}.sc2 span{color:var(--mute);font-size:11.5px}
