@@ -131,6 +131,32 @@
       ${next.length ? `<p class="fine">Still to play: ${next.map(w => `Wk ${w.week} (${esc(periodName(w.periodId))})`).join(", ")}.</p>` : ""}</section>`;
   }
 
+  // Start/sit helper: a suggestion only. Ranks the roster by season average ("proj", the sheet's forecast input) and
+  // sets aside players whose pro team has no series this event. No role rules are applied (none are defined).
+  function sitInfo(name) {
+    const k = String(canonName(name) || "").toLowerCase();
+    const st = (D.stats || []).find(x => x.player.toLowerCase() === k);
+    let lp = null; for (const l of D.lineups) { const q = [...l.starters, ...(l.bench || [])].find(p => p.player.toLowerCase() === k); if (q) { lp = q; break; } }
+    const avg = lp && typeof lp.avg === "number" ? lp.avg : st && typeof st.avg === "number" ? st.avg : null;
+    const playedNow = st ? (st.series || []).filter(x => x.periodId === D.period.id).length : 0;
+    const left = lp && typeof lp.seriesLeft === "number" ? lp.seriesLeft : null;
+    const games = left == null ? null : left + playedNow;  // null = unknown
+    return { name, avg, left, games, role: lp ? lp.role : st ? st.role : null };
+  }
+  function startSit(names, current, title) {
+    const all = names.map(sitInfo);
+    const ok = all.filter(p => p.games !== 0).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
+    const best = [...ok, ...all.filter(p => p.games === 0)].slice(0, 4).map(p => p.name);
+    const lc = x => String(x).toLowerCase(), cur = current.map(lc), bl = best.map(lc);
+    const outs = current.filter(n => !bl.includes(lc(n))), ins = best.filter(n => !cur.includes(lc(n)));
+    const tagFor = p => p.games === 0 ? `<span class="ss no">no series</span>` : p.left > 0 ? `<span class="ss go">${p.left} left</span>` : "";
+    const li = p => { const r = roleCls(p.role); return `<li class="${bl.includes(lc(p.name)) ? "in" : "out"}"><span class="nm ${r}">${esc(p.name)}</span><span class="tag ${r}">${esc(p.role || "No role")}</span>${tagFor(p)}<b>${p.avg == null ? "—" : pts(p.avg)}</b></li>`; };
+    return `<div class="sitbox"><h3>${title}</h3>
+      <p class="sitmsg">${outs.length ? outs.map((o, i) => `Start <b>${esc(ins[i])}</b> over <b>${esc(o)}</b>`).join(" · ") : "Your current four are already the best by season average."}</p>
+      <ol class="sitl">${[...all].sort((a, b) => (bl.includes(lc(b.name)) - bl.includes(lc(a.name))) || ((b.avg ?? -1) - (a.avg ?? -1))).map(li).join("")}</ol>
+      <p class="fine">A suggestion, not a rule: best 4 season averages among players whose team plays this event. Matchups, form and roles aren't weighed.</p></div>`;
+  }
+
   function teamView(id) {
     const t = team(id) || D.teams[0];
     $("#picker").innerHTML = `<nav aria-label="Choose a team"><div class="chips">${D.teams.map(x =>
@@ -163,6 +189,7 @@
     if (lu || olu) {
       h += `<div class="pgrid">${pairs(lu ? lu.starters : [], olu ? olu.starters : [])}</div>`;
       const bl = (lu && lu.bench) || [], br = (olu && olu.bench) || [];
+      if (lu && (t.id === myTeam() || !myTeam())) h += startSit([...lu.starters, ...(lu.bench || [])].map(p => p.player), lu.starters.map(p => p.player), `Start/sit helper${D.period.locked ? ' <span class="sub">rosters are locked; for reference</span>' : ""}`);
       h += `<h3 class="bhd">Bench <span class="sub">doesn’t count toward the total</span></h3>`;
       h += bl.length || br.length ? `<div class="pgrid">${pairs(bl, br, true)}</div>` : `<p class="empty">No bench players listed.</p>`;
     } else h += `<p class="empty">${esc(t.ownerName || t.owner)}’s lineup isn’t in the feed yet.</p>`;
@@ -479,6 +506,7 @@
             <span class="tag ${r}">${esc(roleOf(canonName(cur)) || "Role not set")}</span></label>`; }).join("")}
         <div class="benchbox"><h3>Bench <span class="sub">not counted</span></h3><ul class="lubench">${bench.map(p => {
           const r = roleCls(roleOf(canonName(p))); return `<li><span class="nm ${r}">${esc(p)}</span> <span class="tag ${r}">${esc(roleOf(canonName(p)) || "Role not set")}</span></li>`; }).join("")}</ul></div>
+        ${startSit(d.lineup.eligible, LU.picks.filter(Boolean), "Start/sit helper")}
         ${dup.length ? `<p class="lumsg err">${esc(dup[0])} is picked twice.</p>` : ""}
         <button type="submit"${lk.locked || dup.length || LU.busy ? " disabled" : ""}>Save lineup</button>
         ${d.lineup.savedNote ? `<p class="fine">${esc(d.lineup.savedNote)}</p>` : ""}
