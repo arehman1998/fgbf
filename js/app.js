@@ -17,6 +17,12 @@
   const oname = t => t.name && t.ownerName ? `<span class="oname">${esc(t.ownerName)}</span>` : "";
   const statusBadge = s => `<span class="status ${s === "final" ? "final" : "prov"}">${s === "final" ? "Final" : "Provisional"}</span>`;
   const mono = name => esc((name || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 3).toUpperCase());
+  // Scoring-tab opponent codes (e.g. HUNT) → pro team, shown as that team's logo.
+  const proSlug = n => String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const oppBadge = code => { const name = (C.proCodes || {})[String(code || "").toUpperCase()];
+    return name ? `<img class="pro opp" src="logos/pro/${proSlug(name)}.png" alt="${esc(name)}" title="${esc(name)}">` : esc(code || "?"); };
+  // Period tab ids (min1.1) → the event name from Season Setup (Kickoff Pro-Am).
+  const periodName = id => (C.periodNames || {})[id] || (D && D.period && D.period.id === id && D.period.label) || (D && D.nextPeriod && D.nextPeriod.id === id && D.nextPeriod.label) || id;
   const proBadge = (name, logo) => logo
     ? `<img class="pro" src="${esc(logo)}" alt="" title="${esc(name)}" data-mono="${mono(name)}">`
     : `<span class="pro" title="${esc(name || "Pro team not listed")}" aria-hidden="true">${mono(name)}</span>`;
@@ -159,7 +165,7 @@
       const n = v => v ?? "—";
       const head = first => `<thead><tr><th>${first}</th><th class="num">Maps</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead>`;
       const kd = ms => { const k = add(ms, 1), d = add(ms, 2); return d ? (k / d).toFixed(2) : k ? k.toFixed(2) : "—"; };
-      h += `<h3 class="pm">${esc(D.period.id)} K/D</h3><div class="kvs kd"><span class="kv all"><span>Overall K/D</span><b>${kd(all.map(x => x.slice(1)))}</b></span>${bd.modes.map(m => `<span class="kv"><span>${esc(modeName(m.mode))}</span><b>${kd(m.maps)}</b></span>`).join("")}</div>
+      h += `<h3 class="pm">${esc(periodName(D.period.id))} K/D</h3><div class="kvs kd"><span class="kv all"><span>Overall K/D</span><b>${kd(all.map(x => x.slice(1)))}</b></span>${bd.modes.map(m => `<span class="kv"><span>${esc(modeName(m.mode))}</span><b>${kd(m.maps)}</b></span>`).join("")}</div>
         <table class="maps">${head("Mode")}<tbody>${bd.modes.map(m =>
           `<tr><td>${esc(modeName(m.mode))}</td><td class="num">${m.maps.length}</td><td class="num">${add(m.maps, 1)}</td><td class="num">${add(m.maps, 2)}</td><td class="num">${add(m.maps, 3)}</td><td class="num"><b>${pts(m.avg)}</b></td></tr>`).join("")}</tbody>
           <tfoot><tr><td>Total</td><td class="num">${tot.Maps}</td><td class="num">${tot.Kills}</td><td class="num">${tot.Deaths}</td><td class="num">${tot.Obj}</td><td class="num"><b>${pts(lp ? lp.score : null)}</b></td></tr></tfoot></table>
@@ -167,19 +173,19 @@
       // Series = consecutive maps against the same opponent.
       const series = [];
       all.forEach(x => { const s = series.find(v => v.opp === x[1]); s ? s.maps.push(x) : series.push({ opp: x[1], maps: [x] }); });
-      h += `<h3 class="pm">By series</h3>` + series.map(s => `<table class="maps ser"><caption>vs ${esc(s.opp || "?")}</caption>${head("Mode")}<tbody>${s.maps.map(x =>
+      h += `<h3 class="pm">By series</h3>` + series.map(s => `<table class="maps ser"><caption><span class="vs">vs</span> ${oppBadge(s.opp)}</caption>${head("Mode")}<tbody>${s.maps.map(x =>
         `<tr><td>${esc(modeName(x[0]))}</td><td class="num">1</td><td class="num">${n(x[2])}</td><td class="num">${n(x[3])}</td><td class="num">${n(x[4])}</td><td class="num">${pts(x[5])}</td></tr>`).join("")}</tbody>
         <tfoot><tr><td>Series</td><td class="num">${s.maps.length}</td><td class="num">${add(s.maps, 2)}</td><td class="num">${add(s.maps, 3)}</td><td class="num">${add(s.maps, 4)}</td><td></td></tr></tfoot></table>`).join("");
       h += bd.modes.map(m => `<h3 class="pm">${esc(modeName(m.mode))} maps</h3>
         ${m.maps.length ? `<table class="maps"><thead><tr><th>Opp</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead><tbody>${m.maps.map(x =>
-          `<tr><td>${esc(x[0] || "")}</td><td class="num">${n(x[1])}</td><td class="num">${n(x[2])}</td><td class="num">${n(x[3])}</td><td class="num">${pts(x[4])}</td></tr>`).join("")}</tbody>
+          `<tr><td>${oppBadge(x[0])}</td><td class="num">${n(x[1])}</td><td class="num">${n(x[2])}</td><td class="num">${n(x[3])}</td><td class="num">${pts(x[4])}</td></tr>`).join("")}</tbody>
           <tfoot><tr><td>Total · avg</td><td class="num">${add(m.maps, 1)}</td><td class="num">${add(m.maps, 2)}</td><td class="num">${add(m.maps, 3)}</td><td class="num"><b>${pts(m.avg)}</b></td></tr></tfoot></table>`
           : `<p class="empty">No ${esc(modeName(m.mode))} maps played yet.</p>`}`).join("");
     } else h += `<p class="empty">Map-by-map stats for this period aren't in the feed yet.</p>`;
     if (st) {
       const ser = (st.series || []).filter(x => x.periodId);
       h += `<h3 class="pm">Season <span class="sub">avg ${pts(st.avg)}</span></h3><div class="kvs">${cell("Win", st.win)}${cell("Loss", st.loss)}${cell("S1", st.s1)}${cell("S2", st.s2)}${cell("S3", st.s3)}${cell("S4+", st.s4)}${cell("Online", st.online)}${cell("LAN", st.lan)}</div>
-        ${ser.length ? `<ul class="chipsx">${ser.map(x => `<li>${proBadge(x.opp, x.oppLogo)}<span>${x.opp ? "vs " + esc(x.opp) : "Series"} · ${esc(x.periodId)}</span><b>${pts(x.score)}</b></li>`).join("")}</ul>` : ""}`;
+        ${ser.length ? `<ul class="chipsx">${ser.map(x => `<li>${proBadge(x.opp, x.oppLogo)}<span>${x.opp ? "vs " + esc(x.opp) : "Series"} · ${esc(periodName(x.periodId))}</span><b>${pts(x.score)}</b></li>`).join("")}</ul>` : ""}`;
     }
     return h;
   }
@@ -369,7 +375,7 @@
       lineups: d.lineups.map(l => ({ ...l, starters: l.starters.map(fix), bench: (l.bench || []).map(fix) })) };
     lockbar(); if (!lockTimer) lockTimer = setInterval(lockbar, 1000);
     $("#updated").textContent = "Last updated " + etTime(d.updatedAt);
-    $("#period").innerHTML = `<span><b>${esc(d.period.id)}</b> · ${esc(d.period.label)} · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;
+    $("#period").innerHTML = `<span><b>${esc((C.periodNames || {})[d.period.id] || d.period.label || d.period.id)}</b> · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;
     $("#pstatus").innerHTML = statusBadge(d.period.status);
     $("#note").textContent = d.source;
   }
