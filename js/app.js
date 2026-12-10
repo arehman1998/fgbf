@@ -15,6 +15,8 @@
   const crest = t => t.logo ? `<img class="crest" src="${esc(t.logo)}" alt="">` : `<span class="crest" style="background:${esc(t.color || "#555")}" aria-hidden="true">${esc(t.owner.slice(0, 2).toUpperCase())}</span>`;
   const tname = t => esc(t.name || t.ownerName || t.owner);
   const oname = t => t.name && t.ownerName ? `<span class="oname">${esc(t.ownerName)}</span>` : "";
+  const stk = x => !x || !x.n ? "" : x.type === "W" ? `<span class="stk up" aria-label="won ${x.n} in a row">▲${x.n}W</span>`
+    : x.type === "L" ? `<span class="stk dn" aria-label="lost ${x.n} in a row">▼${x.n}L</span>` : `<span class="stk">${x.n}T</span>`;
   const statusBadge = s => `<span class="status ${s === "final" ? "final" : "prov"}">${s === "final" ? "Final" : "Provisional"}</span>`;
   const mono = name => esc((name || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 3).toUpperCase());
   // Scoring-tab opponent codes (e.g. HUNT) → pro team, shown as that team's logo.
@@ -73,45 +75,55 @@
     return `<section aria-labelledby="ssh"><div class="mhead"><h2 id="ssh">Season schedule</h2><span class="sub">Tap a week</span></div>${det}</div><div class="wklist">${rows}</div></section>`;
   }
 
-  function player(p, bench) {
+  // One half of a Sleeper-style paired row. side "r" mirrors the layout for the opponent.
+  function pcell(p, bench, side) {
+    if (!p) return `<div class="pc empty ${side}"></div>`;
     const r = roleCls(p.role);
-    const left = typeof p.seriesLeft === "number"
-      ? `<span class="left${p.seriesLeft ? " live" : ""}">${p.seriesLeft ? p.seriesLeft + " series left" : "No series left"}</span>` : "";
-    return `<li class="pl${bench ? " bench" : ""}" data-player="${esc(p.player)}" tabindex="0" role="button" aria-label="${esc(p.player)}: how they scored">${proBadge(p.proTeam, p.proTeamLogo)}
-      <span class="who"><span class="nm ${r}">${esc(p.player)}</span>
-      <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span><span>${esc(p.proTeam || "")}</span>${left}</span></span>
-      <span class="scbox"><span class="sc${p.seriesLeft > 0 ? " on" : ""}">${pts(p.score)}</span>${typeof p.avg === "number" ? `<span class="proj">proj ${pts(p.avg)}</span>` : ""}</span></li>`;
+    return `<div class="pc ${side}${bench ? " bench" : ""}" data-player="${esc(p.player)}" tabindex="0" role="button" aria-label="${esc(p.player)}: how they scored">
+      <div class="pch">${proBadge(p.proTeam, p.proTeamLogo)}<span class="who"><span class="nm ${r}">${esc(p.player)}</span><span class="tag ${r}">${esc(p.role || "Role not set")}</span></span></div>
+      <div class="pcs"><span class="sc${p.seriesLeft > 0 ? " on" : ""}">${pts(p.score)}</span>${typeof p.avg === "number" ? `<span class="proj">proj ${pts(p.avg)}</span>` : ""}</div></div>`;
   }
+  const pairs = (a, b, bench) => { const n = Math.max(a.length, b.length); let h = "";
+    for (let i = 0; i < n; i++) h += `<div class="prow">${pcell(a[i], bench, "l")}<span class="slot" aria-hidden="true">${bench ? "BN" : i + 1}</span>${pcell(b[i], bench, "r")}</div>`;
+    return h; };
 
   function teamView(id) {
     const t = team(id) || D.teams[0];
     $("#picker").innerHTML = `<nav aria-label="Choose a team"><div class="chips">${D.teams.map(x =>
       `<a class="chip" href="#${esc(x.id)}" aria-current="${x.id === t.id}">${crest(x)}<span>${tname(x)}</span></a>`).join("")}</div></nav>`;
     const cur = $(".chip[aria-current=true]"); if (cur) cur.scrollIntoView({ block: "nearest", inline: "center" });
-    const m = matchOf(t.id), lu = D.lineups.find(l => l.teamId === t.id && l.periodId === D.period.id);
-    let h = "";
+    const m = matchOf(t.id), luOf = x => x && D.lineups.find(l => l.teamId === x.id && l.periodId === D.period.id);
+    const lu = luOf(t);
+    let h = "", opp = null;
     if (m) {
-      const mine = m.home.teamId === t.id ? m.home : m.away, theirs = m.home.teamId === t.id ? m.away : m.home, opp = team(theirs.teamId);
+      const mine = m.home.teamId === t.id ? m.home : m.away, theirs = m.home.teamId === t.id ? m.away : m.home; opp = team(theirs.teamId);
       const same = typeof mine.total === "number" && typeof theirs.total === "number" && mine.total.toFixed(2) === theirs.total.toFixed(2) && m.status === "final" && m.winnerTeamId;
       const flag = x => m.status === "final" ? (m.winnerTeamId === x.id ? "Winner" : "") : (m.leaderTeamId === x.id ? "Leading" : "");
-      const side = (x, s) => `<div class="side"><a class="sidelink" href="#${esc(x.id)}" aria-label="Open ${tname(x)}">${crest(x)}<span class="tn">${tname(x)}${oname(x)}</span></a>
-          <span class="rec">Record ${record(x.record)}</span><span class="tot">${pts(s.total)}</span><span class="lead">${flag(x)}</span></div>`;
-      const sum = (mine.total || 0) + (theirs.total || 0), a = sum ? ((mine.total || 0) / sum) * 100 : 50;
-      h += `<section class="board" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${statusBadge(m.status)}</div>
-        <div class="sides">${side(t, mine)}<span class="vs">VS</span>${side(opp, theirs)}</div>
-        <div class="tug" aria-hidden="true"><span style="width:${a.toFixed(1)}%;background:${esc(t.color)}"></span><span style="width:${(100 - a).toFixed(1)}%;background:${esc(opp.color)}"></span></div>
-        ${m.status === "final" ? "" : projLine(projOf(t.id), projOf(opp.id), tname(t), tname(opp))}
-        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : "Live totals, not a result. “Leading” is the sheet’s provisional call; records change only when the period is final. Gold player scores still have a series to play."}${same ? " Decided on unrounded score." : ""}</p></section>`;
+      const pa = projOf(t.id), pb = projOf(opp.id), live = m.status !== "final" && pa != null && pb != null;
+      const half = (x, s, mp, op, side) => { const w = live ? Math.round(winEst(mp, op) * 100) : null;
+        return `<div class="mh ${side}">
+          <div class="mhtop"><a class="sidelink" href="#${esc(x.id)}" aria-label="Open ${tname(x)}">${crest(x)}</a>
+            <div class="mhw">${w != null ? `<span class="wp">${w}% <small>win</small></span>` : `<span class="lead">${flag(x)}</span>`}</div></div>
+          <div class="wbar" aria-hidden="true"><span style="width:${w != null ? w : (flag(x) ? 100 : 0)}%"></span></div>
+          <span class="mtot">${pts(s.total)}</span>
+          <a class="sidelink tn" href="#${esc(x.id)}">${tname(x)}</a>
+          <span class="rec">${x.name && x.ownerName ? esc(x.ownerName) + " · " : ""}${record(x.record)}${stk(x.streak) ? " " + stk(x.streak) : ""}</span>
+          ${mp != null && m.status !== "final" ? `<span class="mproj">proj ${pts(mp)}</span>` : ""}${w != null && flag(x) ? `<span class="lead">${flag(x)}</span>` : ""}</div>`; };
+      h += `<section class="board sl" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${statusBadge(m.status)}</div>
+        <div class="mhs">${half(t, mine, pa, pb, "l")}<span class="vs">VS</span>${half(opp, theirs, pb, pa, "r")}</div>
+        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : "Live totals, not a result. Win % is an estimate from each side's 4 starters' season averages (the sheet's forecast). Gold scores still have a series to play."}${same ? " Decided on unrounded score." : ""}</p></section>`;
     }
+    const olu = luOf(opp);
     h += `<section aria-labelledby="sh"><div class="mhead"><h2 id="sh">Starters</h2>${D.period.locked ? `<span class="status lock" style="color:var(--mute)">Locked</span>` : ""}</div>`;
-    if (lu) {
-      h += `<ul>${lu.starters.map(p => player(p)).join("")}</ul>`;
-      h += `<div class="benchbox"><h3>Bench <span class="sub">doesn’t count toward the total</span></h3>`;
-      h += lu.bench && lu.bench.length ? `<ul>${lu.bench.map(p => player(p, true)).join("")}</ul>` : `<p class="empty">No bench players listed.</p>`;
-      h += `</div>`;
+    if (lu || olu) {
+      h += `<div class="pgrid">${pairs(lu ? lu.starters : [], olu ? olu.starters : [])}</div>`;
+      const bl = (lu && lu.bench) || [], br = (olu && olu.bench) || [];
+      h += `<h3 class="bhd">Bench <span class="sub">doesn’t count toward the total</span></h3>`;
+      h += bl.length || br.length ? `<div class="pgrid">${pairs(bl, br, true)}</div>` : `<p class="empty">No bench players listed.</p>`;
     } else h += `<p class="empty">${esc(t.ownerName || t.owner)}’s lineup isn’t in the feed yet.</p>`;
-    return h + `<p class="fine">“proj” is each player's season average (average2.0), the number the sheet's forecast uses.</p></section>` + seasonView(t);
+    return h + `<p class="fine">Tap any player for their breakdown. “proj” is each player's season average (average2.0), the number the sheet's forecast uses.</p></section>` + seasonView(t);
   }
+
 
   // Every team's live roster on one page, opponents side by side (like the sheet's Lineup Center).
   function rostersView() {
@@ -238,8 +250,6 @@
 
   function leagueView() {
     $("#picker").innerHTML = "";
-    const stk = x => !x || !x.n ? "" : x.type === "W" ? `<span class="stk up" aria-label="won ${x.n} in a row">▲${x.n}W</span>`
-      : x.type === "L" ? `<span class="stk dn" aria-label="lost ${x.n} in a row">▼${x.n}L</span>` : `<span class="stk">${x.n}T</span>`;
     const dash = v => v == null ? "—" : v;
     let h = `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
       <table class="stand"><thead><tr><th class="rk">Rank</th><th>Team</th><th class="num wv">Waiver</th><th class="num">PF</th><th class="num">PA</th></tr></thead><tbody>${D.teams.map(t =>
