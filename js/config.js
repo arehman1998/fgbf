@@ -12,7 +12,10 @@ window.FGBF_CONFIG = {
   // How often an open page checks the feed for new scores (seconds). The feed itself re-reads the sheet at most once a minute.
   refreshSeconds: 120,
   // Fantasy team names and owner display names, keyed by team id. Owners without an entry show their short name.
-  teamNames: { ar: { name: "ClaudAR", ownerName: "Abdul Rehman", logo: "logos/teams/ar.jpg" } },
+  teamNames: {
+    ar: { name: "ClaudAR", ownerName: "Abdul Rehman", logo: "logos/teams/ar.jpg" },
+    ilya: { name: "GLAM", ownerName: "Ilya" }
+  },
   // Same player under two names in different sheet tabs → the name the scoring tabs use. Lowercase keys.
   playerAliases: { nemensions: "Nemi", tjhaly: "Teej", tjhaley: "Teej", scrappy: "Scrap", deceives: "Decieves" },
   // Period tab id → event name (Season Setup column A). Unlisted ids fall back to the feed's label.
