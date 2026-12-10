@@ -58,8 +58,8 @@ or that lock info can't be read (it fails closed).
 1. In the Apps Script project, **+ → Script**, name it `Lineups`, paste [`Lineups.gs`](Lineups.gs).
 2. Replace `appsscript.json` with the new one (adds permission to fetch the site's `static.json`).
 3. Select `makePins` in the function menu → **Run** → approve the new permission. Open **Execution log**:
-   it lists one 6‑digit PIN per owner (also saved as `PIN_AR`, `PIN_CHIN`, … in Script properties).
-   Send each owner only their own PIN. To change one, edit or delete its property and run `makePins` again.
+   it lists one 3‑digit PIN per owner (also saved as `PIN_AR`, `PIN_CHIN`, … in Script properties).
+   Send each owner only their own PIN. Running `makePins` again replaces every PIN; to change just one, edit its property by hand.
 4. **Deploy → Manage deployments → Edit → Version: New version → Deploy.** The URL stays the same.
 
-Five wrong PINs pause that team's form for 15 minutes.
+Five wrong PINs pause that team's form for 6 hours (3-digit PINs need the longer pause). To clear a pause sooner, redeploy or wait it out.

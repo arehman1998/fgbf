@@ -18,7 +18,7 @@
  *
  * Script properties (Project Settings → Script properties):
  *   PIN_AR, PIN_CHIN, … one per owner. Run makePins() once from the editor to
- *   create random PINs; read them in View → Logs and send each owner theirs.
+ *   create a unique 3-digit PIN for each owner (running it again replaces them all); read them in View → Logs and send each owner theirs.
  *   STATIC_URL (optional) — defaults to the site's data/static.json.
  * Private picks are returned only to the owner who gives the right PIN.
  */
@@ -37,7 +37,7 @@ var OWNER_NAMES = { ar: 'AR', chin: 'Chin', huq: 'Huq', ilya: 'Ilya', lij: 'Lij'
 var SUBMISSIONS_TAB = 'Lineup Submissions';
 var SUBMISSIONS_HEAD = ['Owner', 'Starter 1', 'Starter 2', 'Starter 3', 'Starter 4', 'Saved (ET)'];
 var DEFAULT_STATIC_URL = 'https://arehman1998.github.io/fgbf/data/static.json';
-var MAX_TRIES = 5, TRY_WINDOW = 900;  // 5 wrong PINs → that team's form pauses for 15 minutes.
+var MAX_TRIES = 5, TRY_WINDOW = 21600;  // 5 wrong PINs → that team's form pauses for 6 hours (PINs are only 3 digits).
 
 function doPost(e) {
   var out;
@@ -53,7 +53,7 @@ function handleLineup(req) {
   var pin = props.getProperty('PIN_' + team.toUpperCase());
   if (!pin) return { ok: false, error: 'Lineups are not set up for this team yet. Ask the commissioner.' };
   var triesKey = 'tries:' + team, tries = Number(cache.get(triesKey) || 0);
-  if (tries >= MAX_TRIES) return { ok: false, error: 'Too many wrong PINs. Try again in 15 minutes.' };
+  if (tries >= MAX_TRIES) return { ok: false, error: 'Too many wrong PINs. The form is paused for this team for a few hours; ask the commissioner if you need in sooner.' };
   if (!sameText(String(req.pin || ''), pin)) {
     cache.put(triesKey, String(tries + 1), TRY_WINDOW);
     return { ok: false, error: 'Wrong PIN.' };
@@ -159,12 +159,15 @@ function sameText(a, b) {
   return x === 0;
 }
 
-// Run once from the editor: gives every owner a random 6-digit PIN (keeps PINs that already exist).
+// Run once from the editor: gives every owner a unique random 3-digit PIN, replacing any old ones.
+// Then read them in the Execution log and send each owner only their own.
 function makePins() {
-  var props = PropertiesService.getScriptProperties();
+  var props = PropertiesService.getScriptProperties(), used = {};
   Object.keys(LINEUP_FILES).forEach(function (t) {
-    var k = 'PIN_' + t.toUpperCase();
-    if (!props.getProperty(k)) props.setProperty(k, String(100000 + parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 12), 16) % 900000));
-    console.log(t.toUpperCase() + ': ' + props.getProperty(k));
+    var pin;
+    do { pin = String(100 + parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 12), 16) % 900); } while (used[pin]);
+    used[pin] = 1;
+    props.setProperty('PIN_' + t.toUpperCase(), pin);
+    console.log(t.toUpperCase() + ': ' + pin);
   });
 }
