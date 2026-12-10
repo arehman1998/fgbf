@@ -14,7 +14,8 @@ window.FGBF_CONFIG = {
   // Fantasy team names and owner display names, keyed by team id. Owners without an entry show their short name.
   teamNames: {
     ar: { name: "ClaudAR", ownerName: "Abdul Rehman", logo: "logos/teams/ar.jpg" },
-    ilya: { name: "GLAM", ownerName: "Ilya" }
+    ilya: { name: "GLAM", ownerName: "Ilya", logo: "logos/teams/ilya.jpg" },
+    shah: { logo: "logos/teams/shah.jpg" }
   },
   // Same player under two names in different sheet tabs → the name the scoring tabs use. Lowercase keys.
   playerAliases: { nemensions: "Nemi", tjhaly: "Teej", tjhaley: "Teej", scrappy: "Scrap", deceives: "Decieves" },
