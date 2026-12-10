@@ -387,3 +387,9 @@ table.eff{width:100%}table.eff th,table.eff td{padding-left:3px;padding-right:3p
 .scount{margin:6px 0 0}
 .srow .own{display:inline-flex;align-items:center;gap:5px}.srow .own .crest{width:18px;height:18px;font-size:8px;border-radius:5px}
 .srow .fa{color:var(--fin);font-weight:700}
+/* Stats week picker */
+.wsel{flex:1 1 100%}.wsel select{flex:1;max-width:none}
+.wser{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:12px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.wser>span{display:inline-flex;align-items:center;gap:4px}
+.wser .pro.opp{width:20px;height:20px;border-radius:5px;padding:1px}
+.savg b.dim{color:var(--mute)}
