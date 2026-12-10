@@ -23,6 +23,8 @@
   const proSlug = n => String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const oppBadge = code => { const name = (C.proCodes || {})[String(code || "").toUpperCase()];
     return name ? `<img class="pro opp" src="logos/pro/${proSlug(name)}.png" alt="${esc(name)}" title="${esc(name)}">` : esc(code || "?"); };
+  const oppName = code => (C.proCodes || {})[String(code || "").toUpperCase()] || "";
+  const oppFull = code => `<span class="oppf">${oppBadge(code)}${oppName(code) ? `<span>${esc(oppName(code))}</span>` : ""}</span>`;
   // Period tab ids (min1.1) → the event name from Season Setup (Kickoff Pro-Am).
   const periodName = id => (C.periodNames || {})[id] || (D && D.period && D.period.id === id && D.period.label) || (D && D.nextPeriod && D.nextPeriod.id === id && D.nextPeriod.label) || id;
   const proBadge = (name, logo) => logo
@@ -269,12 +271,12 @@
       // Series = consecutive maps against the same opponent.
       const series = [];
       all.forEach(x => { const s = series.find(v => v.opp === x[1]); s ? s.maps.push(x) : series.push({ opp: x[1], maps: [x] }); });
-      h += `<h3 class="pm">By series</h3>` + series.map(s => `<table class="maps ser"><caption><span class="vs">vs</span> ${oppBadge(s.opp)}</caption>${head("Mode")}<tbody>${s.maps.map(x =>
+      h += `<h3 class="pm">By series</h3>` + series.map(s => `<table class="maps ser"><caption><span class="vs">vs</span> ${oppFull(s.opp)}</caption>${head("Mode")}<tbody>${s.maps.map(x =>
         `<tr><td>${esc(modeName(x[0]))}</td><td class="num">1</td><td class="num">${n(x[2])}</td><td class="num">${n(x[3])}</td><td class="num">${n(x[4])}</td><td class="num">${pts(x[5])}</td></tr>`).join("")}</tbody>
         <tfoot><tr><td>Series</td><td class="num">${s.maps.length}</td><td class="num">${add(s.maps, 2)}</td><td class="num">${add(s.maps, 3)}</td><td class="num">${add(s.maps, 4)}</td><td></td></tr></tfoot></table>`).join("");
       h += bd.modes.map(m => `<h3 class="pm">${esc(modeName(m.mode))} maps</h3>
         ${m.maps.length ? `<table class="maps"><thead><tr><th>Opp</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead><tbody>${m.maps.map(x =>
-          `<tr><td>${oppBadge(x[0])}</td><td class="num">${n(x[1])}</td><td class="num">${n(x[2])}</td><td class="num">${n(x[3])}</td><td class="num">${pts(x[4])}</td></tr>`).join("")}</tbody>
+          `<tr><td>${oppFull(x[0])}</td><td class="num">${n(x[1])}</td><td class="num">${n(x[2])}</td><td class="num">${n(x[3])}</td><td class="num">${pts(x[4])}</td></tr>`).join("")}</tbody>
           <tfoot><tr><td>Total · avg</td><td class="num">${add(m.maps, 1)}</td><td class="num">${add(m.maps, 2)}</td><td class="num">${add(m.maps, 3)}</td><td class="num"><b>${pts(m.avg)}</b></td></tr></tfoot></table>`
           : `<p class="empty">No ${esc(modeName(m.mode))} maps played yet.</p>`}`).join("");
     } else h += `<p class="empty">Map-by-map stats for this period aren't in the feed yet.</p>`;
