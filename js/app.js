@@ -44,7 +44,7 @@
     return `<li class="pl${bench ? " bench" : ""}" data-player="${esc(p.player)}" tabindex="0" role="button" aria-label="${esc(p.player)}: how they scored">${proBadge(p.proTeam, p.proTeamLogo)}
       <span class="who"><span class="nm ${r}">${esc(p.player)}</span>
       <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span><span>${esc(p.proTeam || "")}</span>${left}</span></span>
-      <span class="sc">${pts(p.score)}</span></li>`;
+      <span class="sc${p.seriesLeft > 0 ? " on" : ""}">${pts(p.score)}</span></li>`;
   }
 
   function teamView(id) {
@@ -64,7 +64,7 @@
       h += `<section class="board" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${statusBadge(m.status)}</div>
         <div class="sides">${side(t, mine)}<span class="vs">VS</span>${side(opp, theirs)}</div>
         <div class="tug" aria-hidden="true"><span style="width:${a.toFixed(1)}%;background:${esc(t.color)}"></span><span style="width:${(100 - a).toFixed(1)}%;background:${esc(opp.color)}"></span></div>
-        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : "Live totals, not a result. “Leading” is the sheet’s provisional call; records change only when the period is final."}${same ? " Decided on unrounded score." : ""}</p></section>`;
+        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : "Live totals, not a result. “Leading” is the sheet’s provisional call; records change only when the period is final. Gold player scores still have a series to play."}${same ? " Decided on unrounded score." : ""}</p></section>`;
     }
     h += `<section aria-labelledby="sh"><div class="mhead"><h2 id="sh">Starters</h2>${D.period.locked ? `<span class="status lock" style="color:var(--mute)">Locked</span>` : ""}</div>`;
     if (lu) {
@@ -84,7 +84,7 @@
     const row = (p, bench) => { const r = roleCls(p.role);
       return `<tr class="${bench ? "bench" : ""}" data-player="${esc(p.player)}" tabindex="0" role="button"><td class="lg">${proBadge(p.proTeam, p.proTeamLogo)}</td>
         <td><span class="nm ${r}">${esc(p.player)}</span> <span class="tag ${r}">${esc(p.role || "Role not set")}</span></td>
-        <td class="num avg">${pts(p.avg)}</td><td class="num live">${pts(p.score)}</td></tr>`; };
+        <td class="num avg">${pts(p.avg)}</td><td class="num live${p.seriesLeft > 0 ? " on" : ""}">${pts(p.score)}</td></tr>`; };
     const card = id => {
       const t = team(id), lu = D.lineups.find(l => l.teamId === id && l.periodId === D.period.id);
       const m = ms.find(x => x.home.teamId === id || x.away.teamId === id);
@@ -102,7 +102,7 @@
           : `<p class="empty">Lineup not in the feed yet.</p>`}
       </article>`; };
     return `<section class="rosters" aria-labelledby="ro"><div class="mhead"><h2 id="ro">Live rosters</h2>${statusBadge(D.period.status)}</div>
-      <p class="fine top">${esc(D.period.label)} · live team totals count the 4 starters only. Totals and records come from the sheet.</p>
+      <p class="fine top">${esc(D.period.label)} · live team totals count the 4 starters only. Totals and records come from the sheet. <span class="gold">Gold scores</span> still have a series to play.</p>
       <div class="rgrid">${order.map(card).join("")}</div></section>`;
   }
 
