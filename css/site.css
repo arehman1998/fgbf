@@ -204,10 +204,15 @@ table.maps.ser { margin-top: .25rem; }
 
 /* Owner lineup form */
 .luform,.lupicks{display:grid;gap:12px;margin-top:12px}
-.luform label,.slot{display:grid;gap:4px;font:600 13px Inter,sans-serif;color:var(--mute)}
-.luform select,.luform input,.slot select{font:500 16px Inter,sans-serif;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
-.slot .tag{justify-self:start}
-.slot .sl{color:var(--ink)}
+.luform label{display:grid;gap:4px;font:600 13px Inter,sans-serif;color:var(--mute)}
+.luform select,.luform input,.luslot select{font:500 16px Inter,sans-serif;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
+.luslot{display:grid;grid-template-columns:minmax(0,1fr) 84px;grid-template-areas:"sl sl" "sel tag";align-items:center;gap:6px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font:600 13px Inter,sans-serif;color:var(--mute);text-align:left}
+.luslot .sl{grid-area:sl;color:var(--ink);display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.luslot .sl .sub{font-weight:500;color:var(--mute)}
+.luslot select{grid-area:sel;width:100%;min-width:0;margin:0}
+.luslot .tag{grid-area:tag;justify-self:start;white-space:nowrap}
+.luslot select:disabled{opacity:1;cursor:not-allowed;-webkit-appearance:none;appearance:none}
+.lupicks .benchbox,.lupicks .sitbox{margin-top:4px}
 .lineup button[type=submit]{min-height:46px;border-radius:12px;border:0;background:#c2410c;color:#fff;font:700 16px Inter,sans-serif;cursor:pointer}
 .lineup button[disabled]{opacity:.5;cursor:not-allowed}
 .lubench{list-style:none;margin:0;padding:0}.lubench li{padding:6px 0}.lubench .nm{font-style:italic}
@@ -216,7 +221,7 @@ table.maps.ser { margin-top: .25rem; }
 .lumsg.ok,.lumsg.open{border-color:var(--fin)}
 .lumsg.lockd{font-weight:600}
 .tabrow{overflow-x:auto;scrollbar-width:none}.tabrow{gap:0}.tabs a{flex:1 0 auto;padding-left:4px;padding-right:4px}
-.slot select.nm{font-weight:600}
+.luslot select.nm{font-weight:600}
 @media (max-width:380px){.tabs a{font-size:13px}}
 .sidelink{display:flex;flex-direction:column;align-items:center;gap:inherit;color:inherit;text-decoration:none;border-radius:10px}.sidelink:hover .tn,.sidelink:focus-visible .tn{text-decoration:underline}
 /* League standings */

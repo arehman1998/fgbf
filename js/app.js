@@ -152,7 +152,7 @@
     const tagFor = p => p.games === 0 ? `<span class="ss no">no series</span>` : p.left > 0 ? `<span class="ss go">${p.left} left</span>` : "";
     const li = p => { const r = roleCls(p.role); return `<li class="${bl.includes(lc(p.name)) ? "in" : "out"}"><span class="nm ${r}">${esc(p.name)}</span><span class="tag ${r}">${esc(p.role || "No role")}</span>${tagFor(p)}<b>${p.avg == null ? "—" : pts(p.avg)}</b></li>`; };
     return `<div class="sitbox"><h3>${title}</h3>
-      <p class="sitmsg">${outs.length ? outs.map((o, i) => `Start <b>${esc(ins[i])}</b> over <b>${esc(o)}</b>`).join(" · ") : "Your current four are already the best by season average."}</p>
+      <p class="sitmsg">${outs.length ? outs.map((o, i) => `Suggested swap: start <b>${esc(ins[i])}</b> instead of <b>${esc(o)}</b>`).join(" · ") : "Your four starters are already the best by season average."}</p>
       <ol class="sitl">${[...all].sort((a, b) => (bl.includes(lc(b.name)) - bl.includes(lc(a.name))) || ((b.avg ?? -1) - (a.avg ?? -1))).map(li).join("")}</ol>
       <p class="fine">A suggestion, not a rule: best 4 season averages among players whose team plays this event. Matchups, form and roles aren't weighed.</p></div>`;
   }
@@ -568,7 +568,7 @@
       const bench = d.lineup.eligible.filter(p => !LU.picks.includes(p));
       h += `<form id="lusave" class="lupicks">${[0, 1, 2, 3].map(i => {
           const cur = LU.picks[i], r = roleCls(roleOf(canonName(cur)));
-          return `<label class="slot"><span class="sl">Starter ${i + 1}${d.lineup.defaults[i] ? ` <span class="sub">default ${esc(d.lineup.defaults[i])}</span>` : ""}</span>
+          return `<label class="luslot"><span class="sl">Starter ${i + 1}${d.lineup.defaults[i] ? `<span class="sub">Default: ${esc(d.lineup.defaults[i])}</span>` : ""}</span>
             <select name="s${i}" class="nm ${r}"${lk.locked ? " disabled" : ""}>${d.lineup.eligible.map(p => `<option${p === cur ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>
             <span class="tag ${r}">${esc(roleOf(canonName(cur)) || "Role not set")}</span></label>`; }).join("")}
         <div class="benchbox"><h3>Bench <span class="sub">not counted</span></h3><ul class="lubench">${bench.map(p => {
