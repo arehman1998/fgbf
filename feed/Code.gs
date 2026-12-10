@@ -5,12 +5,13 @@
  * deployer's own access and returns the display values of a fixed list of
  * league-facing ranges as JSON. All picking and renaming happens on the site
  * (js/feedmap.js), so site changes never need this script to be redeployed.
- * It never writes to the workbook and has no triggers.
+ * It never writes to the workbook. (Discord.gs, in the same project, adds a 5-minute trigger for Discord pings.)
  *
  * Ranges read: Lineup Center, Standings 2.0, List2.0 U:V (roles), Matchup
  * Center J:K (pro teams), FGBF Status, average2.0 (approved 2026-12-09; its
  * tag-row formulas only, to name pro teams), Season Setup A29:A44 (pro team
- * names only) and the current scoring tab (named in Lineup Center A2).
+ * names only), Season Setup A2:H24 (period name, event id, dates, tab, status) and the current scoring tab
+ * (named in Lineup Center A2).
  * Never read: Commissioner Waivers, Private Lineups, Roster Log, Copy of
  * average2.0, owner emails, waiver responses, Commissioner Desk.
  *
@@ -60,6 +61,8 @@ function buildRaw() {
       status: read('FGBF Status', 1, 1, 60, 4),
       avgVals: trim(avgVals), avgForms: trim(avgForms),
       proNames: read('Season Setup', 29, 1, 16, 1).map(function (r) { return r[0]; }),
+      // Periods (approved 2026-12-10): name | BP event id | start | end | tab | status. Rows 2–24 only.
+      seasonPeriods: read('Season Setup', 2, 1, 23, 8).map(function (r) { return [r[0], r[1], r[2], r[3], r[4], r[7]].map(function (v) { return v == null ? '' : v; }); }),
       scoring: periodTab ? read(String(periodTab).trim(), 1, 1, 420, 104) : [],
       bp: fetchBp(),
       transactions: read('Transactions', 2, 1, 299, 6),
