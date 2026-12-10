@@ -371,3 +371,19 @@ table.eff{width:100%}table.eff th,table.eff td{padding-left:3px;padding-right:3p
 .pc>.nm{font-size:15.5px}.pc>.nm.long{font-size:13.5px}
 .pc>.sc{font-size:19px;letter-spacing:-.01em}
 .pc>.nm.xl{font-size:12.5px}
+/* Stats: pro-team picker with logos, availability filter */
+.tpick{position:relative;flex:1 1 100%}
+.tpick summary{list-style:none;display:flex;align-items:center;gap:9px;min-height:44px;padding:5px 12px 5px 6px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);font:600 14px Inter,sans-serif;cursor:pointer}
+.tpick summary::-webkit-details-marker{display:none}
+.tpick summary .car{margin-left:auto;color:var(--mute);transition:transform .2s}
+.tpick[open] summary .car{transform:rotate(180deg)}
+.tpick .pro{width:32px;height:32px;border-radius:8px;padding:2px;font-size:9px;flex:none}
+.pro.all{font-size:9px}
+.tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.tgrid button{display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 8px 5px 5px;border:1px solid transparent;border-radius:10px;background:var(--panel2);color:var(--ink);font:600 13px/1.15 Inter,sans-serif;text-align:left;cursor:pointer}
+.tgrid button span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tgrid button[aria-pressed=true]{border-color:var(--ink)}
+.sctl .seg{flex:1 1 auto}.sctl .seg button{flex:1}
+.scount{margin:6px 0 0}
+.srow .own{display:inline-flex;align-items:center;gap:5px}.srow .own .crest{width:18px;height:18px;font-size:8px;border-radius:5px}
+.srow .fa{color:var(--fin);font-weight:700}
