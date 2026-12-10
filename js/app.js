@@ -145,7 +145,7 @@
           <span class="rrec">Record ${record(t.record)}</span></span></a>
           <span class="rtot"><span class="big">${pts(mine && mine.total)}</span>${flag ? `<span class="lead">${flag}</span>` : ""}</span></header>
         ${opp ? `<p class="ropp">vs <a href="#${esc(opp.id)}">${tname(opp)}</a> <b>${pts(theirs.total)}</b></p>` : ""}
-        ${lu ? `<table class="rt"><thead><tr><th class="lg"><span class="vh">Pro team</span></th><th>Starters</th><th class="num">2.0 Avg</th><th class="num">Live</th></tr></thead>
+        ${lu ? `<table class="rt"><thead><tr><th class="lg"><span class="vh">Pro team</span></th><th>Starters</th><th class="num">Season</th><th class="num">Live</th></tr></thead>
           <tbody>${lu.starters.map(p => row(p)).join("")}</tbody>
           <tbody class="bgrp"><tr><th colspan="4">Bench <span class="sub">not counted</span></th></tr>${(lu.bench || []).map(p => row(p, true)).join("")}</tbody></table>`
           : `<p class="empty">Lineup not in the feed yet.</p>`}
