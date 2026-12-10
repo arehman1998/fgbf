@@ -13,7 +13,8 @@
     : n < 0 ? `<span class="mv dn" aria-label="down ${-n}">↓${-n}</span>` : `<span class="mv same" aria-label="no change">–</span>`;
   const record = r => r.t > 0 ? `${r.w}–${r.l}–${r.t}` : `${r.w}–${r.l}`;
   const crest = t => t.logo ? `<img class="crest" src="${esc(t.logo)}" alt="">` : `<span class="crest" style="background:${esc(t.color || "#555")}" aria-hidden="true">${esc(t.owner.slice(0, 2).toUpperCase())}</span>`;
-  const tname = t => esc(t.name || t.owner);
+  const tname = t => esc(t.name || t.ownerName || t.owner);
+  const oname = t => t.name && t.ownerName ? `<span class="oname">${esc(t.ownerName)}</span>` : "";
   const statusBadge = s => `<span class="status ${s === "final" ? "final" : "prov"}">${s === "final" ? "Final" : "Provisional"}</span>`;
   const mono = name => esc((name || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 3).toUpperCase());
   const proBadge = (name, logo) => logo
@@ -57,7 +58,7 @@
       const mine = m.home.teamId === t.id ? m.home : m.away, theirs = m.home.teamId === t.id ? m.away : m.home, opp = team(theirs.teamId);
       const same = typeof mine.total === "number" && typeof theirs.total === "number" && mine.total.toFixed(2) === theirs.total.toFixed(2) && m.status === "final" && m.winnerTeamId;
       const flag = x => m.status === "final" ? (m.winnerTeamId === x.id ? "Winner" : "") : (m.leaderTeamId === x.id ? "Leading" : "");
-      const side = (x, s) => `<div class="side">${crest(x)}<span class="tn">${tname(x)}</span>
+      const side = (x, s) => `<div class="side">${crest(x)}<span class="tn">${tname(x)}${oname(x)}</span>
           <span class="rec">Record ${record(x.record)}</span><span class="tot">${pts(s.total)}</span><span class="lead">${flag(x)}</span></div>`;
       const sum = (mine.total || 0) + (theirs.total || 0), a = sum ? ((mine.total || 0) / sum) * 100 : 50;
       h += `<section class="board" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${statusBadge(m.status)}</div>
@@ -71,7 +72,7 @@
       h += `<div class="benchbox"><h3>Bench <span class="sub">doesn’t count toward the total</span></h3>`;
       h += lu.bench && lu.bench.length ? `<ul>${lu.bench.map(p => player(p, true)).join("")}</ul>` : `<p class="empty">No bench players listed.</p>`;
       h += `</div>`;
-    } else h += `<p class="empty">${esc(t.owner)}’s lineup isn’t in the feed yet.</p>`;
+    } else h += `<p class="empty">${esc(t.ownerName || t.owner)}’s lineup isn’t in the feed yet.</p>`;
     return h + `</section>`;
   }
 
@@ -91,7 +92,7 @@
       const opp = theirs && team(theirs.teamId);
       const flag = m ? (m.status === "final" ? (m.winnerTeamId === id ? "Winner" : "") : (m.leaderTeamId === id ? "Leading" : "")) : "";
       return `<article class="rcard" aria-labelledby="rc-${esc(id)}">
-        <header class="rhead"><a class="tcell" href="#${esc(id)}">${crest(t)}<span><span id="rc-${esc(id)}" class="rname">${tname(t)}</span>
+        <header class="rhead"><a class="tcell" href="#${esc(id)}">${crest(t)}<span><span id="rc-${esc(id)}" class="rname">${tname(t)}</span>${oname(t)}
           <span class="rrec">Record ${record(t.record)}</span></span></a>
           <span class="rtot"><span class="big">${pts(mine && mine.total)}</span>${flag ? `<span class="lead">${flag}</span>` : ""}</span></header>
         ${opp ? `<p class="ropp">vs <a href="#${esc(opp.id)}">${tname(opp)}</a> <b>${pts(theirs.total)}</b></p>` : ""}
@@ -274,7 +275,8 @@
     el.innerHTML = h; el.hidden = !h;
   }
   function paint(d) {
-    D = d;
+    const names = C.teamNames || {};
+    D = { ...d, teams: d.teams.map(t => ({ ...t, ...(names[t.id] || {}) })) };
     lockbar(); if (!lockTimer) lockTimer = setInterval(lockbar, 1000);
     $("#updated").textContent = "Last updated " + etTime(d.updatedAt);
     $("#period").innerHTML = `<span><b>${esc(d.period.id)}</b> · ${esc(d.period.label)} · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;

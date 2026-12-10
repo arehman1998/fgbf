@@ -9,6 +9,8 @@ window.FGBF_CONFIG = {
   staticUrl: "data/static.json",
   // How often an open page checks the feed for new scores (seconds). The feed itself re-reads the sheet at most once a minute.
   refreshSeconds: 120,
+  // Fantasy team names and owner display names, keyed by team id. Owners without an entry show their short name.
+  teamNames: { ar: { name: "ClaudAR", ownerName: "Abdul Rehman" } },
   waiverFormUrl: "https://docs.google.com/forms/d/e/1FAIpQLSdEJeuL7N28hD7y1DkRXkGt2NRun-xk6cdEVprTL2dB3OFyYg/viewform",
   timeZone: "America/New_York",
   // Role colours match the workbook's Lineup Center: blue = AR/Flex, green = SMG.
