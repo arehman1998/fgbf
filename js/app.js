@@ -276,7 +276,15 @@
   }
   function paint(d) {
     const names = C.teamNames || {};
-    D = { ...d, teams: d.teams.map(t => ({ ...t, ...(names[t.id] || {}) })) };
+    // One name per player, and fill a missing pro team/role from the season stats row for that player.
+    const al = C.playerAliases || {}, canon = n => al[String(n || "").toLowerCase()] || n;
+    const byName = new Map((d.stats || []).map(p => [canon(p.player).toLowerCase(), p]));
+    const fix = p => { const player = canon(p.player), st = byName.get(player.toLowerCase()) || {};
+      return { ...p, player, proTeam: p.proTeam || st.proTeam || null, proTeamLogo: p.proTeamLogo || st.proTeamLogo || null, role: p.role || st.role || null }; };
+    const bd = {}; Object.entries(d.breakdown || {}).forEach(([k, v]) => { bd[canon(k).toLowerCase()] = v; });
+    D = { ...d, breakdown: bd, teams: d.teams.map(t => ({ ...t, ...(names[t.id] || {}) })),
+      stats: (d.stats || []).map(p => ({ ...p, player: canon(p.player) })),
+      lineups: d.lineups.map(l => ({ ...l, starters: l.starters.map(fix), bench: (l.bench || []).map(fix) })) };
     lockbar(); if (!lockTimer) lockTimer = setInterval(lockbar, 1000);
     $("#updated").textContent = "Last updated " + etTime(d.updatedAt);
     $("#period").innerHTML = `<span><b>${esc(d.period.id)}</b> · ${esc(d.period.label)} · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;

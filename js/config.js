@@ -11,6 +11,8 @@ window.FGBF_CONFIG = {
   refreshSeconds: 120,
   // Fantasy team names and owner display names, keyed by team id. Owners without an entry show their short name.
   teamNames: { ar: { name: "ClaudAR", ownerName: "Abdul Rehman" } },
+  // Same player under two names in different sheet tabs → the name the scoring tabs use. Lowercase keys.
+  playerAliases: { nemensions: "Nemi", tjhaly: "Teej", tjhaley: "Teej", scrappy: "Scrap", deceives: "Decieves" },
   waiverFormUrl: "https://docs.google.com/forms/d/e/1FAIpQLSdEJeuL7N28hD7y1DkRXkGt2NRun-xk6cdEVprTL2dB3OFyYg/viewform",
   timeZone: "America/New_York",
   // Role colours match the workbook's Lineup Center: blue = AR/Flex, green = SMG.
