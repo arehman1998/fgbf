@@ -117,6 +117,20 @@
     for (let i = 0; i < n; i++) h += `<div class="prow">${pcell(a[i], bench, "l")}${pcell(b[i], bench, "r")}</div>`;
     return h; };
 
+  // Head-to-head: every Standings 2.0 week between these two owners. Record counts only weeks the sheet marks Final.
+  function h2hView(t, o) {
+    const ws = (D.weeks || []).filter(w => w.owner === t.id && w.opp === o.id && typeof w.week === "number").sort((a, b) => a.week - b.week);
+    if (!ws.length) return "";
+    const fin = ws.filter(w => w.status === "final" && w.result), W = fin.filter(w => w.result === "W").length, L = fin.filter(w => w.result === "L").length, T = fin.filter(w => w.result === "T").length;
+    const played = ws.filter(w => typeof w.points === "number"), next = ws.filter(w => typeof w.points !== "number");
+    const row = w => { const live = w.status !== "final"; const r = w.result === "W" ? "w" : w.result === "L" ? "l" : "p";
+      return `<li><span class="hwk">Wk ${w.week}</span><span class="hev">${esc(periodName(w.periodId))}</span><span class="hhs"><span class="rs ${r}">${live ? (w.result === "W" ? "▲" : w.result === "L" ? "▼" : "") : esc(w.result)}</span><b>${pts(w.points)}</b>–${pts(w.against)}${live ? ` <span class="sub">live</span>` : ""}</span></li>`; };
+    return `<section class="h2h" aria-labelledby="h2h"><div class="mhead"><h2 id="h2h">Head-to-head</h2><span class="sub">vs ${tname(o)}</span></div>
+      <p class="h2hrec"><b>${W}–${L}${T ? "–" + T : ""}</b> <span class="sub">${fin.length ? "this season, finals only, from Standings 2.0" : "no final results yet this season"}</span></p>
+      ${played.length ? `<ul class="h2hl">${played.map(row).join("")}</ul>` : ""}
+      ${next.length ? `<p class="fine">Still to play: ${next.map(w => `Wk ${w.week} (${esc(periodName(w.periodId))})`).join(", ")}.</p>` : ""}</section>`;
+  }
+
   function teamView(id) {
     const t = team(id) || D.teams[0];
     $("#picker").innerHTML = `<nav aria-label="Choose a team"><div class="chips">${D.teams.map(x =>
@@ -143,6 +157,7 @@
         <div class="mhs">${half(t, mine, pa, pb, "l")}<span class="vs">VS</span>${half(opp, theirs, pb, pa, "r")}</div>
         <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : "Live totals, not a result. Win % is an estimate from each side's 4 starters' season averages (the sheet's forecast). Gold scores still have a series to play."}${same ? " Decided on unrounded score." : ""}</p></section>`;
     }
+    if (opp) h += h2hView(t, opp);
     const olu = luOf(opp);
     h += `<section aria-labelledby="sh"><div class="mhead"><h2 id="sh">Starters</h2>${D.period.locked ? `<span class="status lock" style="color:var(--mute)">Locked</span>` : ""}</div>`;
     if (lu || olu) {
