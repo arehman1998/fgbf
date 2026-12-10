@@ -66,3 +66,27 @@ Five wrong PINs pause that team's form for 6 hours (3-digit PINs need the longer
 
 ## Since schema 2 (Dec 10, 2026)
 The script only sends raw, league-facing sheet ranges. All mapping lives in the site's `js/feedmap.js`, so site and feed changes ship with a normal site deploy. Redeploy the script only if the list of tabs/ranges it reads has to change.
+
+## Discord pings (`Discord.gs`)
+
+Posts to one Discord channel through a webhook, from a trigger that runs every 5 minutes:
+
+- **Lock reminder** about 1 hour before rosters lock (the first pro match of each period; a later weekend of the same period, like Kickoff's second, gets none),
+  with a link to the site's Lineup tab. Times: `data/static.json`, updated by live Breaking Point times.
+- **"No series left" heads-up** when a starter's pro team is eliminated or not in the current period's
+  bracket while other teams still play. Each player is flagged once per period; the lock reminder repeats them.
+
+Starters come from **Lineup Center** (already public on the site), never from Private Lineups or
+Lineup Submissions. It doesn't write to the workbook. The webhook URL stays in Script properties, never in this repo.
+
+**Setup:**
+1. In Discord, a server admin (anyone with *Manage Webhooks*) opens the channel → ⚙️ **Edit Channel** →
+   **Integrations** → **Webhooks** → **New Webhook** → **Copy Webhook URL**.
+2. Apps Script: **+ → Script**, name it `Discord`, paste [`Discord.gs`](Discord.gs). Replace `appsscript.json` with the
+   new one (adds permission to create the trigger). Save.
+3. **Project Settings → Script properties → Add script property**: `DISCORD_WEBHOOK` = the URL from step 1.
+   Optional `DISCORD_MENTION`: `@everyone` (default), `@here`, a role id, or `none`.
+4. Pick `setupDiscord` in the function menu → **Run** → approve. A test message (no ping) appears in the channel.
+
+No redeploy needed: triggers run the saved code. `previewDiscord` logs what would be sent; `stopDiscord` turns it off.
+When a new pro event starts, add its Breaking Point event id to `eventPeriods` in `data/static.json`.
