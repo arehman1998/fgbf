@@ -134,6 +134,8 @@
   document.addEventListener("click", e => { const b = e.target.closest("[data-sort]"); if (b) { statSort = b.dataset.sort; route(); } });
 
   // Player sheet: how a player got their points, using only values the sheet already calculated.
+  const MODES = { HP: "Hardpoint", SND: "Search and Destroy", HJ: "Hijack", CTRL: "Control", CTL: "Control" };
+  const modeName = m => MODES[String(m || "").toUpperCase()] || m;
   function playerSheet(name) {
     const k = name.toLowerCase();
     const lu = D.lineups.find(l => l.periodId === D.period.id && [...l.starters, ...(l.bench || [])].some(p => p.player.toLowerCase() === k));
@@ -155,22 +157,23 @@
       const tot = { Maps: all.length, Kills: add(all, 2), Deaths: add(all, 3), Obj: add(all, 4) };
       const n = v => v ?? "—";
       const head = first => `<thead><tr><th>${first}</th><th class="num">Maps</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead>`;
-      h += `<h3 class="pm">${esc(D.period.id)} so far</h3><div class="kvs">${Object.entries(tot).map(([l, v]) => `<span class="kv"><span>${l}</span><b>${v}</b></span>`).join("")}</div>
+      const kd = ms => { const k = add(ms, 1), d = add(ms, 2); return d ? (k / d).toFixed(2) : k ? k.toFixed(2) : "—"; };
+      h += `<h3 class="pm">${esc(D.period.id)} K/D</h3><div class="kvs kd">${bd.modes.map(m => `<span class="kv"><span>${esc(modeName(m.mode))}</span><b>${kd(m.maps)}</b></span>`).join("")}</div>
         <table class="maps">${head("Mode")}<tbody>${bd.modes.map(m =>
-          `<tr><td>${esc(m.mode)}</td><td class="num">${m.maps.length}</td><td class="num">${add(m.maps, 1)}</td><td class="num">${add(m.maps, 2)}</td><td class="num">${add(m.maps, 3)}</td><td class="num"><b>${pts(m.avg)}</b></td></tr>`).join("")}</tbody>
+          `<tr><td>${esc(modeName(m.mode))}</td><td class="num">${m.maps.length}</td><td class="num">${add(m.maps, 1)}</td><td class="num">${add(m.maps, 2)}</td><td class="num">${add(m.maps, 3)}</td><td class="num"><b>${pts(m.avg)}</b></td></tr>`).join("")}</tbody>
           <tfoot><tr><td>Total</td><td class="num">${tot.Maps}</td><td class="num">${tot.Kills}</td><td class="num">${tot.Deaths}</td><td class="num">${tot.Obj}</td><td class="num"><b>${pts(lp ? lp.score : null)}</b></td></tr></tfoot></table>
         <p class="fine">Mode Pts is the player's average across that mode's maps; the sheet adds the mode averages up to the score.</p>`;
       // Series = consecutive maps against the same opponent.
       const series = [];
       all.forEach(x => { const s = series.find(v => v.opp === x[1]); s ? s.maps.push(x) : series.push({ opp: x[1], maps: [x] }); });
       h += `<h3 class="pm">By series</h3>` + series.map(s => `<table class="maps ser"><caption>vs ${esc(s.opp || "?")}</caption>${head("Mode")}<tbody>${s.maps.map(x =>
-        `<tr><td>${esc(x[0])}</td><td class="num">1</td><td class="num">${n(x[2])}</td><td class="num">${n(x[3])}</td><td class="num">${n(x[4])}</td><td class="num">${pts(x[5])}</td></tr>`).join("")}</tbody>
+        `<tr><td>${esc(modeName(x[0]))}</td><td class="num">1</td><td class="num">${n(x[2])}</td><td class="num">${n(x[3])}</td><td class="num">${n(x[4])}</td><td class="num">${pts(x[5])}</td></tr>`).join("")}</tbody>
         <tfoot><tr><td>Series</td><td class="num">${s.maps.length}</td><td class="num">${add(s.maps, 2)}</td><td class="num">${add(s.maps, 3)}</td><td class="num">${add(s.maps, 4)}</td><td></td></tr></tfoot></table>`).join("");
-      h += bd.modes.map(m => `<h3 class="pm">${esc(m.mode)} maps</h3>
+      h += bd.modes.map(m => `<h3 class="pm">${esc(modeName(m.mode))} maps</h3>
         ${m.maps.length ? `<table class="maps"><thead><tr><th>Opp</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead><tbody>${m.maps.map(x =>
           `<tr><td>${esc(x[0] || "")}</td><td class="num">${n(x[1])}</td><td class="num">${n(x[2])}</td><td class="num">${n(x[3])}</td><td class="num">${pts(x[4])}</td></tr>`).join("")}</tbody>
           <tfoot><tr><td>Total · avg</td><td class="num">${add(m.maps, 1)}</td><td class="num">${add(m.maps, 2)}</td><td class="num">${add(m.maps, 3)}</td><td class="num"><b>${pts(m.avg)}</b></td></tr></tfoot></table>`
-          : `<p class="empty">No ${esc(m.mode)} maps played yet.</p>`}`).join("");
+          : `<p class="empty">No ${esc(modeName(m.mode))} maps played yet.</p>`}`).join("");
     } else h += `<p class="empty">Map-by-map stats for this period aren't in the feed yet.</p>`;
     if (st) {
       const ser = (st.series || []).filter(x => x.periodId);
