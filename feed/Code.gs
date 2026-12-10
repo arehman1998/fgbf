@@ -5,7 +5,7 @@
  * deployer's own access and returns the display values of a fixed list of
  * league-facing ranges as JSON. All picking and renaming happens on the site
  * (js/feedmap.js), so site changes never need this script to be redeployed.
- * It never writes to the workbook and has no triggers.
+ * It never writes to the workbook. (Discord.gs, in the same project, adds a 5-minute trigger for Discord pings.)
  *
  * Ranges read: Lineup Center, Standings 2.0, List2.0 U:V (roles), Matchup
  * Center J:K (pro teams), FGBF Status, average2.0 (approved 2026-12-09; its
