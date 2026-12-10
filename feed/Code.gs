@@ -10,8 +10,10 @@
  * (player → pro team), FGBF Status (slate and next period), average2.0 (season
  * stats, approved 2026-12-09) and Season Setup A29:A44 (pro team names only, to
  * name the logo cells in average2.0). Nothing else.
- * Never read: Commissioner Waivers, Private Lineups, Roster Log, Copy of
- * average2.0, owner emails, waiver responses.
+ * Never read here: Commissioner Waivers, Private Lineups, Roster Log, Copy of
+ * average2.0, owner emails, waiver responses. (Lineups.gs, the owner lineup
+ * form, reads and writes each owner's own Private Lineup file behind a PIN;
+ * none of that goes into this public feed.)
  *
  * Setup: Project Settings → Script properties → add SHEET_ID = <workbook id>.
  */

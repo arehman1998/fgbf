@@ -1,5 +1,7 @@
 # FGBF live feed (Apps Script)
 
+> The same web app also runs the owner lineup form (`Lineups.gs`, see the bottom of this page). That is the site's only write path.
+
 A read-only web app that turns the league workbook into the JSON the site reads.
 It runs under your Google account, needs only **view** access to the workbook,
 never writes to it, and has no triggers or schedules. It reads the sheet when
@@ -37,3 +39,25 @@ and it outputs no emails or waiver data. Win/loss comes only from Standings 2.0'
 Editing `Code.gs` doesn't change the live URL until you **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**.
 Exact match times still come from `data/static.json` (Breaking Point). Series the sheet confirms that aren't
 in that file show their date with "Time TBA".
+
+## Owner lineup form (`Lineups.gs`)
+
+Owners pick their 4 starters on the site's **Lineup** tab. The form posts to this same web app,
+which checks the owner's PIN, refuses changes while lineups are locked, checks the picks
+(4 different players from that owner's eligible roster), then writes them to
+`Lineup!C7:C10` ("Your change") in that owner's own *Private Lineup* file, plus a
+"Last saved from the website" note in A5. It never writes to the league workbook.
+
+**Locked when:** Lineup Center A5 starts with 🔒, or it is between a period's first pro match
+and the Monday 12:00 a.m. ET after its last match (times from the site's `data/static.json`),
+or that lock info can't be read (it fails closed).
+
+**Setup:**
+1. In the Apps Script project, **+ → Script**, name it `Lineups`, paste [`Lineups.gs`](Lineups.gs).
+2. Replace `appsscript.json` with the new one (adds permission to fetch the site's `static.json`).
+3. Select `makePins` in the function menu → **Run** → approve the new permission. Open **Execution log**:
+   it lists one 6‑digit PIN per owner (also saved as `PIN_AR`, `PIN_CHIN`, … in Script properties).
+   Send each owner only their own PIN. To change one, edit or delete its property and run `makePins` again.
+4. **Deploy → Manage deployments → Edit → Version: New version → Deploy.** The URL stays the same.
+
+Five wrong PINs pause that team's form for 15 minutes.
