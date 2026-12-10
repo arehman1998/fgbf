@@ -149,15 +149,27 @@
     h += `<div class="ptot"><span>${esc(D.period.label)} score</span><b>${pts(lp ? lp.score : null)}</b>${statusBadge(D.period.status)}</div>`;
     if (benched) h += `<p class="fine top">Bench: this score doesn't count toward the team total.</p>`;
     if (bd && bd.modes.length) {
-      const sum = f => bd.modes.reduce((a, m) => a + ((f === "played" ? m.maps.length : m[f] ?? m.maps.reduce((b, x) => b + (x[{ k: 1, d: 2, obj: 3 }[f]] || 0), 0))), 0);
-      const n = v => v == null ? "—" : v;
-      h += `<h3 class="pm">${esc(D.period.id)} so far</h3><div class="kvs">${["played", "k", "d", "obj"].map(f => `<span class="kv"><span>${{ played: "Maps", k: "Kills", d: "Deaths", obj: "Obj" }[f]}</span><b>${sum(f)}</b></span>`).join("")}</div>
-        <table class="maps"><thead><tr><th>Mode</th><th class="num">Maps</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead><tbody>${bd.modes.map(m =>
-          `<tr><td>${esc(m.mode)}</td><td class="num">${m.maps.length}</td><td class="num">${n(m.k)}</td><td class="num">${n(m.d)}</td><td class="num">${n(m.obj)}</td><td class="num"><b>${pts(m.avg)}</b></td></tr>`).join("")}</tbody></table>
-        <p class="fine">Pts is the player's average in that mode; the score above is these added up by the sheet.</p>`;
-      h += bd.modes.map(m => `<h3 class="pm">${esc(m.mode)} maps <span class="sub">avg ${pts(m.avg)}</span></h3>
+      // Kills, deaths and objectives are counted from the map rows listed below, so every total visibly adds up.
+      const add = (maps, c) => maps.reduce((a, x) => a + (x[c] || 0), 0);
+      const all = bd.modes.flatMap(m => m.maps.map(x => [m.mode, ...x]));
+      const tot = { Maps: all.length, Kills: add(all, 2), Deaths: add(all, 3), Obj: add(all, 4) };
+      const n = v => v ?? "—";
+      const head = first => `<thead><tr><th>${first}</th><th class="num">Maps</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead>`;
+      h += `<h3 class="pm">${esc(D.period.id)} so far</h3><div class="kvs">${Object.entries(tot).map(([l, v]) => `<span class="kv"><span>${l}</span><b>${v}</b></span>`).join("")}</div>
+        <table class="maps">${head("Mode")}<tbody>${bd.modes.map(m =>
+          `<tr><td>${esc(m.mode)}</td><td class="num">${m.maps.length}</td><td class="num">${add(m.maps, 1)}</td><td class="num">${add(m.maps, 2)}</td><td class="num">${add(m.maps, 3)}</td><td class="num"><b>${pts(m.avg)}</b></td></tr>`).join("")}</tbody>
+          <tfoot><tr><td>Total</td><td class="num">${tot.Maps}</td><td class="num">${tot.Kills}</td><td class="num">${tot.Deaths}</td><td class="num">${tot.Obj}</td><td class="num"><b>${pts(lp ? lp.score : null)}</b></td></tr></tfoot></table>
+        <p class="fine">Mode Pts is the player's average across that mode's maps; the sheet adds the mode averages up to the score.</p>`;
+      // Series = consecutive maps against the same opponent.
+      const series = [];
+      all.forEach(x => { const s = series.find(v => v.opp === x[1]); s ? s.maps.push(x) : series.push({ opp: x[1], maps: [x] }); });
+      h += `<h3 class="pm">By series</h3>` + series.map(s => `<table class="maps ser"><caption>vs ${esc(s.opp || "?")}</caption>${head("Mode")}<tbody>${s.maps.map(x =>
+        `<tr><td>${esc(x[0])}</td><td class="num">1</td><td class="num">${n(x[2])}</td><td class="num">${n(x[3])}</td><td class="num">${n(x[4])}</td><td class="num">${pts(x[5])}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td>Series</td><td class="num">${s.maps.length}</td><td class="num">${add(s.maps, 2)}</td><td class="num">${add(s.maps, 3)}</td><td class="num">${add(s.maps, 4)}</td><td></td></tr></tfoot></table>`).join("");
+      h += bd.modes.map(m => `<h3 class="pm">${esc(m.mode)} maps</h3>
         ${m.maps.length ? `<table class="maps"><thead><tr><th>Opp</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead><tbody>${m.maps.map(x =>
-          `<tr><td>${esc(x[0] || "")}</td><td class="num">${x[1] ?? "—"}</td><td class="num">${x[2] ?? "—"}</td><td class="num">${x[3] ?? "—"}</td><td class="num"><b>${pts(x[4])}</b></td></tr>`).join("")}</tbody></table>`
+          `<tr><td>${esc(x[0] || "")}</td><td class="num">${n(x[1])}</td><td class="num">${n(x[2])}</td><td class="num">${n(x[3])}</td><td class="num">${pts(x[4])}</td></tr>`).join("")}</tbody>
+          <tfoot><tr><td>Total · avg</td><td class="num">${add(m.maps, 1)}</td><td class="num">${add(m.maps, 2)}</td><td class="num">${add(m.maps, 3)}</td><td class="num"><b>${pts(m.avg)}</b></td></tr></tfoot></table>`
           : `<p class="empty">No ${esc(m.mode)} maps played yet.</p>`}`).join("");
     } else h += `<p class="empty">Map-by-map stats for this period aren't in the feed yet.</p>`;
     if (st) {
