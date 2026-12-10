@@ -156,14 +156,25 @@
   }
 
   // Season averages from the sheet's average2.0 tab. Sorting and filtering only reorder what the sheet gives.
-  let statSort = "avg", statTeam = "", statAvail = "";
+  let statSort = "avg", statTeam = "", statAvail = "", statWeek = "";
   function statsView() {
     $("#picker").innerHTML = "";
     const owner = name => { const l = D.lineups.find(l => [...l.starters, ...(l.bench || [])].some(p => p.player.toLowerCase() === name.toLowerCase()));
       return l ? team(l.teamId) : null; };
     const teamsList = [...new Set(D.stats.map(p => p.proTeam).filter(Boolean))].sort();
     const logoOf = n => (D.stats.find(p => p.proTeam === n && p.proTeamLogo) || {}).proTeamLogo;
-    const by = { avg: (a, b) => (b.avg ?? -1) - (a.avg ?? -1), win: (a, b) => (b.win ?? -1) - (a.win ?? -1),
+    // Week picker: every week from Standings 2.0 with its period (event). The current period's score is the sheet's
+    // live player score (Lineup Center, or the scoring tab's mode averages for unrostered players, which the sheet adds the same way);
+    // other weeks show that event's per-series points from average2.0. Nothing is averaged here.
+    const wkList = []; (D.weeks || []).forEach(w => { if (typeof w.week === "number" && !wkList.some(x => x.week === w.week)) wkList.push({ week: w.week, periodId: w.periodId }); });
+    wkList.sort((a, b) => a.week - b.week);
+    const wk = wkList.find(w => String(w.week) === String(statWeek)) || null, isCur = wk && wk.periodId === D.period.id;
+    const luScore = name => { for (const l of D.lineups.filter(l => l.periodId === D.period.id)) { const q = [...l.starters, ...(l.bench || [])].find(p => p.player.toLowerCase() === name.toLowerCase()); if (q) return q; } return null; };
+    const wkScore = p => { if (!wk || !isCur) return null; const q = luScore(p.player); if (q && typeof q.score === "number") return q.score;
+      const b = (D.breakdown || {})[p.player.toLowerCase()]; return b && b.modes && b.modes.length ? b.modes.reduce((t, m) => t + (m.avg || 0), 0) : null; };
+    const wkSer = p => wk ? (p.series || []).filter(x => x.periodId === wk.periodId) : [];
+    const val = p => wk ? (isCur ? wkScore(p) : (wkSer(p).length ? Math.max(...wkSer(p).map(x => x.score)) : null)) : p.avg;
+    const by = { avg: (a, b) => (val(b) ?? -1) - (val(a) ?? -1), win: (a, b) => (b.win ?? -1) - (a.win ?? -1),
       loss: (a, b) => (b.loss ?? -1) - (a.loss ?? -1), name: (a, b) => a.player.localeCompare(b.player) };
     // Available = on none of the 8 rosters in Lineup Center (can be claimed on waivers).
     const list = D.stats.filter(p => (!statTeam || p.proTeam === statTeam) && (!statAvail || (statAvail === "fa") === !owner(p.player))).sort(by[statSort]);
@@ -173,20 +184,26 @@
       return `<button type="button" class="srow" data-player="${esc(p.player)}">
         <span class="sn">${statSort === "name" ? "" : i + 1}</span>${proBadge(p.proTeam, p.proTeamLogo)}
         <span class="who"><span class="nm ${r}">${esc(p.player)}</span>
-          <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${o ? `<span class="own">${crest(o)}${tname(o)}</span>` : `<span class="fa">Free agent</span>`}</span></span>
-        <span class="savg"><b>${pts(p.avg)}</b><span>avg</span></span></button>`; }).join("");
+          <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${o ? `<span class="own">${crest(o)}${tname(o)}</span>` : `<span class="fa">Free agent</span>`}</span>
+          ${wk && wkSer(p).length ? `<span class="wser">${wkSer(p).map(x => `<span>${x.oppLogo ? `<img class="pro opp" src="${esc(x.oppLogo)}" alt="vs ${esc(x.opp)}" title="vs ${esc(x.opp)}">` : "vs " + esc(x.opp || "?")}${pts(x.score)}</span>`).join("")}</span>` : ""}</span>
+        ${wk ? (isCur ? `<span class="savg"><b class="${wkScore(p) == null ? "dim" : ""}">${wkScore(p) == null ? "—" : pts(wkScore(p))}</b><span>Wk ${wk.week}</span></span>`
+          : `<span class="savg"><b class="dim">${wkSer(p).length ? wkSer(p).length + "×" : "—"}</b><span>${wkSer(p).length ? "series" : "no games"}</span></span>`)
+          : `<span class="savg"><b>${pts(p.avg)}</b><span>avg</span></span>`}</button>`; }).join("");
     return `<section aria-labelledby="stt"><div class="mhead"><h2 id="stt">Stats</h2><span class="sub">Season averages</span></div>
       <p class="fine top">Per-series fantasy points averaged over the season, straight from the league sheet. It updates after each day's matches. Tap a player for splits, every series and how they scored this period.</p>
-      <div class="sctl"><details class="tpick"><summary>${statTeam ? proBadge(statTeam, logoOf(statTeam)) + `<span>${esc(statTeam)}</span>` : `<span class="pro all" aria-hidden="true">ALL</span><span>All pro teams</span>`}<span class="car" aria-hidden="true">▾</span></summary>
+      <div class="sctl"><label class="wsel">Week <select id="st-week"><option value="">Season average</option>${wkList.map(w =>
+          `<option value="${w.week}"${String(w.week) === String(statWeek) ? " selected" : ""}>Wk ${w.week} · ${esc(periodName(w.periodId))}${w.periodId === D.period.id ? " (live)" : ""}</option>`).join("")}</select></label>
+        <details class="tpick"><summary>${statTeam ? proBadge(statTeam, logoOf(statTeam)) + `<span>${esc(statTeam)}</span>` : `<span class="pro all" aria-hidden="true">ALL</span><span>All pro teams</span>`}<span class="car" aria-hidden="true">▾</span></summary>
           <div class="tgrid"><button type="button" data-steam="" aria-pressed="${!statTeam}"><span class="pro all" aria-hidden="true">ALL</span><span>All teams</span></button>${teamsList.map(t =>
             `<button type="button" data-steam="${esc(t)}" aria-pressed="${t === statTeam}">${proBadge(t, logoOf(t))}<span>${esc(t)}</span></button>`).join("")}</div></details>
         <div class="seg" role="group" aria-label="Availability">${[["", "All"], ["fa", "Free agents"], ["ros", "Rostered"]].map(([k, l]) =>
           `<button type="button" data-savail="${k}" aria-pressed="${k === statAvail}">${l}</button>`).join("")}</div>
-        <div class="seg" role="group" aria-label="Sort by">${[["avg", "Avg"], ["win", "Win"], ["loss", "Loss"], ["name", "Name"]].map(([k, l]) =>
+        <div class="seg" role="group" aria-label="Sort by">${[["avg", wk ? "Wk " + wk.week : "Avg"], ["win", "Win"], ["loss", "Loss"], ["name", "Name"]].map(([k, l]) =>
           `<button type="button" data-sort="${k}" aria-pressed="${k === statSort}">${l}</button>`).join("")}</div></div>
-      <p class="fine scount">${list.length} player${list.length === 1 ? "" : "s"}${statAvail === "fa" ? " not on any roster · claim them with the waiver form" : ""}</p>
+      <p class="fine scount">${wk ? `Week ${wk.week} · ${esc(periodName(wk.periodId))}: ${isCur ? "live score from the sheet. " : "each series' points from average2.0, sorted by best series. "}` : ""}${list.length} player${list.length === 1 ? "" : "s"}${statAvail === "fa" ? " not on any roster · claim them with the waiver form" : ""}</p>
       ${list.length ? `<div class="slist">${rows}</div>` : `<p class="empty">${D.stats.length ? "No players match these filters." : "No stats in the feed yet."}</p>`}</section>`;
   }
+  document.addEventListener("change", e => { if (e.target.id === "st-week") { statWeek = e.target.value; route(); } });
   document.addEventListener("click", e => { const b = e.target.closest("[data-steam]"); if (b) { statTeam = b.dataset.steam; route(); } });
   document.addEventListener("click", e => { const b = e.target.closest("[data-savail]"); if (b) { statAvail = b.dataset.savail; route(); } });
   document.addEventListener("click", e => { const b = e.target.closest("[data-sort]"); if (b) { statSort = b.dataset.sort; route(); } });
