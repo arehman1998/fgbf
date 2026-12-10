@@ -43,6 +43,36 @@
   const team = id => D.teams.find(t => t.id === id);
   const matchOf = id => D.matchups.find(x => x.periodId === D.period.id && (x.home.teamId === id || x.away.teamId === id));
 
+  // Projections use the sheet's own Matchup forecast method: the sum of the 4 starters' season averages,
+  // and a win estimate of 1 / (1 + e^(-(mine - theirs) / 35)), kept between 5% and 95%. Estimates, not results.
+  const projOf = id => { const l = D.lineups.find(x => x.teamId === id && x.periodId === D.period.id);
+    const a = l ? l.starters.map(p => p.avg) : []; return a.length === 4 && a.every(v => typeof v === "number" && v > 0) ? a.reduce((x, y) => x + y, 0) : null; };
+  const winEst = (a, b) => Math.max(0.05, Math.min(0.95, 1 / (1 + Math.exp(-(a - b) / 35))));
+  const projLine = (a, b, an, bn) => a == null || b == null ? "" : `<div class="projrow"><span>Projected <b>${pts(a)}</b> – <b>${pts(b)}</b></span>
+    <span class="wc"><span class="wcbar"><span style="width:${(winEst(a, b) * 100).toFixed(0)}%"></span></span><span>${an} ${(winEst(a, b) * 100).toFixed(0)}% · ${bn} ${(winEst(b, a) * 100).toFixed(0)}%</span></span></div>`;
+  let schedWeek = {};
+  document.addEventListener("click", e => { const b = e.target.closest("[data-sweek]"); if (b) { schedWeek[b.dataset.team] = Number(b.dataset.sweek); route(); } });
+  function seasonView(t) {
+    const ws = (D.weeks || []).filter(w => w.owner === t.id && typeof w.week === "number").sort((a, b) => a.week - b.week);
+    if (!ws.length) return "";
+    const cur = (ws.find(w => w.periodId === D.period.id) || {}).week;
+    const sel = ws.find(w => w.week === schedWeek[t.id]) || ws.find(w => w.week === cur) || ws[0];
+    const res = w => typeof w.points !== "number" ? "" : w.status === "final" ? (w.result === "W" ? "W" : w.result === "L" ? "L" : w.result === "T" ? "T" : "") : (w.result === "W" ? "▲" : w.result === "L" ? "▼" : "");
+    const rows = ws.map(w => { const o = team(w.opp); const r = res(w);
+      return `<button type="button" class="wkrow" data-sweek="${w.week}" data-team="${esc(t.id)}" aria-pressed="${w === sel}">
+        <span class="wkn">Wk ${w.week}</span><span class="wke">${esc(periodName(w.periodId))}</span>
+        <span class="wko">${o ? crest(o) : ""}<span>${o ? tname(o) : esc(w.opp)}</span></span>
+        <span class="wks">${typeof w.points === "number" ? `<span class="rs ${w.status === "final" ? (r || "").toLowerCase() : "p"}">${r}</span> ${pts(w.points)}–${pts(w.against)}` : `<span class="up">${w.week === cur ? "Live" : "Upcoming"}</span>`}</span></button>`; }).join("");
+    // Detail of the chosen week.
+    const o = team(sel.opp), played = typeof sel.points === "number";
+    let det = `<div class="wkdet"><div class="mhead"><h3>Week ${sel.week} · ${esc(periodName(sel.periodId))}</h3>${played ? statusBadge(sel.status) : `<span class="status prov">Upcoming</span>`}</div>
+      <div class="sides">${[[t, sel.points], [o, sel.against]].map(([x, v]) => x ? `<div class="side"><a class="sidelink" href="#${esc(x.id)}">${crest(x)}<span class="tn">${tname(x)}</span></a><span class="tot">${played ? pts(v) : "—"}</span></div>` : "").join('<span class="vs">VS</span>')}</div>`;
+    if (played) det += `<p class="fine">${sel.status === "final" ? (sel.result === "W" ? `${tname(t)} won` : sel.result === "L" ? `${tname(t)} lost` : sel.result === "T" ? "Tie" : "") + " · from Standings 2.0." : "Live, provisional totals."}</p>`;
+    if (!played || sel.week === cur) { const a = projOf(t.id), b = o ? projOf(o.id) : null;
+      det += projLine(a, b, tname(t), o ? tname(o) : "") + `<p class="fine">Projection uses each team's current 4 starters' season averages (the sheet's Matchup forecast method). An estimate, not a result.</p>`; }
+    return `<section aria-labelledby="ssh"><div class="mhead"><h2 id="ssh">Season schedule</h2><span class="sub">Tap a week</span></div>${det}</div><div class="wklist">${rows}</div></section>`;
+  }
+
   function player(p, bench) {
     const r = roleCls(p.role);
     const left = typeof p.seriesLeft === "number"
@@ -50,7 +80,7 @@
     return `<li class="pl${bench ? " bench" : ""}" data-player="${esc(p.player)}" tabindex="0" role="button" aria-label="${esc(p.player)}: how they scored">${proBadge(p.proTeam, p.proTeamLogo)}
       <span class="who"><span class="nm ${r}">${esc(p.player)}</span>
       <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span><span>${esc(p.proTeam || "")}</span>${left}</span></span>
-      <span class="sc${p.seriesLeft > 0 ? " on" : ""}">${pts(p.score)}</span></li>`;
+      <span class="scbox"><span class="sc${p.seriesLeft > 0 ? " on" : ""}">${pts(p.score)}</span>${typeof p.avg === "number" ? `<span class="proj">proj ${pts(p.avg)}</span>` : ""}</span></li>`;
   }
 
   function teamView(id) {
@@ -70,6 +100,7 @@
       h += `<section class="board" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${statusBadge(m.status)}</div>
         <div class="sides">${side(t, mine)}<span class="vs">VS</span>${side(opp, theirs)}</div>
         <div class="tug" aria-hidden="true"><span style="width:${a.toFixed(1)}%;background:${esc(t.color)}"></span><span style="width:${(100 - a).toFixed(1)}%;background:${esc(opp.color)}"></span></div>
+        ${m.status === "final" ? "" : projLine(projOf(t.id), projOf(opp.id), tname(t), tname(opp))}
         <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : "Live totals, not a result. “Leading” is the sheet’s provisional call; records change only when the period is final. Gold player scores still have a series to play."}${same ? " Decided on unrounded score." : ""}</p></section>`;
     }
     h += `<section aria-labelledby="sh"><div class="mhead"><h2 id="sh">Starters</h2>${D.period.locked ? `<span class="status lock" style="color:var(--mute)">Locked</span>` : ""}</div>`;
@@ -79,7 +110,7 @@
       h += lu.bench && lu.bench.length ? `<ul>${lu.bench.map(p => player(p, true)).join("")}</ul>` : `<p class="empty">No bench players listed.</p>`;
       h += `</div>`;
     } else h += `<p class="empty">${esc(t.ownerName || t.owner)}’s lineup isn’t in the feed yet.</p>`;
-    return h + `</section>`;
+    return h + `<p class="fine">“proj” is each player's season average (average2.0), the number the sheet's forecast uses.</p></section>` + seasonView(t);
   }
 
   // Every team's live roster on one page, opponents side by side (like the sheet's Lineup Center).

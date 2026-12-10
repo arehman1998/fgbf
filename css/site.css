@@ -265,3 +265,24 @@ li.aw .pro{width:24px;height:24px}
 .res{font-size:10.5px;font-weight:700;margin-left:4px;padding:1px 6px;border-radius:999px;background:var(--panel2);color:var(--mute)}
 .res.w{color:var(--fin)}.res.l{color:light-dark(#b42318,#ff8a80)}
 table.eff{width:100%}table.eff th,table.eff td{padding-left:3px;padding-right:3px}table.eff td.num{font-size:12.5px}table.eff .crest{width:24px;height:24px;font-size:9px}
+/* Projections */
+.scbox{display:flex;flex-direction:column;align-items:flex-end;line-height:1.05}
+.proj{font:500 11px Inter,sans-serif;color:var(--mute);font-variant-numeric:tabular-nums;margin-top:2px}
+.projrow{display:grid;gap:6px;margin:10px 0 2px;font-size:13px}
+.projrow b{font-variant-numeric:tabular-nums}
+.wc{display:grid;gap:4px;font-size:12px;color:var(--mute)}
+.wcbar{display:block;height:6px;border-radius:99px;background:light-dark(#e6e9ee,#2a3340);overflow:hidden}
+.wcbar span{display:block;height:100%;background:var(--hot)}
+/* Season schedule */
+.wklist{display:grid;gap:6px;margin-top:10px}
+.wkrow{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"n o s" "e o s";column-gap:10px;align-items:center;text-align:left;width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;color:var(--ink);font:inherit;cursor:pointer}
+.wkrow[aria-pressed=true]{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot) inset}
+.wkn{grid-area:n;font-weight:700;font-size:13px}.wke{grid-area:e;font-size:11px;color:var(--mute);max-width:7.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wko{grid-area:o;display:flex;align-items:center;gap:8px;font-weight:600;min-width:0}.wko .crest{width:26px;height:26px;font-size:10px}
+.wks{grid-area:s;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wks .up{color:var(--mute);font-size:12px}
+.rs{display:inline-block;min-width:1.4em;text-align:center;font-weight:700;border-radius:6px;font-size:11px;padding:1px 3px}
+.rs.w{color:var(--fin)}.rs.l{color:light-dark(#b42318,#ff8a80)}.rs.p{color:var(--prov)}
+.wkdet{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.wkdet h3{margin:0;font-size:16px}
+.wkdet .sides{margin-top:8px}.wkdet .side .crest{width:40px;height:40px}.wkdet .tot{font-size:28px}
