@@ -407,3 +407,7 @@ table.eff{width:100%}table.eff th,table.eff td{padding-left:3px;padding-right:3p
 .ob.done{box-shadow:0 0 0 2px var(--line)}
 .ob.done.w{box-shadow:0 0 0 2px #22c55e}
 .ob.done.l{box-shadow:0 0 0 2px #ef4444}
+/* Opponent logo + full name in player panel tables */
+.oppf{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;font-weight:600;font-size:13px;line-height:1.15;text-align:left}
+.oppf .pro.opp{flex:none}
+table.maps caption .oppf{font-size:14px}
