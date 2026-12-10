@@ -266,22 +266,32 @@
       </form>`;
     const d = LU.data;
     if (d) {
-      const lk = d.lock || {};
-      h += lk.locked ? `<p class="lumsg lockd">🔒 ${esc(lk.reason || "Lineups are locked.")}</p>`
+      const lk = d.lock || {}, L = d.lineup;
+      const tagged = (p, bench) => { const rl = roleOf(canonName(p)), r = roleCls(rl);
+        return `<li${bench ? ' class="bn"' : ""}><span class="nm ${r}">${esc(p)}</span> <span class="tag ${r}">${esc(rl || "Role not set")}</span></li>`; };
+      const block = (title, sub, four) => `<div class="lubox"><h3>${title}${sub ? ` <span class="sub">${sub}</span>` : ""}</h3>
+        <ul class="lulist">${four.map(p => tagged(p)).join("")}</ul>
+        <ul class="lulist bench">${L.eligible.filter(p => !four.includes(p)).map(p => tagged(p, true)).join("")}</ul></div>`;
+      h += lk.locked ? `<p class="lumsg lockd">🔒 ${esc((lk.reason || "Lineups are locked.").replace(/LOCKED\s*·\s*/i, ""))}</p>`
         : `<p class="lumsg open">Open for changes${lk.locksAt ? ` until ${etTime(lk.locksAt)}` : ""}.</p>`;
-      const dup = LU.picks.filter((p, i) => p && LU.picks.indexOf(p) !== i);
-      const bench = d.lineup.eligible.filter(p => !LU.picks.includes(p));
-      h += `<form id="lusave" class="lupicks">${[0, 1, 2, 3].map(i => {
-          const cur = LU.picks[i], r = roleCls(roleOf(canonName(cur)));
-          return `<label class="slot"><span class="sl">Starter ${i + 1}${d.lineup.defaults[i] ? ` <span class="sub">default ${esc(d.lineup.defaults[i])}</span>` : ""}</span>
-            <select name="s${i}" class="nm ${r}"${lk.locked ? " disabled" : ""}>${d.lineup.eligible.map(p => `<option${p === cur ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>
-            <span class="tag ${r}">${esc(roleOf(canonName(cur)) || "Role not set")}</span></label>`; }).join("")}
-        <div class="benchbox"><h3>Bench <span class="sub">not counted</span></h3><ul class="lubench">${bench.map(p => {
-          const r = roleCls(roleOf(canonName(p))); return `<li><span class="nm ${r}">${esc(p)}</span> <span class="tag ${r}">${esc(roleOf(canonName(p)) || "Role not set")}</span></li>`; }).join("")}</ul></div>
-        ${dup.length ? `<p class="lumsg err">${esc(dup[0])} is picked twice.</p>` : ""}
-        <button type="submit"${lk.locked || dup.length || LU.busy ? " disabled" : ""}>Save lineup</button>
-        ${d.lineup.savedNote ? `<p class="fine">${esc(d.lineup.savedNote)}</p>` : ""}
-      </form>`;
+      const current = L.defaults, pending = current.map((x, i) => L.changes[i] || x);
+      const hasPending = L.changes.some(Boolean) && pending.join("|") !== current.join("|");
+      h += block("Current starters", "bench below, not counted", current);
+      if (hasPending) h += block("Your pending change", "starts at the next lock unless the commissioner overrides it", pending)
+        + `<p class="fine">${esc(L.savedNote || "This change was entered in your lineup sheet, not on this site.")}</p>`;
+      if (!lk.locked) {
+        const dup = LU.picks.filter((p, i) => p && LU.picks.indexOf(p) !== i);
+        const bench = L.eligible.filter(p => !LU.picks.includes(p));
+        h += `<form id="lusave" class="lupicks"><h3>Change for the next lock</h3>${[0, 1, 2, 3].map(i => {
+            const cur = LU.picks[i], r = roleCls(roleOf(canonName(cur)));
+            return `<label class="slot"><span class="sl">Starter ${i + 1}</span>
+              <select name="s${i}" class="nm ${r}">${L.eligible.map(p => `<option${p === cur ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>
+              <span class="tag ${r}">${esc(roleOf(canonName(cur)) || "Role not set")}</span></label>`; }).join("")}
+          <div class="benchbox"><h3>Bench with these picks <span class="sub">not counted</span></h3><ul class="lubench">${bench.map(p => tagged(p, true)).join("")}</ul></div>
+          ${dup.length ? `<p class="lumsg err">${esc(dup[0])} is picked twice.</p>` : ""}
+          <button type="submit"${dup.length || LU.busy ? " disabled" : ""}>Save lineup</button>
+        </form>`;
+      }
     }
     if (LU.msg) h += `<p class="lumsg ${LU.busy ? "wait" : LU.err ? "err" : "ok"}" role="status">${esc(LU.msg)}</p>`;
     return h + `</section>`;
