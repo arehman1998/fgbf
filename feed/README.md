@@ -89,4 +89,12 @@ Lineup Submissions. It doesn't write to the workbook. The webhook URL stays in S
 4. Pick `setupDiscord` in the function menu → **Run** → approve. A test message (no ping) appears in the channel.
 
 No redeploy needed: triggers run the saved code. `previewDiscord` logs what would be sent; `stopDiscord` turns it off.
-When a new pro event starts, add its Breaking Point event id to `eventPeriods` in `data/static.json`.
+Periods come from the workbook's **Season Setup** rows 2–24 (`Periods.gs`): event id + date window, so a new event needs no code change. Run `previewPeriods` to see every period's lock window.
+
+## Periods (`Periods.gs`, Dec 10, 2026)
+
+Every script reads the fantasy periods from **Season Setup** A2:H24 (name, Breaking Point event id, start/end dates ET, tab, status; Draft rows ignored). A Breaking Point match belongs to the row whose event id matches *and* whose dates include the match's ET date, because one event can cover several periods (1247 = 1.1–1.4). Nobody keeps event ids in code any more.
+
+- **Lineup lock** (`Lineups.gs`): locked from a period's first Breaking Point match (12:00 a.m. ET on its start date until a time is posted) to the Monday 12:00 a.m. ET after its end date or last match. Can't read Season Setup → locked.
+- **S&D tab** (`SnD.gs`): finished matches whose maps are all Ready are kept from the tab, not downloaded again (about 2 requests per run instead of one per match). Live and new matches are fetched every 15 minutes, and the last 10 days are re-checked once a day at 5 a.m. ET; a changed Ready value is noted in the **Changed** column. Rows are never dropped because Breaking Point was unreachable.
+- **Discord** and the **site** (feed `seasonPeriods`) use the same mapping.

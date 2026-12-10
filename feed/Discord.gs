@@ -15,7 +15,7 @@
  * Script properties (Project Settings → Script properties):
  *   DISCORD_WEBHOOK  (required) the channel webhook URL. Keep it here, never in the repo.
  *   DISCORD_MENTION  (optional) "@everyone" (default), "@here", a role id like 123456789012345678, or "none".
- * Uses SHEET_ID, fetchBp() (Code.gs), DEFAULT_STATIC_URL, OWNER_NAMES (Lineups.gs) from this same project.
+ * Uses SHEET_ID, fetchBp() (Code.gs), seasonPeriods_()/cachedBp_() (Periods.gs), DEFAULT_STATIC_URL, OWNER_NAMES (Lineups.gs).
  */
 
 var SITE_URL = 'https://arehman1998.github.io/fgbf/';
@@ -98,12 +98,12 @@ function discordTick() {
 function context_() {
   var props = PropertiesService.getScriptProperties();
   var st = JSON.parse(UrlFetchApp.fetch(props.getProperty('STATIC_URL') || DEFAULT_STATIC_URL).getContentText());
-  var cache = CacheService.getScriptCache(), bp = null, c = cache.get('dc:bp');
-  if (c) bp = JSON.parse(c);
-  else { bp = fetchBp(); if (bp && bp.length) try { cache.put('dc:bp', JSON.stringify(bp), 1200); } catch (e) {} }
-  var evp = st.eventPeriods || {};
+  var bp = cachedBp_();  // Periods.gs: Breaking Point list, cached 10 minutes
+  // Period of each match from Season Setup (event id + date window), not a hand-kept list.
+  var periods = [];
+  try { periods = seasonPeriods_(); } catch (e) { console.error(e); }
   var bpById = {};
-  (bp || []).forEach(function (m) { m.periodId = evp[String(m.ev)] || null; bpById[m.id] = m; });
+  (bp || []).forEach(function (m) { m.periodId = periodForMatch_(periods, m.ev, m.start); bpById[m.id] = m; });
 
   // Every known match: {periodId, start, home, away, bpId, done, w, lnx}
   var matches = [], seen = {};
@@ -122,14 +122,16 @@ function context_() {
     matches.push({ periodId: np.id, start: new Date(np.firstMatch), home: null, away: null, done: false });
   }
   matches = matches.filter(function (m) { return m.periodId && !isNaN(m.start); });
-  return { st: st, bpOk: bp !== null && bp.length > 0, matches: matches, sheet: null };
+  return { st: st, periods: periods, bpOk: bp !== null && bp.length > 0, matches: matches, sheet: null };
 }
 
 // One lock per period: its first match. Rosters stay locked until the period ends, so a later weekend of the
 // same period (e.g. Kickoff's second weekend) gets no reminder. If the earliest match we know of starts more than
-// 3 days after the period's start date (static.json "periods"), the first weekend is missing from the list, so skip.
+// 3 days after the period's start date (Season Setup), the first weekend is missing from the list, so skip.
 function locks_(ctx) {
-  var by = {}, periods = ctx.st.periods || {};
+  var by = {}, periods = {};
+  (ctx.periods || []).forEach(function (p) { periods[p.id] = p; });
+  Object.keys(ctx.st.periods || {}).forEach(function (k) { if (!periods[k]) periods[k] = ctx.st.periods[k]; });
   ctx.matches.forEach(function (m) { (by[m.periodId] = by[m.periodId] || []).push(m); });
   var out = [];
   Object.keys(by).forEach(function (p) {
@@ -160,6 +162,7 @@ function sheet_(ctx) {
 
 function periodName_(ctx, id) {
   try { var s = sheet_(ctx); if (s.periodId === id && s.label) return s.label; } catch (e) {}
+  var row = (ctx.periods || []).filter(function (p) { return p.id === id; })[0]; if (row && row.name) return row.name;
   var np = ctx.st.nextPeriod; if (np && np.id === id && np.event) return np.event;
   return id;
 }

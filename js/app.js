@@ -26,7 +26,7 @@
   const oppName = code => (C.proCodes || {})[String(code || "").toUpperCase()] || "";
   const oppFull = code => `<span class="oppf">${oppBadge(code)}${oppName(code) ? `<span>${esc(oppName(code))}</span>` : ""}</span>`;
   // Period tab ids (min1.1) → the event name from Season Setup (Kickoff Pro-Am).
-  const periodName = id => (C.periodNames || {})[id] || (D && D.period && D.period.id === id && D.period.label) || (D && D.nextPeriod && D.nextPeriod.id === id && D.nextPeriod.label) || id;
+  const periodName = id => (C.periodNames || {})[id] || (D && D.periodNames && D.periodNames[id]) || (D && D.period && D.period.id === id && D.period.label) || (D && D.nextPeriod && D.nextPeriod.id === id && D.nextPeriod.label) || id;
   const proBadge = (name, logo) => logo
     ? `<img class="pro" src="${esc(logo)}" alt="" title="${esc(name)}" data-mono="${mono(name)}">`
     : `<span class="pro" title="${esc(name || "Pro team not listed")}" aria-hidden="true">${mono(name)}</span>`;
@@ -694,7 +694,7 @@
       lineups: d.lineups.map(l => ({ ...l, starters: l.starters.map(fix), bench: (l.bench || []).map(fix) })) };
     lockbar(); if (!lockTimer) lockTimer = setInterval(lockbar, 1000);
     $("#updated").textContent = "Last updated " + etTime(d.updatedAt);
-    $("#period").innerHTML = `<span><b>${esc((C.periodNames || {})[d.period.id] || d.period.label || d.period.id)}</b> · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;
+    $("#period").innerHTML = `<span><b>${esc((C.periodNames || {})[d.period.id] || (d.periodNames || {})[d.period.id] || d.period.label || d.period.id)}</b> · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;
     $("#pstatus").innerHTML = statusBadge(d.period.status);
     $("#note").textContent = d.source;
   }
