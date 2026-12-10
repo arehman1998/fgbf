@@ -399,6 +399,15 @@
     if (el && (e.key === "Enter" || e.key === " ") && el.tagName !== "BUTTON") { e.preventDefault(); openPlayer(el.dataset.player); }
   });
 
+  // Transactions (adds/drops) logged in the workbook's Transactions tab. null = the feed doesn't carry the tab yet.
+  function txList(n, me) {
+    const tx = D.transactions; if (tx == null) return `<p class="empty">The transaction feed starts after the feed script update.</p>`;
+    if (!tx.length) return `<p class="empty">No moves logged yet.</p>`;
+    return `<ul class="txl">${tx.slice(0, n).map(x => { const t = team(x.teamId);
+      return `<li class="${x.teamId === me ? "mine" : ""}">${t ? crest(t) : ""}<span class="txb"><span class="txh"><b>${t ? tname(t) : esc(x.teamId)}</b><span class="txt">${esc(x.type || "Move")}</span><span class="txd">${esc(x.date)}</span></span>
+        ${x.added ? `<span class="txa">+ <span data-player="${esc(x.added)}" class="plink">${esc(x.added)}</span></span>` : ""}${x.dropped ? `<span class="txr">− ${esc(x.dropped)}</span>` : ""}${x.note ? `<span class="txn">${esc(x.note)}</span>` : ""}</span></li>`; }).join("")}</ul>`;
+  }
+
   function leagueView() {
     $("#picker").innerHTML = "";
     const dash = v => v == null ? "—" : v;
@@ -406,7 +415,8 @@
       <table class="stand"><thead><tr><th class="rk">Rank</th><th>Team</th><th class="num wv">Waiver</th><th class="num">PF</th><th class="num">PA</th></tr></thead><tbody>${D.teams.map(t =>
       `<tr${t.id === myTeam() ? ' class="mine"' : ""}><td class="rk"><b>${esc(t.standing)}</b>${moveTag(t.move)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}<span class="tinfo"><span class="tnm">${tname(t)}</span>${t.name && t.ownerName ? `<span class="oname">${esc(t.ownerName)}</span>` : ""}<span class="wl">${record(t.record)}${stk(t.streak) ? ` · ${stk(t.streak)}` : ""}</span></span></a></td>
         <td class="num wv">${dash(t.waiver)}</td><td class="num">${t.pf == null ? "—" : pts(t.pf)}</td><td class="num">${t.pa == null ? "—" : pts(t.pa)}</td></tr>`).join("")}</tbody></table>
-      <p class="fine">Rank, arrows, streak, waiver order and points for/against come straight from Standings 2.0.</p></section>`;
+      <p class="fine">Rank, arrows, streak, waiver order and points for/against come straight from Standings 2.0.</p></section>
+      <section aria-labelledby="txh"><div class="mhead"><h2 id="txh">Transactions</h2><span class="sub">adds, drops, waivers</span></div>${txList(30, myTeam())}</section>`;
     h += `<section aria-labelledby="mu"><div class="mhead"><h2 id="mu">${esc(D.period.label)} matchups</h2><span class="sub">Live totals</span></div>${D.matchups.filter(m => m.periodId === D.period.id).map(m => {
       const row = s => { const x = team(s.teamId), ld = m.status === "final" ? m.winnerTeamId === x.id : m.leaderTeamId === x.id;
         return `<span class="r${ld ? " ld" : ""}">${crest(x)}${tname(x)}</span><span class="s">${pts(s.total)}</span>`; };
@@ -622,6 +632,7 @@
     const links = [["#rosters", "Rosters"], ["#league", "Standings"], ["#recap", "Weekly recap"], ["#stats", "Player stats"], ["#schedule", "Pro schedule"], ["#lineup", "Set lineup"]];
     return `<section aria-labelledby="hgm"><div class="mhead"><h2 id="hgm">This week</h2><span class="sub">${esc(D.period.label)}</span></div><div class="hgames">${ms.map(row).join("")}</div>
         <p class="fine">Live totals from the sheet; the highlighted side is the sheet's ${ms.some(x => x.status === "final") ? "winner" : "provisional leader"}.</p></section>
+      <section aria-labelledby="htx"><div class="mhead"><h2 id="htx">Recent moves</h2><a class="sub" href="#league">All ›</a></div>${txList(3, me)}</section>
       <section aria-labelledby="hstn"><div class="mhead"><h2 id="hstn">Standings</h2><a class="sub" href="#league">Full table ›</a></div><div class="hsts">${st}</div></section>
       <nav class="hlinks" aria-label="Go to">${links.map(([h, l]) => `<a href="${h}">${l}</a>`).join("")}<a data-waiver href="${esc(C.waiverFormUrl)}" target="_blank" rel="noopener">Waivers ↗</a></nav>`;
   }
