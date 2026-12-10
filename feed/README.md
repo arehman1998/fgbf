@@ -63,3 +63,6 @@ or that lock info can't be read (it fails closed).
 4. **Deploy → Manage deployments → Edit → Version: New version → Deploy.** The URL stays the same.
 
 Five wrong PINs pause that team's form for 6 hours (3-digit PINs need the longer pause).
+
+## Since schema 2 (Dec 10, 2026)
+The script only sends raw, league-facing sheet ranges. All mapping lives in the site's `js/feedmap.js`, so site and feed changes ship with a normal site deploy. Redeploy the script only if the list of tabs/ranges it reads has to change.

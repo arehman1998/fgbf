@@ -59,7 +59,8 @@ window.FGBF_ADAPTER = (() => {
     let d;
     if (cfg.feedUrl) {
       const [feed, st] = await Promise.all([getJson(cfg.feedUrl), getJson(cfg.staticUrl).catch(() => ({}))]);
-      d = feed;
+      // Raw feed (schema 2): the site maps the sheet ranges itself. Older feeds arrive already mapped.
+      d = feed && feed.raw && window.FGBF_TOFEED ? window.FGBF_TOFEED({ ...feed.raw, periods: st.periods || {} }) : feed;
       const errs = validate(d);
       if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
       d = merge(d, st);
