@@ -449,3 +449,6 @@ table.maps caption .oppf{font-size:14px}
 .hs b{font-size:clamp(24px,7.4vw,32px)}
 .hv{font-size:10.5px;overflow-wrap:anywhere}
 .hlinks a:last-child{grid-column:1/-1}
+/* My team highlights */
+.rcard.mine{outline:2px solid var(--hot);outline-offset:-1px}
+table.stand tr.mine td{background:light-dark(#fff4ec,#2a1d16)}
