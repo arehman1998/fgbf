@@ -190,3 +190,6 @@ body[data-view=rosters] main.wrap{max-width:1080px}
 .ptot span{color:var(--mute);font-size:13px}.ptot b{font:700 30px "Barlow Condensed",sans-serif;margin-left:auto;font-variant-numeric:tabular-nums}
 h3.pm{margin:16px 0 4px;font-size:18px}
 table.maps{margin-top:4px;font-size:14px}table.maps td,table.maps th{padding:6px 4px}
+table.maps tfoot td { border-top: 1px solid var(--line, rgba(127,127,127,.35)); font-weight: 700; }
+table.maps caption { text-align: left; font-weight: 700; padding: .5rem 0 .25rem; }
+table.maps.ser { margin-top: .25rem; }
