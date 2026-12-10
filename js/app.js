@@ -62,7 +62,7 @@
       return `<button type="button" class="wkrow" data-sweek="${w.week}" data-team="${esc(t.id)}" aria-pressed="${w === sel}">
         <span class="wkn">Wk ${w.week}</span><span class="wke">${esc(periodName(w.periodId))}</span>
         <span class="wko">${o ? crest(o) : ""}<span>${o ? tname(o) : esc(w.opp)}</span></span>
-        <span class="wks">${typeof w.points === "number" ? `<span class="rs ${w.status === "final" ? (r || "").toLowerCase() : "p"}">${r}</span> ${pts(w.points)}–${pts(w.against)}` : `<span class="up">${w.week === cur ? "Live" : "Upcoming"}</span>`}</span></button>`; }).join("");
+        <span class="wks">${typeof w.points === "number" ? `<span class="rs ${w.status === "final" ? (r || "").toLowerCase() : "p"}">${r}</span><span class="sc2"><b>${pts(w.points)}</b><span>${pts(w.against)}</span></span>` : `<span class="up">${w.week === cur ? "Live" : "Upcoming"}</span>`}</span></button>`; }).join("");
     // Detail of the chosen week.
     const o = team(sel.opp), played = typeof sel.points === "number";
     let det = `<div class="wkdet"><div class="mhead"><h3>Week ${sel.week} · ${esc(periodName(sel.periodId))}</h3>${played ? statusBadge(sel.status) : `<span class="status prov">Upcoming</span>`}</div>
