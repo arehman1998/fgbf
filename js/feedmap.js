@@ -212,6 +212,9 @@ function toFeed(s) {
     nextPeriod: nextPeriod, updatedAt: s.updatedAt,
     teams: teams, matchups: matchups, lineups: lineups, schedule: schedule, slate: slate, stats: stats, breakdown: breakdown,
     // Every week's per-owner row from Standings 2.0 that has points (for the weekly recap and its history).
+    // The whole season's schedule (every week's pairing), with points/results once the sheet has them.
+    weeks: weekly.map(function (w) { return { week: w.week, periodId: w.periodId, owner: w.owner, opp: w.opp, points: w.points, against: w.against,
+      status: w.publication === 'final' ? 'final' : 'provisional', result: w.result || null }; }),
     results: weekly.filter(function (w) { return w.points !== null && w.points !== undefined; }).map(function (w) {
       return { week: w.week, periodId: w.periodId, owner: w.owner, opp: w.opp, points: w.points, against: w.against,
                status: w.publication === 'final' ? 'final' : 'provisional', result: w.result || null }; })
