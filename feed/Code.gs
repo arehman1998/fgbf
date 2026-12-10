@@ -61,9 +61,29 @@ function buildRaw() {
       avgVals: trim(avgVals), avgForms: trim(avgForms),
       proNames: read('Season Setup', 29, 1, 16, 1).map(function (r) { return r[0]; }),
       scoring: periodTab ? read(String(periodTab).trim(), 1, 1, 420, 104) : [],
+      bp: fetchBp(),
       updatedAt: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX")
     }
   };
+}
+
+// Breaking Point match list (public site data): recent results and upcoming/bracket series, so the site can show
+// series wins/losses and fill bracket opponents without anyone editing a file. Fails quietly (site falls back).
+function fetchBp() {
+  var page = function (status) {
+    var input = { '0': { json: { seasonId: 2027, status: status, cdlOnly: false, teamIds: [], eventIds: [], pageSize: 60, slug: 'cod' } } };
+    var url = 'https://breakingpoint.gg/api/trpc/cached.matches.fetchMatchesPage?batch=1&input=' + encodeURIComponent(JSON.stringify(input));
+    var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return [];
+    return ((JSON.parse(res.getContentText())[0] || {}).result || {}).data.json.data || [];
+  };
+  try {
+    return page('completed').concat(page('upcoming_live')).map(function (m) {
+      return { id: String(m.id), ev: m.event_id, start: m.datetime, round: (m.round || {}).name || '', st: m.status,
+        t1: (m.team1 || {}).name || null, t2: (m.team2 || {}).name || null, s1: m.team_1_score, s2: m.team_2_score,
+        w: m.winner_id == null ? null : (m.winner_id === m.team_1_id ? 1 : 2), lnx: m.loser_next_match_id != null };
+    });
+  } catch (e) { return null; }
 }
 
 // Drop trailing empty cells and rows to keep the response small.
