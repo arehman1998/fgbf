@@ -499,3 +499,8 @@ table.stand tr.mine td{background:light-dark(#fff4ec,#2a1d16)}
 .po.cl{background:#22c55e22;color:light-dark(#15803d,#4ade80)}.po.el{background:#ef444422;color:light-dark(#b42318,#f87171)}.po.ic{color:var(--mute);border:1px solid var(--line)}
 .pol li.cut{display:block;background:none;padding:2px 0;text-align:center;font-size:10.5px;font-weight:700;color:var(--mute);border-top:1px dashed var(--mute);border-radius:0;letter-spacing:.06em;text-transform:uppercase}
 .pol li.cut span{position:relative;top:-9px;background:var(--panel);padding:0 6px}
+/* Stats: last 5 series */
+.l5{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.l5>span{font:600 12px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;padding:3px 5px;border-radius:6px;background:var(--panel2);border:1px solid var(--line)}
+.l5>span.hi{color:light-dark(#15803d,#4ade80)}.l5>span.lo{color:light-dark(#b42318,#f87171)}
+.l5>span.nw{border-color:currentColor;font-weight:700}
