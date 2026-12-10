@@ -223,3 +223,23 @@ table.maps.ser { margin-top: .25rem; }
 .lubox h3,.lupicks h3{margin:0 0 6px;font-size:16px}
 .lulist{list-style:none;margin:0;padding:0}.lulist li{padding:4px 0}
 .lulist.bench{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}.lulist .bn .nm{font-style:italic}
+/* League standings */
+table.stand td{vertical-align:middle}
+table.stand .rk{white-space:nowrap;width:2.6em}
+table.stand .rk b{font-size:17px}
+table.stand .rk .mv{display:block;margin:0}
+table.stand .tcell{align-items:center}
+.tinfo{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.tnm{font-weight:600}
+.wl{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.stk{font-weight:700}.stk.up{color:var(--fin)}.stk.dn{color:light-dark(#b42318,#ff8a80)}
+table.stand td.num,table.stand th.num{font-size:12.5px;padding-left:4px;padding-right:4px;white-space:nowrap}
+table.stand{width:100%;table-layout:auto}
+table.stand th,table.stand td{padding-left:3px;padding-right:3px}
+table.stand th{font-size:11px}
+table.stand .rk{width:2.1em}
+table.stand .tcell{gap:6px}
+table.stand .crest{width:26px;height:26px;font-size:10px}
+table.stand .wl{white-space:nowrap}
+table.stand td.num{font-size:12px}
+@media (max-width:380px){table.stand td.num{font-size:11.5px}}

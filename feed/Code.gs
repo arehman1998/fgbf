@@ -170,6 +170,13 @@ function toFeed(s) {
   var rankCol = (s.standingsHead || []).map(key).indexOf('rank');
   // Ties are read only from a column headed "Ties" (column G may become "Move").
   var tiesCol = s.standingsHead ? s.standingsHead.map(key).indexOf('ties') : 6;
+  // Points for/against, streak and waiver order: found by header name too; shown exactly as the sheet has them.
+  var hdrIdx = function (re) { var h = (s.standingsHead || []).map(key); for (var i = 0; i < h.length; i++) if (re.test(h[i])) return i; return -1; };
+  var pfCol = hdrIdx(/^points for$/), paCol = hdrIdx(/^points against$/), streakCol = hdrIdx(/^streak$/), waiverCol = hdrIdx(/waiver/);
+  var streak = function (v) {
+    var m = String(v || '').toUpperCase().match(/([WLT])\s*(\d+)|(\d+)\s*([WLT])/);
+    return m ? { type: m[1] || m[4], n: Number(m[2] || m[3]) } : null;
+  };
   var move = function (v) {
     var m = String(v || '').match(/([↑↓+\-])\s*(\d+)/);
     return m ? (m[1] === '↑' || m[1] === '+' ? 1 : -1) * Number(m[2]) : (moveCol >= 0 ? 0 : null);
@@ -179,7 +186,9 @@ function toFeed(s) {
     if (teams.length >= 8 || !r[0] || num(r[1]) === null) return;
     teams.push({ id: teamId(r[0]), owner: String(r[0]).trim(), name: null, logo: null,
                  record: { w: num(r[1]) || 0, l: num(r[2]) || 0, t: tiesCol >= 0 ? num(r[tiesCol]) || 0 : 0 },
-                 standing: rankCol >= 0 && num(r[rankCol]) ? num(r[rankCol]) : teams.length + 1, move: moveCol >= 0 ? move(r[moveCol]) : null });  // Playoff status and points for/against are left out on purpose.
+                 standing: rankCol >= 0 && num(r[rankCol]) ? num(r[rankCol]) : teams.length + 1, move: moveCol >= 0 ? move(r[moveCol]) : null,
+                 pf: pfCol >= 0 ? num(r[pfCol]) : null, pa: paCol >= 0 ? num(r[paCol]) : null,
+                 streak: streakCol >= 0 ? streak(r[streakCol]) : null, waiver: waiverCol >= 0 ? num(r[waiverCol]) : null });  // Playoff status is left out on purpose.
   });
 
   if (rankCol >= 0) teams.sort(function (a, b) { return a.standing - b.standing; });
