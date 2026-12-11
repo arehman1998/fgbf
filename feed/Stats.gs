@@ -147,7 +147,7 @@ function statsFillTab_(pid, lay, states, logoRows, out) {
         var all = (g.player_stats || []).filter(function (p) { return !p.deleted_at; });
         var ready = all.length >= 8 && all.every(function (p) { return p.kills != null && p.deaths != null; }) &&
           (g.mode_id !== 2 || all.every(function (p) { return p.plant_count != null && p.defuse_count != null; }));
-        if (!ready) return;   // map not fully posted yet: next run
+        if (!ready || g.winner_id == null) return;   // map still being played or not fully posted: next run
         var why = st.id + ' ' + mode + ' map ' + g.game_num;
         // Header: map count / rounds, opponent code (first map of the series), opponent logo.
         var rounds = g.mode_id === 2 ? (stats.filter(function (p) { return p.snd_rounds != null; })[0] || {}).snd_rounds : 1;
