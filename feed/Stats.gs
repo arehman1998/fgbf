@@ -32,7 +32,10 @@ function previewStats() { var r = runStats_(true); logStats_(r); return r.writes
 function refreshStats() {
   var guard = LockService.getScriptLock();
   if (!guard.tryLock(5000)) return 0;
-  try { var r = runStats_(false); logStats_(r); writeStatsReport_(r); return r.writes.length; } finally { guard.releaseLock(); }
+  try {
+    // Lineups first (LineupLock.gs): a period that just locked gets its starters before any stats land.
+    try { if (typeof lineupLock_ === 'function') lineupLock_(false); } catch (e) { console.error('lineup lock: ' + e); }
+    var r = runStats_(false); logStats_(r); writeStatsReport_(r); return r.writes.length; } finally { guard.releaseLock(); }
 }
 function setupStats() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'refreshStats') ScriptApp.deleteTrigger(t); });
