@@ -109,10 +109,13 @@
   function pcell(p, bench, side) {
     if (!p) return `<div class="pc empty ${side}"></div>`;
     const r = roleCls(p.role), nm = String(p.player || "");
-    return `<div class="pc ${side}${bench ? " bench" : ""}" data-player="${esc(nm)}" tabindex="0" role="button" aria-label="${esc(nm)}: how they scored">${proBadge(p.proTeam, p.proTeamLogo)}
+    return `<div class="pc ${side}${bench ? " bench" : ""}${p.flag ? " flagged" : ""}" data-player="${esc(nm)}" tabindex="0" role="button" aria-label="${esc(nm)}${p.flag ? ", " + esc(p.flag.label) : ""}: how they scored">${proBadge(p.proTeam, p.proTeamLogo)}${flagTag(p.flag)}
       <span class="nm ${r}${nm.length >= 9 ? " long xl" : nm.length >= 7 ? " long" : ""}">${esc(nm)}</span><span class="sc${p.seriesLeft > 0 ? " on" : ""}">${pts(p.score)}</span>
       <span class="tag ${r}">${esc(p.role || "No role")}</span>${typeof p.avg === "number" ? `<span class="proj">proj ${pts(p.avg)}</span>` : `<span class="proj"></span>`}${oppStrip(p)}</div>`;
   }
+  // Roster-news tag: "Benched", "Dropped", … with the full reason on hover and in the player sheet.
+  const FLAGWORD = { benched: "Benched", dropped: "Dropped", sub: "Sub", moved: "Moved" };
+  const flagTag = (f, long) => !f ? "" : `<span class="ptag ${esc(f.kind)}" title="${esc(f.label)} · ${esc(f.source)}${f.date ? ", " + esc(f.date) : ""}">⚠ ${esc(long ? f.label : FLAGWORD[f.kind] || "Out")}</span>`;
   const pairs = (a, b, bench) => { const n = Math.max(a.length, b.length); let h = "";
     for (let i = 0; i < n; i++) h += `<div class="prow">${pcell(a[i], bench, "l")}${pcell(b[i], bench, "r")}</div>`;
     return h; };
@@ -141,7 +144,8 @@
     const playedNow = st ? (st.series || []).filter(x => x.periodId === D.period.id).length : 0;
     const left = lp && typeof lp.seriesLeft === "number" ? lp.seriesLeft : null;
     const games = left == null ? null : left + playedNow;  // null = unknown
-    return { name, avg, left, games, role: lp ? lp.role : st ? st.role : null };
+    const flag = lp && lp.flag && lp.flag.kind !== "moved" ? lp.flag : null;  // benched/dropped: treat like "no series"
+    return { name, avg, left, games: flag ? 0 : games, flag, role: lp ? lp.role : st ? st.role : null };
   }
   function startSit(names, current, title) {
     const all = names.map(sitInfo);
@@ -149,7 +153,7 @@
     const best = [...ok, ...all.filter(p => p.games === 0)].slice(0, 4).map(p => p.name);
     const lc = x => String(x).toLowerCase(), cur = current.map(lc), bl = best.map(lc);
     const outs = current.filter(n => !bl.includes(lc(n))), ins = best.filter(n => !cur.includes(lc(n)));
-    const tagFor = p => p.games === 0 ? `<span class="ss no">no series</span>` : p.left > 0 ? `<span class="ss go">${p.left} left</span>` : "";
+    const tagFor = p => p.flag ? `<span class="ss no">${esc((FLAGWORD[p.flag.kind] || "out").toLowerCase())}</span>` : p.games === 0 ? `<span class="ss no">no series</span>` : p.left > 0 ? `<span class="ss go">${p.left} left</span>` : "";
     const li = p => { const r = roleCls(p.role); return `<li class="${bl.includes(lc(p.name)) ? "in" : "out"}"><span class="nm ${r}">${esc(p.name)}</span><span class="tag ${r}">${esc(p.role || "No role")}</span>${tagFor(p)}<b>${p.avg == null ? "—" : pts(p.avg)}</b></li>`; };
     return `<div class="sitbox"><h3>${title}</h3>
       <p class="sitmsg">${outs.length ? outs.map((o, i) => `Suggested swap: start <b>${esc(ins[i])}</b> instead of <b>${esc(o)}</b>`).join(" · ") : "Your four starters are already the best by season average."}</p>
@@ -247,7 +251,7 @@
     const order = [...(me ? [me] : []), ...mm.flatMap(m => [m.home.teamId, m.away.teamId]), ...ms.flatMap(m => [m.home.teamId, m.away.teamId]), ...D.teams.map(t => t.id)].filter((id, i, a) => a.indexOf(id) === i && team(id));
     const row = (p, bench) => { const r = roleCls(p.role);
       return `<tr class="${bench ? "bench" : ""}" data-player="${esc(p.player)}" tabindex="0" role="button"><td class="lg">${proBadge(p.proTeam, p.proTeamLogo)}</td>
-        <td><span class="nm ${r}">${esc(p.player)}</span> <span class="tag ${r}">${esc(p.role || "Role not set")}</span></td>
+        <td><span class="nm ${r}">${esc(p.player)}</span> <span class="tag ${r}">${esc(p.role || "Role not set")}</span>${p.flag ? " " + flagTag(p.flag) : ""}</td>
         <td class="num avg">${pts(p.avg)}</td><td class="num live${p.seriesLeft > 0 ? " on" : ""}">${pts(p.score)}</td></tr>`; };
     const card = id => {
       const t = team(id), lu = D.lineups.find(l => l.teamId === id && l.periodId === D.period.id);
@@ -347,6 +351,7 @@
       <button type="button" class="x" data-close aria-label="Close">✕</button></header>`;
     h += `<div class="ptot"><span>${esc(D.period.label)} score</span><b>${pts(lp ? lp.score : null)}</b>${statusBadge(D.period.status)}</div>`;
     if (benched) h += `<p class="fine top">Bench: this score doesn't count toward the team total.</p>`;
+    if (lp && lp.flag) h += `<p class="pflag">${flagTag(lp.flag, true)} <span class="sub">${esc(lp.flag.source)}${lp.flag.date ? ", " + esc(lp.flag.date) : ""}.${benched ? "" : " Still in this lineup; the owner can swap them before the next lock."}</span></p>`;
     if (bd && bd.modes.length) {
       // Kills, deaths and objectives are counted from the map rows listed below, so every total visibly adds up.
       const add = (maps, c) => maps.reduce((a, x) => a + (x[c] || 0), 0);
@@ -550,6 +555,9 @@
     for (const l of D.lineups) for (const p of [...l.starters, ...(l.bench || [])]) if (p.player.toLowerCase() === k) return p.role;
     const s = (D.stats || []).find(p => p.player.toLowerCase() === k); return s ? s.role : null; };
   const canonName = n => (C.playerAliases || {})[String(n || "").toLowerCase()] || n;
+  const flagOfName = name => { const k = String(canonName(name) || "").toLowerCase();
+    for (const l of D.lineups) for (const p of [...l.starters, ...(l.bench || [])]) if (p.player.toLowerCase() === k) return p.flag || null;
+    return null; };
   function lineupView() {
     $("#picker").innerHTML = "";
     if (!LU.team && !LU.data) LU.team = myTeam();
@@ -572,10 +580,11 @@
       h += `<form id="lusave" class="lupicks">${[0, 1, 2, 3].map(i => {
           const cur = LU.picks[i], r = roleCls(roleOf(canonName(cur)));
           return `<label class="luslot"><span class="sl">Starter ${i + 1}${d.lineup.defaults[i] ? `<span class="sub">Default: ${esc(d.lineup.defaults[i])}</span>` : ""}</span>
-            <select name="s${i}" class="nm ${r}"${lk.locked ? " disabled" : ""}>${d.lineup.eligible.map(p => `<option${p === cur ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>
-            <span class="tag ${r}">${esc(roleOf(canonName(cur)) || "Role not set")}</span></label>`; }).join("")}
+            <select name="s${i}" class="nm ${r}"${lk.locked ? " disabled" : ""}>${d.lineup.eligible.map(p => { const f = flagOfName(p);
+              return `<option value="${esc(p)}"${p === cur ? " selected" : ""}>${esc(p)}${f ? " ⚠ " + esc(FLAGWORD[f.kind] || "Out") : ""}</option>`; }).join("")}</select>
+            <span class="tag ${r}">${esc(roleOf(canonName(cur)) || "Role not set")}</span>${flagTag(flagOfName(cur), true)}</label>`; }).join("")}
         <div class="benchbox"><h3>Bench <span class="sub">not counted</span></h3><ul class="lubench">${bench.map(p => {
-          const r = roleCls(roleOf(canonName(p))); return `<li><span class="nm ${r}">${esc(p)}</span> <span class="tag ${r}">${esc(roleOf(canonName(p)) || "Role not set")}</span></li>`; }).join("")}</ul></div>
+          const r = roleCls(roleOf(canonName(p))); return `<li><span class="nm ${r}">${esc(p)}</span> <span class="tag ${r}">${esc(roleOf(canonName(p)) || "Role not set")}</span> ${flagTag(flagOfName(p))}</li>`; }).join("")}</ul></div>
         ${startSit(d.lineup.eligible, LU.picks.filter(Boolean), "Start/sit helper")}
         ${dup.length ? `<p class="lumsg err">${esc(dup[0])} is picked twice.</p>` : ""}
         <button type="submit"${lk.locked || dup.length || LU.busy ? " disabled" : ""}>Save lineup</button>
@@ -740,6 +749,10 @@
     h += `<p class="hlock">${D.period.locked && !(D.period.lockAt && Date.parse(D.period.lockAt) > Date.now()) ? `🔒 ${esc(D.period.label)} rosters are locked.` : ""}${lockAt ? ` Next lock <b>${etFull(lockAt)}</b>.` : ""} <a href="#lineup">Set your lineup ›</a></p></section>`;
     // Your best starter this period, from the sheet's live scores.
     const lu = D.lineups.find(l => l.teamId === t.id && l.periodId === D.period.id);
+    const news = lu ? [...lu.starters.map(p => ({ p, st: true })), ...(lu.bench || []).map(p => ({ p, st: false }))].filter(x => x.p.flag) : [];
+    if (news.length) h += `<section class="newsbox" aria-labelledby="hnews"><h2 id="hnews">⚠ Pro roster news</h2><ul>${news.map(x =>
+      `<li><b>${esc(x.p.player)}</b> <span class="sub">${x.st ? "starter" : "bench"}</span> ${flagTag(x.p.flag, true)} <span class="sub">${esc(x.p.flag.source)}${x.p.flag.date ? ", " + esc(x.p.flag.date) : ""}</span></li>`).join("")}</ul>
+      ${news.some(x => x.st && x.p.flag.kind !== "moved") ? `<p class="fine">A flagged starter may not play. <a href="#lineup">Swap them before the next lock ›</a> If rosters are already locked and they play no maps, the league's auto-sub rule applies.</p>` : ""}</section>`;
     if (lu && lu.starters.length) { const top = lu.starters.filter(p => typeof p.score === "number").sort((a, b) => b.score - a.score)[0];
       if (top) h += `<section aria-labelledby="htop"><h2 id="htop">Your top starter</h2><div class="pgrid"><div class="prow one">${pcell(top, false, "l")}</div></div></section>`; }
     return h + homeLeague(t.id) + `<details class="hchange"><summary>Not ${tname(t)}? Change team</summary>${pick}<button type="button" class="linkbtn" data-myteam="">Forget my team</button></details>`;
@@ -794,8 +807,10 @@
     // One name per player, and fill a missing pro team/role from the season stats row for that player.
     const al = C.playerAliases || {}, canon = n => al[String(n || "").toLowerCase()] || n;
     const byName = new Map((d.stats || []).map(p => [canon(p.player).toLowerCase(), p]));
-    const fix = p => { const player = canon(p.player), st = byName.get(player.toLowerCase()) || {};
-      return { ...p, player, proTeam: p.proTeam || st.proTeam || null, proTeamLogo: p.proTeamLogo || st.proTeamLogo || null, role: p.role || st.role || null }; };
+    // Pro roster news (js/flags.js): a label only; the player stays exactly where the sheet's lineup has them.
+    const flagOf = (name, raw, pro) => !window.FGBF_FLAG ? null : FGBF_FLAG(name, pro, d.transfers, d.playerStatus, C.bpTags) || (raw !== name ? FGBF_FLAG(raw, pro, d.transfers, d.playerStatus, C.bpTags) : null);
+    const fix = p => { const player = canon(p.player), st = byName.get(player.toLowerCase()) || {}, proTeam = p.proTeam || st.proTeam || null;
+      return { ...p, player, proTeam, proTeamLogo: p.proTeamLogo || st.proTeamLogo || null, role: p.role || st.role || null, flag: flagOf(player, p.player, proTeam) }; };
     const bd = {}; Object.entries(d.breakdown || {}).forEach(([k, v]) => { bd[canon(k).toLowerCase()] = v; });
     D = { ...d, breakdown: bd, teams: d.teams.map(t => ({ ...t, ...(names[t.id] || {}) })),
       stats: (d.stats || []).map(p => ({ ...p, player: canon(p.player) })),

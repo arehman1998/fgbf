@@ -91,6 +91,9 @@ window.FGBF_ADAPTER = (() => {
       const evp = st.eventPeriods || {};
       if (d) d.bp = bpRaw.map(m => ({ ...m, periodId: (sp.length ? periodFor(sp, m.ev, m.start) : evp[String(m.ev)]) || null }));
       if (d) d.periodNames = Object.fromEntries(sp.filter(p => p.name).map(p => [p.id, p.name]));
+      // Pro roster news: Breaking Point transfers (feed, else the copy in static.json) + the optional Player Status tab.
+      if (d) { d.transfers = feed && feed.raw && Array.isArray(feed.raw.transfers) ? feed.raw.transfers : (st.transfers || []);
+               d.playerStatus = (feed && feed.raw && feed.raw.playerStatus) || []; }
       const errs = validate(d);
       if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
       d = merge(d, st);
@@ -104,7 +107,8 @@ window.FGBF_ADAPTER = (() => {
       season: d.season, period: d.period, nextPeriod: d.nextPeriod || null, updatedAt: d.updatedAt, source: d.source || "",
       teams: d.teams.slice(), // keep Standings 2.0 order
       matchups: d.matchups || [], lineups: d.lineups || [],
-      periodNames: d.periodNames || {}, proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || [], transactions: d.transactions || null, trades: d.trades || null
+      periodNames: d.periodNames || {}, proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || [], transactions: d.transactions || null,
+      trades: d.trades || null, transfers: d.transfers || [], playerStatus: d.playerStatus || []
     };
   }
   return { load };

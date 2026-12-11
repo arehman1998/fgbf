@@ -3,7 +3,7 @@
 // pages, code and data are network-first, falling back to the last copy only when offline.
 const VERSION = "202612111945";
 const CACHE = "fgbf-" + VERSION;
-const SHELL = ["./", "index.html", "css/site.css", "js/config.js", "js/feedmap.js", "js/adapter.js", "js/app.js",
+const SHELL = ["./", "index.html", "css/site.css", "js/config.js", "js/feedmap.js", "js/flags.js", "js/adapter.js", "js/app.js",
   "data/sample.json", "data/static.json", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", e => {

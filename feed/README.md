@@ -110,3 +110,20 @@ Statuses: Proposed (private to the two owners, never in the feed) → Declined /
 **Commissioner's step:** when a trade says Approved, move the players on the rosters (and Private Lineup eligible lists), add a "Trade" row to Transactions, and set the trade's Status to **Processed**.
 
 Install: add `Trades.gs` to the Apps Script project, paste the new `Lineups.gs`, `Code.gs` and `Discord.gs`, Save, then Deploy → Manage deployments → pencil → New version (same /exec URL). No new properties or triggers.
+## Pro roster news (`Roster.gs`, Dec 11, 2026)
+
+Flags fantasy-rostered players whom their pro team benched, dropped or moved:
+
+- **Automatic:** Breaking Point's public player-transfer list (behind breakingpoint.gg/cdl/player-transfers). Each move has a new role:
+  Player, Benched, Substitute, Free Agent, Restricted Free Agent. Covers CDL teams; Pro-Am teams (Gentle Pink, OMiT, …) aren't tracked there.
+  Moves before `TRANSFERS_SINCE` (Script property, default `2026-12-01`) are ignored.
+- **Commissioner override:** workbook tab **Player Status** (Player | Status | Note | Updated (ET)). Status Benched / Dropped / Substitute / Out
+  flags the player; **Active** clears a Breaking Point flag. Delete the row when it no longer applies.
+
+What happens: the feed adds `transfers` and `playerStatus`; the site shows a red ⚠ tag on the player (Matchup, Rosters, Home, Lineup form,
+player sheet) and the start/sit helper sets them aside. Discord posts each new move once ("Pro roster news"), and the lock reminder repeats
+flagged starters. Optional Script properties `DISCORD_USER_AR`, `DISCORD_USER_CHIN`, … (Discord user ids) also tag that owner.
+Nothing moves a player in a lineup: the sheet stays the official lineup, and the auto-sub rule covers a starter who plays no maps.
+
+**Setup:** in Apps Script, **+ → Script**, name it `Roster`, paste [`Roster.gs`](Roster.gs); replace `Code.gs` and `Discord.gs` with the new
+versions; Save; **Deploy → Manage deployments → Edit → Version: New version → Deploy**. Run `previewRosterNews` to see what would be flagged.

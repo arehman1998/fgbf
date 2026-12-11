@@ -7,6 +7,9 @@
  *   2. Heads-up when a starter's pro team has no series left in the current period while other teams
  *      are still playing (eliminated, or not in this period's bracket at all). Each player is flagged
  *      once per period. The lock reminder also repeats any such starters.
+ *   3. Pro roster news (2026-12-11): a rostered player (starter or bench) was benched, dropped or moved by their
+ *      pro team, per Breaking Point's transfer list or the commissioner's optional "Player Status" tab (Roster.gs).
+ *      Each move is posted once; the lock reminder repeats flagged starters.
  *
  * Starters come from the workbook's Lineup Center (the same public view as the site), never from
  * Private Lineups or Lineup Submissions, so nobody's private picks are posted. It reads; it never writes
@@ -15,7 +18,9 @@
  * Script properties (Project Settings → Script properties):
  *   DISCORD_WEBHOOK  (required) the channel webhook URL. Keep it here, never in the repo.
  *   DISCORD_MENTION  (optional) "@everyone" (default), "@here", a role id like 123456789012345678, or "none".
- * Uses SHEET_ID, fetchBp() (Code.gs), seasonPeriods_()/cachedBp_() (Periods.gs), DEFAULT_STATIC_URL, OWNER_NAMES (Lineups.gs).
+ *   DISCORD_USER_AR, DISCORD_USER_CHIN, … (optional) an owner's Discord user id; roster news then also tags that owner.
+ * Uses SHEET_ID, fetchBp() (Code.gs), seasonPeriods_()/cachedBp_() (Periods.gs), DEFAULT_STATIC_URL, OWNER_NAMES (Lineups.gs),
+ * cachedTransfers_()/readPlayerStatus_()/flagPlayer_() (Roster.gs).
  */
 
 var SITE_URL = 'https://arehman1998.github.io/fgbf/';
@@ -34,7 +39,7 @@ function setupDiscord() {
 
 // Posts a test message with no ping, so you can see it reaches the right channel.
 function testDiscord() {
-  post_('FGBF bot connected ✅ Lock reminders and "no series left" heads-ups will post here.', false);
+  post_('FGBF bot connected ✅ Lock reminders, "no series left" heads-ups and pro roster news will post here.', false);
 }
 
 // Turns the pings off (removes the trigger).
@@ -48,6 +53,7 @@ function previewDiscord() {
   var ctx = context_();
   console.log('Next lock: ' + (nextLock_(ctx) || 'none'));
   console.log('Starters with no series left: ' + JSON.stringify(deadStarters_(ctx)));
+  console.log('Pro roster news: ' + JSON.stringify(rosterNews_(ctx)));
 }
 
 // ── Trigger ────────────────────────────────────────────────────────────────
@@ -74,7 +80,12 @@ function discordTick() {
         lines.push('', '⚠️ Starters with no series left this period:');
         dead.forEach(function (d) { lines.push('• ' + d.owner + ': ' + d.player + ' (' + d.pro + ')'); });
       }
-      post_(lines.join('\n'), true);
+      var news = (rosterNews_(getCtx()) || []).filter(function (n) { return n.starter; });
+      if (news.length) {
+        lines.push('', '🚨 Starters benched, dropped or moved by their pro team:');
+        news.forEach(function (n) { lines.push('• ' + n.owner + ': ' + n.player + ' (' + n.flag.label + ')'); });
+      }
+      post_(lines.join('\n'), true, userIds_(news));
       props.setProperty(sentKey, now.toISOString());
     });
 
@@ -90,6 +101,24 @@ function discordTick() {
         if (nextLock_(getCtx())) msg.push('Next lock: ' + nextLock_(getCtx()) + '. Lineups: ' + SITE_URL + '#lineup');
         post_(msg.join('\n'), true);
         fresh.forEach(function (d) { props.setProperty('dc:out:' + d.periodId + ':' + d.owner + ':' + d.player, now.toISOString()); });
+      }
+
+      // 3. Pro roster news: each Breaking Point move / Player Status entry once per rostered player.
+      var news2 = rosterNews_(getCtx()) || [];
+      var newNews = news2.filter(function (n) { return !props.getProperty('dc:rn:' + n.flag.id + ':' + n.owner + ':' + n.player); });
+      if (newNews.length) {
+        var nl = ['🚨 **Pro roster news**'];
+        newNews.forEach(function (n) {
+          nl.push('• ' + n.owner + ': ' + n.player + (n.starter ? ' (starter)' : ' (bench)') + ': ' + n.flag.label +
+                  (n.flag.date ? ', ' + n.flag.date : '') + ' · ' + n.flag.source);
+        });
+        if (newNews.some(function (n) { return n.starter && n.flag.kind !== 'moved'; })) {
+          var nx = nextLock_(getCtx());
+          nl.push('Starters on this list may not play. Swap them before ' + (nx ? 'the next lock (' + nx + ')' : 'the next lock') + ': ' + SITE_URL + '#lineup');
+          nl.push('Already locked? If they play no maps, the auto-sub rule covers it.');
+        }
+        post_(nl.join('\n'), true, userIds_(newNews));
+        newNews.forEach(function (n) { props.setProperty('dc:rn:' + n.flag.id + ':' + n.owner + ':' + n.player, now.toISOString()); });
       }
     }
   } finally { guard.releaseLock(); }
@@ -160,7 +189,8 @@ function sheet_(ctx) {
   var lc = ss.getSheetByName('Lineup Center').getRange('A1:O60').getDisplayValues();
   var mc = ss.getSheetByName('Matchup Center').getRange('J2:K200').getDisplayValues();
   var head = String(lc[1][0] || '').split('•');
-  return (ctx.sheet = { lc: lc, mc: mc, periodId: (head[1] || '').trim(), label: (head[0] || '').trim() });
+  var ps = []; try { ps = readPlayerStatus_(ss); } catch (e) { console.error(e); }
+  return (ctx.sheet = { lc: lc, mc: mc, ps: ps, periodId: (head[1] || '').trim(), label: (head[0] || '').trim() });
 }
 
 function periodName_(ctx, id) {
@@ -207,11 +237,47 @@ function deadStarters_(ctx) {
   return res;
 }
 
+// Every rostered player (Lineup Center: 4 starters + 2 bench per owner) whom their pro team benched, dropped or
+// moved. Returns null when Breaking Point can't be reached and the Player Status tab is empty (can't tell).
+function rosterNews_(ctx) {
+  if (ctx.news !== undefined) return ctx.news;
+  var s = sheet_(ctx), transfers = cachedTransfers_();
+  if (transfers === null && !s.ps.length) return (ctx.news = null);
+  var alias = function (v) { var t = String(v || '').trim(); return ({ nemensions: 'Nemi', tjhaly: 'Teej', tjhaley: 'Teej', scrappy: 'Scrap', deceives: 'Decieves' })[t.toLowerCase()] || t; };
+  var pros = {};
+  s.mc.forEach(function (r) { if (r[0] && r[1]) pros[alias(r[0]).toLowerCase()] = String(r[1]).trim(); });
+  var res = [], rows = s.lc;
+  for (var i = 0; i < rows.length; i++) {
+    [0, 6].forEach(function (c) {
+      if (!rows[i][c] || !/\(\s*\d+\s*[–-]\s*\d+/.test(rows[i][c + 2] || '')) return;
+      var owner = String(rows[i][c]).trim();
+      for (var j = i + 3; j < i + 9 && j < rows.length; j++) {
+        var raw = String(rows[j][c + 3] || '').trim(); if (!raw) continue;
+        var name = alias(raw), pro = pros[name.toLowerCase()] || null;
+        // Try the canonical name, then the Lineup Center spelling (Player Status may use either).
+        var flag = flagPlayer_(name, pro, transfers || [], s.ps) || (raw !== name ? flagPlayer_(raw, pro, transfers || [], s.ps) : null);
+        if (flag) res.push({ owner: owner, player: name, pro: pro, starter: j < i + 7, flag: flag });
+      }
+    });
+  }
+  return (ctx.news = res);
+}
+
+// Discord user ids for the owners in a list (Script properties DISCORD_USER_<OWNER>), if set.
+function userIds_(list) {
+  var props = PropertiesService.getScriptProperties(), ids = [];
+  (list || []).forEach(function (n) {
+    var id = String(props.getProperty('DISCORD_USER_' + String(n.owner).toUpperCase()) || '').replace(/[<@!>]/g, '');
+    if (/^\d+$/.test(id) && ids.indexOf(id) < 0) ids.push(id);
+  });
+  return ids;
+}
+
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 function fmt_(d) { return Utilities.formatDate(d, 'America/New_York', "EEE MMM d, h:mm a") + ' ET'; }
 
-function post_(text, ping) {
+function post_(text, ping, userIds) {
   var props = PropertiesService.getScriptProperties();
   var url = props.getProperty('DISCORD_WEBHOOK');
   if (!url) throw new Error('Add the DISCORD_WEBHOOK script property first.');
@@ -219,6 +285,10 @@ function post_(text, ping) {
   if (ping && m.toLowerCase() !== 'none') {
     if (m === '@everyone' || m === '@here') { tag = m; allowed = { parse: ['everyone'] }; }
     else if (/^\d+$/.test(m.replace(/[<@&>]/g, ''))) { var id = m.replace(/[<@&>]/g, ''); tag = '<@&' + id + '>'; allowed = { roles: [id] }; }
+  }
+  if (ping && userIds && userIds.length) {
+    tag = (tag ? tag + ' ' : '') + userIds.map(function (u) { return '<@' + u + '>'; }).join(' ');
+    allowed.users = userIds;
   }
   var content = ((tag ? tag + ' ' : '') + text).slice(0, 1990);
   var res = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
