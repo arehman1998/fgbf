@@ -103,6 +103,18 @@ function discordTick() {
         fresh.forEach(function (d) { props.setProperty('dc:out:' + d.periodId + ':' + d.owner + ':' + d.player, now.toISOString()); });
       }
 
+      // 2b. Pro-Am rule: any roster in Lineup Center with more than one AM player (say, after a waiver pickup).
+      // Posted once per team per set of AM players, without @everyone; the commissioner fixes it in the sheet.
+      try {
+        tooManyAm_(getCtx()).forEach(function (x) {
+          var k = 'dc:am:' + x.owner + ':' + x.players.slice().sort().join(',');
+          if (props.getProperty(k)) return;
+          post_('⚠️ **Roster check:** ' + x.owner + ' has ' + x.players.length + ' AM players (' + x.players.join(', ') +
+            '). The league allows one AM spot per roster.', false);
+          props.setProperty(k, now.toISOString());
+        });
+      } catch (e) { console.error(e); }
+
       // 3. Pro roster news: each Breaking Point move / Player Status entry once per rostered player.
       var news2 = rosterNews_(getCtx()) || [];
       var newNews = news2.filter(function (n) { return !props.getProperty('dc:rn:' + n.flag.id + ':' + n.owner + ':' + n.player); });
@@ -271,6 +283,21 @@ function userIds_(list) {
     if (/^\d+$/.test(id) && ids.indexOf(id) < 0) ids.push(id);
   });
   return ids;
+}
+
+// Lineup Center rosters (column B/H, the 6 rows under each team's header) with more than one AM player.
+function tooManyAm_(ctx) {
+  var am = amPlayers_(); if (!am) return [];
+  var rows = sheet_(ctx).lc, out = [];
+  for (var i = 0; i < rows.length; i++) {
+    [0, 6].forEach(function (c) {
+      if (!rows[i][c] || !/\(\s*\d+\s*[–-]\s*\d+/.test(rows[i][c + 2] || '')) return;
+      var names = [];
+      for (var j = i + 3; j < i + 9 && j < rows.length; j++) { var n = String(rows[j][c + 1] || '').trim(); if (n && am[key_(n)]) names.push(n); }
+      if (names.length > 1) out.push({ owner: String(rows[i][c]).trim(), players: names });
+    });
+  }
+  return out;
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────

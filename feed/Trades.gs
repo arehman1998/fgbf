@@ -15,6 +15,10 @@
  *   - No trades for a team marked eliminated in Standings 2.0 "Playoff status", and none once the playoffs
  *     (period 4.3) lock.
  *   - Traded players play for their new team from the next period.
+ *   - Pro-Am rule (commissioner, 2026-12-11): a roster of 6 is 5 Pro spots + 1 AM spot, never more than one AM.
+ *     So a trade must send the same number of AM players each way (an AM only for an AM) and leave each roster
+ *     with at most one AM. AM players are marked "AM" in List2.0's "Pro/AM" column; if that column can't be read,
+ *     trades are refused (fail closed).
  *
  * Statuses: Proposed (only the two owners see it) → Declined | Cancelled | Expired | Under review →
  *           Vetoed | Approved (→ Processed, set by the commissioner).
@@ -70,6 +74,7 @@ function proposeTrade_(ctx, team, req) {
   if (open >= MAX_OPEN_OFFERS) return { ok: false, error: 'You already have ' + open + ' open offers. Cancel one first.' };
   var a = onRoster_(ctx, team, give); if (a.error) return { ok: false, error: a.error };
   var b = onRoster_(ctx, to, get); if (b.error) return { ok: false, error: b.error };
+  var am = amRule_(ctx, team, to, a.names, b.names); if (am) return { ok: false, error: am };
   var id = nextTradeId_(ctx), stamp = iso_(ctx.now);
   ctx.tab.appendRow([id, stamp, OWNER_NAMES[team], OWNER_NAMES[to], a.names.join(', '), b.names.join(', '), 'Proposed', '', '', '', '', stamp]);
   console.log('Trade ' + id + ' proposed: ' + team + ' → ' + to);
@@ -83,6 +88,8 @@ function acceptTrade_(ctx, team, id) {
   var elim = eliminatedMsg_(ctx, [t.from, t.to]); if (elim) return { ok: false, error: elim };
   var a = onRoster_(ctx, t.from, t.give), b = onRoster_(ctx, t.to, t.get);
   if (a.error || b.error) { setTrade_(ctx, t, { status: 'Cancelled', note: 'A player is no longer on the roster.' }); return { ok: false, error: (a.error || b.error) + ' The offer was cancelled.' }; }
+  var am = amRule_(ctx, t.from, t.to, a.names, b.names);
+  if (am) { setTrade_(ctx, t, { status: 'Cancelled', note: am }); return { ok: false, error: am + ' The offer was cancelled.' }; }
   var busy = t.give.concat(t.get).filter(function (p) { return inReview_(ctx, p, t.id); });
   if (busy.length) return { ok: false, error: busy.join(', ') + ' is already in a trade under review. Try again after it ends.' };
   var ends = new Date(ctx.now.getTime() + REVIEW_HOURS * 3600000);
@@ -125,6 +132,8 @@ function settleTrades_(ctx) {
     if (t.status === 'Under review' && t.ends && ctx.now >= t.ends) {
       var a = onRoster_(ctx, t.from, t.give), b = onRoster_(ctx, t.to, t.get);
       if (a.error || b.error) { setTrade_(ctx, t, { status: 'Cancelled', note: 'Roster changed during review: ' + (a.error || b.error) }); return; }
+      var am = amRule_(ctx, t.from, t.to, a.names, b.names);
+      if (am) { setTrade_(ctx, t, { status: 'Cancelled', note: am }); notify_('❌ **Trade cancelled** (' + t.id + '): ' + am, false); return; }
       setTrade_(ctx, t, { status: 'Approved', note: 'Approved: waiting for the commissioner to move the players.' });
       var moved = t.give.concat(t.get).map(key_);
       ctx.rows.forEach(function (o) {
@@ -229,6 +238,37 @@ function onRoster_(ctx, team, names) {
     out.push(hit);
   }
   return { names: out };
+}
+
+// Pro-Am rule: same number of AM players each way, and at most one AM on each roster afterwards. null = OK.
+function amRule_(ctx, from, to, give, get) {
+  var am = amPlayers_();
+  if (!am) return "Can't read the Pro/AM column in List2.0 right now, so trades are paused. Try again shortly.";
+  var n = function (list) { return list.filter(function (p) { return am[key_(p)]; }).length; };
+  if (n(give) !== n(get)) return 'An AM player can only be traded for another AM player (each roster keeps 5 Pro spots and 1 AM spot).';
+  var after = function (team, out, inn) {
+    var outK = out.map(key_);
+    return n((ctx.rosterOf(team) || []).filter(function (p) { return outK.indexOf(key_(p)) < 0; }).concat(inn));
+  };
+  if (after(from, give, get) > 1) return OWNER_NAMES[from] + ' would have more than one AM player.';
+  if (after(to, get, give) > 1) return OWNER_NAMES[to] + ' would have more than one AM player.';
+  return null;
+}
+
+// {playerKey: true} for every List2.0 player marked "AM" in the column headed "Pro/AM" (U:Z). null if unreadable.
+// Cached 10 minutes. Shared with Lineups.gs and Discord.gs.
+function amPlayers_() {
+  var cache = CacheService.getScriptCache(), hit = cache.get('fgbf:am');
+  if (hit) return JSON.parse(hit);
+  try {
+    var sh = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID')).getSheetByName('List2.0');
+    var head = sh.getRange(1, 21, 1, 6).getDisplayValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    var col = head.indexOf('pro/am'); if (col < 0) return null;
+    var out = {};
+    sh.getRange(2, 21, 399, 6).getDisplayValues().forEach(function (r) { if (r[0] && /^am$/i.test(String(r[col]).trim())) out[key_(r[0])] = true; });
+    try { cache.put('fgbf:am', JSON.stringify(out), 600); } catch (e) {}
+    return out;
+  } catch (e) { console.error(e); return null; }
 }
 
 function inReview_(ctx, name, exceptId) {

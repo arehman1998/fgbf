@@ -56,7 +56,9 @@ function buildRaw() {
       lineupSheet: lineupSheet,
       standingsHead: read('Standings 2.0', 1, 1, 1, 40)[0] || [],
       standings: read('Standings 2.0', 2, 1, 199, 40),
-      roleRows: read('List2.0', 2, 21, 399, 2),
+      // List2.0 U:Z: Player | Role | Role source | Pro/AM (the AM column is found by its header on the site).
+      roleHead: read('List2.0', 1, 21, 1, 6)[0] || [],
+      roleRows: read('List2.0', 2, 21, 399, 6),
       proRows: read('Matchup Center', 2, 10, 199, 2),
       status: read('FGBF Status', 1, 1, 60, 4),
       avgVals: trim(avgVals), avgForms: trim(avgForms),

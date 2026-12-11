@@ -116,7 +116,7 @@ function readLineup(sh) {
   };
 }
 
-// Exactly 4 different players, all from the owner's own eligible roster.
+// Exactly 4 different players, all from the owner's own eligible roster, with at most one AM.
 function checkPicks(picks, eligible) {
   if (picks.length !== 4 || picks.some(function (p) { return !p; })) return 'Pick 4 starters.';
   var seen = {};
@@ -125,6 +125,11 @@ function checkPicks(picks, eligible) {
     if (seen[picks[i]]) return picks[i] + ' is picked twice.';
     seen[picks[i]] = 1;
   }
+  // Pro-Am rule (commissioner, 2026-12-11): never more than one AM player (List2.0 Pro/AM column, Trades.gs).
+  var am = amPlayers_();
+  if (!am) return "Can't check the Pro/AM list right now, so saving is paused. Try again shortly.";
+  var ams = picks.filter(function (p) { return am[key_(p)]; });
+  if (ams.length > 1) return 'Only one AM player is allowed: ' + ams.join(' and ') + ' are both AM.';
   return null;
 }
 
