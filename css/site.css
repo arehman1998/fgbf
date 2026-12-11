@@ -513,3 +513,17 @@ table.stand tr.mine td{background:light-dark(#fff4ec,#2a1d16)}
 .l5>span{font:600 12px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;padding:3px 5px;border-radius:6px;background:var(--panel2);border:1px solid var(--line)}
 .l5>span.hi{color:light-dark(#15803d,#4ade80)}.l5>span.lo{color:light-dark(#b42318,#f87171)}
 .l5>span.nw{border-color:currentColor;font-weight:700}
+/* Pro roster news: benched / dropped / moved by the pro team (label only; lineup unchanged) */
+.ptag{display:inline-block;font:700 10.5px/1.3 Inter,sans-serif;padding:1px 6px;border-radius:5px;background:light-dark(#fde8e8,#3a1414);color:light-dark(#b42318,#ff9b9b);border:1px solid currentColor;white-space:nowrap;vertical-align:middle}
+.ptag.moved{background:light-dark(#fff4dc,#33270c);color:var(--prov)}
+.pc.flagged{border-color:light-dark(#b42318,#ff9b9b);border-width:1.5px}
+.pc.flagged{grid-template-areas:"lg nm sc" "lg tg pj" "fl fl fl" "os os os"}
+.pc.r.flagged{grid-template-areas:"sc nm lg" "pj tg lg" "fl fl fl" "os os os"}
+.pc>.ptag{grid-area:fl;justify-self:start;font-size:10px;padding:0 5px}
+.pc.r>.ptag{justify-self:end}
+.pflag{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.newsbox{border:1.5px solid light-dark(#b42318,#ff9b9b);border-radius:14px;padding:10px 12px;background:var(--panel)}
+.newsbox h2{margin:0 0 6px;font-size:18px}
+.newsbox ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.newsbox li{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.luslot .ptag{grid-column:1/-1;justify-self:start}

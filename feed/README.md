@@ -66,3 +66,53 @@ Five wrong PINs pause that team's form for 6 hours (3-digit PINs need the longer
 
 ## Since schema 2 (Dec 10, 2026)
 The script only sends raw, league-facing sheet ranges. All mapping lives in the site's `js/feedmap.js`, so site and feed changes ship with a normal site deploy. Redeploy the script only if the list of tabs/ranges it reads has to change.
+
+## Discord pings (`Discord.gs`)
+
+Posts to one Discord channel through a webhook, from a trigger that runs every 5 minutes:
+
+- **Lock reminder** about 1 hour before rosters lock (the first pro match of each period; a later weekend of the same period, like Kickoff's second, gets none),
+  with a link to the site's Lineup tab. Times: `data/static.json`, updated by live Breaking Point times.
+- **"No series left" heads-up** when a starter's pro team is eliminated or not in the current period's
+  bracket while other teams still play. Each player is flagged once per period; the lock reminder repeats them.
+
+Starters come from **Lineup Center** (already public on the site), never from Private Lineups or
+Lineup Submissions. It doesn't write to the workbook. The webhook URL stays in Script properties, never in this repo.
+
+**Setup:**
+1. In Discord, a server admin (anyone with *Manage Webhooks*) opens the channel → ⚙️ **Edit Channel** →
+   **Integrations** → **Webhooks** → **New Webhook** → **Copy Webhook URL**.
+2. Apps Script: **+ → Script**, name it `Discord`, paste [`Discord.gs`](Discord.gs). Replace `appsscript.json` with the
+   new one (adds permission to create the trigger). Save.
+3. **Project Settings → Script properties → Add script property**: `DISCORD_WEBHOOK` = the URL from step 1.
+   Optional `DISCORD_MENTION`: `@everyone` (default), `@here`, a role id, or `none`.
+4. Pick `setupDiscord` in the function menu → **Run** → approve. A test message (no ping) appears in the channel.
+
+No redeploy needed: triggers run the saved code. `previewDiscord` logs what would be sent; `stopDiscord` turns it off.
+Periods come from the workbook's **Season Setup** rows 2–24 (`Periods.gs`): event id + date window, so a new event needs no code change. Run `previewPeriods` to see every period's lock window.
+
+## Periods (`Periods.gs`, Dec 10, 2026)
+
+Every script reads the fantasy periods from **Season Setup** A2:H24 (name, Breaking Point event id, start/end dates ET, tab, status; Draft rows ignored). A Breaking Point match belongs to the row whose event id matches *and* whose dates include the match's ET date, because one event can cover several periods (1247 = 1.1–1.4). Nobody keeps event ids in code any more.
+
+- **Lineup lock** (`Lineups.gs`): locked from a period's first Breaking Point match (12:00 a.m. ET on its start date until a time is posted) to the Monday 12:00 a.m. ET after its end date or last match. Can't read Season Setup → locked.
+- **S&D tab** (`SnD.gs`): finished matches whose maps are all Ready are kept from the tab, not downloaded again (about 2 requests per run instead of one per match). Live and new matches are fetched every 15 minutes, and the last 10 days are re-checked once a day at 5 a.m. ET; a changed Ready value is noted in the **Changed** column. Rows are never dropped because Breaking Point was unreachable.
+- **Discord** and the **site** (feed `seasonPeriods`) use the same mapping.
+
+## Pro roster news (`Roster.gs`, Dec 11, 2026)
+
+Flags fantasy-rostered players whom their pro team benched, dropped or moved:
+
+- **Automatic:** Breaking Point's public player-transfer list (behind breakingpoint.gg/cdl/player-transfers). Each move has a new role:
+  Player, Benched, Substitute, Free Agent, Restricted Free Agent. Covers CDL teams; Pro-Am teams (Gentle Pink, OMiT, …) aren't tracked there.
+  Moves before `TRANSFERS_SINCE` (Script property, default `2026-12-01`) are ignored.
+- **Commissioner override:** workbook tab **Player Status** (Player | Status | Note | Updated (ET)). Status Benched / Dropped / Substitute / Out
+  flags the player; **Active** clears a Breaking Point flag. Delete the row when it no longer applies.
+
+What happens: the feed adds `transfers` and `playerStatus`; the site shows a red ⚠ tag on the player (Matchup, Rosters, Home, Lineup form,
+player sheet) and the start/sit helper sets them aside. Discord posts each new move once ("Pro roster news"), and the lock reminder repeats
+flagged starters. Optional Script properties `DISCORD_USER_AR`, `DISCORD_USER_CHIN`, … (Discord user ids) also tag that owner.
+Nothing moves a player in a lineup: the sheet stays the official lineup, and the auto-sub rule covers a starter who plays no maps.
+
+**Setup:** in Apps Script, **+ → Script**, name it `Roster`, paste [`Roster.gs`](Roster.gs); replace `Code.gs` and `Discord.gs` with the new
+versions; Save; **Deploy → Manage deployments → Edit → Version: New version → Deploy**. Run `previewRosterNews` to see what would be flagged.

@@ -19,6 +19,8 @@ window.FGBF_CONFIG = {
   },
   // Same player under two names in different sheet tabs → the name the scoring tabs use. Lowercase keys.
   playerAliases: { nemensions: "Nemi", tjhaly: "Teej", tjhaley: "Teej", scrappy: "Scrap", deceives: "Decieves" },
+  // Sheet player name → Breaking Point tag, where they differ (for pro roster news). Lowercase both sides.
+  bpTags: { nemi: "nemensions", nemensions: "nemensions", teej: "tjhaly", tjhaly: "tjhaly", tjhaley: "tjhaly", owake: "owakening" },
   // Period tab id → event name (Season Setup column A). Unlisted ids fall back to the feed's label.
   periodNames: { "min1.1": "Kickoff Pro-Am", "min1.2": "Minor 1" },
   // Opponent codes used in the scoring tabs → pro team (for the team's logo).
@@ -28,5 +30,6 @@ window.FGBF_CONFIG = {
   waiverFormUrl: "https://docs.google.com/forms/d/e/1FAIpQLSdEJeuL7N28hD7y1DkRXkGt2NRun-xk6cdEVprTL2dB3OFyYg/viewform",
   timeZone: "America/New_York",
   // Role colours match the workbook's Lineup Center: blue = AR/Flex, green = SMG.
+  // Installed-app name, short name ("FGBF"), icons and bar colour (#000000) live in manifest.webmanifest and index.html: keep them in step with these.
   colors: { arFlex: "#1e5ec1", smg: "#147c3d", accent: "#ff5a1f" }
 };

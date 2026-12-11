@@ -60,16 +60,40 @@ window.FGBF_ADAPTER = (() => {
       proSchedule: [...(st.proSchedule || []).map(fillTeams([...(d.bp || []).filter(m => m.t1 && m.t2).map(m => ({ breakingPointMatch: m.id, home: m.t1, away: m.t2 })), ...(d.slate || [])])), ...extra] };
   }
 
+  // Season Setup rows from the feed: [name, event id, start, end, tab, status]. Draft rows are left out.
+  function seasonPeriods(rows) {
+    const ymd = /^\d{4}-\d{2}-\d{2}$/;
+    return (rows || []).map(r => ({ name: String(r[0] || "").trim(), ev: String(r[1] || "").trim(), start: String(r[2] || "").trim(),
+      end: String(r[3] || "").trim(), id: String(r[4] || "").trim(), status: String(r[5] || "").trim() }))
+      .filter(p => p.id && p.ev && ymd.test(p.start) && ymd.test(p.end) && p.status.toLowerCase() !== "draft");
+  }
+  function periodFor(periods, ev, when) {
+    const t = new Date(when); if (isNaN(t)) return null;
+    const day = t.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    const same = periods.filter(p => p.ev === String(ev));
+    const hit = same.find(p => p.start <= day && day <= p.end);
+    return hit ? hit.id : same.length === 1 ? same[0].id : null;
+  }
+
   async function load(cfg) {
     let d;
     if (cfg.feedUrl) {
       const [feed, st] = await Promise.all([getJson(cfg.feedUrl), getJson(cfg.staticUrl).catch(() => ({}))]);
       // Raw feed (schema 2): the site maps the sheet ranges itself. Older feeds arrive already mapped.
-      d = feed && feed.raw && window.FGBF_TOFEED ? window.FGBF_TOFEED({ ...feed.raw, periods: st.periods || {} }) : feed;
+      // Periods from Season Setup (feed), else static.json. A Breaking Point match belongs to the period whose
+      // event id matches AND whose dates include the match's ET date (one event can cover several periods).
+      const sp = seasonPeriods(feed && feed.raw && feed.raw.seasonPeriods);
+      const periodDates = { ...(st.periods || {}) };
+      sp.forEach(p => { periodDates[p.id] = { start: p.start, end: p.end }; });
+      d = feed && feed.raw && window.FGBF_TOFEED ? window.FGBF_TOFEED({ ...feed.raw, periods: periodDates }) : feed;
       // Breaking Point matches: from the feed when it carries them, else the copy in static.json.
       const bpRaw = feed && feed.raw && Array.isArray(feed.raw.bp) && feed.raw.bp.length ? feed.raw.bp : (st.bp || []);
       const evp = st.eventPeriods || {};
-      if (d) d.bp = bpRaw.map(m => ({ ...m, periodId: evp[String(m.ev)] || null }));
+      if (d) d.bp = bpRaw.map(m => ({ ...m, periodId: (sp.length ? periodFor(sp, m.ev, m.start) : evp[String(m.ev)]) || null }));
+      if (d) d.periodNames = Object.fromEntries(sp.filter(p => p.name).map(p => [p.id, p.name]));
+      // Pro roster news: Breaking Point transfers (feed, else the copy in static.json) + the optional Player Status tab.
+      if (d) { d.transfers = feed && feed.raw && Array.isArray(feed.raw.transfers) ? feed.raw.transfers : (st.transfers || []);
+               d.playerStatus = (feed && feed.raw && feed.raw.playerStatus) || []; }
       const errs = validate(d);
       if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
       d = merge(d, st);
@@ -83,7 +107,8 @@ window.FGBF_ADAPTER = (() => {
       season: d.season, period: d.period, nextPeriod: d.nextPeriod || null, updatedAt: d.updatedAt, source: d.source || "",
       teams: d.teams.slice(), // keep Standings 2.0 order
       matchups: d.matchups || [], lineups: d.lineups || [],
-      proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || [], transactions: d.transactions || null
+      periodNames: d.periodNames || {}, proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || [], transactions: d.transactions || null,
+      transfers: d.transfers || [], playerStatus: d.playerStatus || []
     };
   }
   return { load };

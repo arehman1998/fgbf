@@ -11,15 +11,16 @@
  *
  * Locked (saves refused) when ANY of these is true:
  *   1. Lineup Center A5 in the workbook starts with 🔒 (the sheet's own lock).
- *   2. The time is inside a period's match window: from the period's first
- *      pro match until Monday 12:00 a.m. ET after its last match. Match times
- *      come from the site's data/static.json (Breaking Point).
- *   3. That file can't be read (fail closed: no lock info, no save).
+ *   2. The time is inside a period's window: from the period's first pro match
+ *      (Breaking Point; 12:00 a.m. ET on its Season Setup start date until a
+ *      time is posted) until Monday 12:00 a.m. ET after its end date or last
+ *      match, whichever is later. Periods come from Season Setup (Periods.gs).
+ *   3. Season Setup can't be read (fail closed: no lock info, no save).
  *
  * Script properties (Project Settings → Script properties):
  *   PIN_AR, PIN_CHIN, … one per owner. Run makePins() once from the editor to
  *   create a unique 3-digit PIN for each owner (running it again replaces them all); read them in View → Logs and send each owner theirs.
- *   STATIC_URL (optional) — defaults to the site's data/static.json.
+ *   (STATIC_URL, optional, is read by Discord.gs: defaults to the site's data/static.json.)
  * Private picks are returned only to the owner who gives the right PIN.
  */
 
@@ -122,35 +123,17 @@ function lockState(now) {
     var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
     var banner = String(SpreadsheetApp.openById(id).getRange("'Lineup Center'!A5").getDisplayValue() || '');
     if (banner.indexOf('🔒') === 0) return { locked: true, reason: 'Lineups are locked: ' + banner.replace(/^🔒\s*/, '') + '.' };
-    var url = PropertiesService.getScriptProperties().getProperty('STATIC_URL') || DEFAULT_STATIC_URL;
-    var st = JSON.parse(UrlFetchApp.fetch(url, { muteHttpExceptions: false }).getContentText());
-    var w = matchWindows(st.proSchedule || []);
+    // Periods from Season Setup (Periods.gs); match times from Breaking Point. Throws → fail closed below.
+    var w = periodWindows_(seasonPeriods_(), cachedBp_());
     for (var i = 0; i < w.length; i++) {
-      if (now >= w[i].from && now < w[i].to) return { locked: true, reason: 'Lineups are locked while ' + w[i].periodId + ' is being played.' };
+      if (now >= w[i].from && now < w[i].to) return { locked: true, reason: 'Lineups are locked while ' + (w[i].name || w[i].periodId) + ' is being played.' };
     }
-    var next = w.filter(function (x) { return x.from > now; }).sort(function (a, b) { return a.from - b.from; })[0];
+    var next = w.filter(function (x) { return x.from > now; })[0];
     return { locked: false, locksAt: next ? Utilities.formatDate(next.from, TZ, "yyyy-MM-dd'T'HH:mm:ssXXX") : null };
   } catch (e) {
     console.error(e);
     return { locked: true, reason: "Can't confirm the lock time right now, so saving is paused. Try again shortly." };
   }
-}
-
-// One window per period: first match start → Monday 12:00 a.m. ET after the last match.
-function matchWindows(list) {
-  var by = {};
-  list.forEach(function (m) {
-    var t = new Date(m.start); if (!m.periodId || isNaN(t)) return;
-    var w = by[m.periodId] || (by[m.periodId] = { periodId: m.periodId, from: t, last: t });
-    if (t < w.from) w.from = t; if (t > w.last) w.last = t;
-  });
-  return Object.keys(by).map(function (k) { var w = by[k]; w.to = nextMondayEt(w.last); return w; });
-}
-function nextMondayEt(d) {
-  var dow = Number(Utilities.formatDate(d, TZ, 'u'));        // 1 = Mon … 7 = Sun
-  var ymd = Utilities.formatDate(new Date(d.getTime() + (8 - dow) * 86400000), TZ, 'yyyy-MM-dd');
-  var off = Utilities.formatDate(new Date(ymd + 'T12:00:00Z'), TZ, 'XXX');
-  return new Date(ymd + 'T00:00:00' + off);
 }
 
 function sameText(a, b) {
