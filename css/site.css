@@ -224,6 +224,10 @@ table.maps.ser { margin-top: .25rem; }
 .luslot select.nm{font-weight:600}
 @media (max-width:380px){.tabs a{font-size:13px}}
 .sidelink{display:flex;flex-direction:column;align-items:center;gap:inherit;color:inherit;text-decoration:none;border-radius:10px}.sidelink:hover .tn,.sidelink:focus-visible .tn{text-decoration:underline}
+.lubox{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2)}
+.lubox h3,.lupicks h3{margin:0 0 6px;font-size:16px}
+.lulist{list-style:none;margin:0;padding:0}.lulist li{padding:4px 0}
+.lulist.bench{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}.lulist .bn .nm{font-style:italic}
 /* League standings */
 table.stand td{vertical-align:middle}
 table.stand .rk{white-space:nowrap;width:2.6em}
