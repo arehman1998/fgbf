@@ -611,6 +611,110 @@
     if (e.target.closest("#luopen")) { if (e.target.name === "pin") LU.pin = e.target.value; if (e.target.name === "team") LU.team = e.target.value; }
   });
 
+  // Trades between owners with a league veto (commissioner's rules, 2026-12-11). The public list is the feed's
+  // Trade Proposals rows (accepted trades only). Owners act with their PIN through the same Apps Script as lineups
+  // (feed/Trades.gs), which checks every rule and writes only the Trade Proposals tab. The site never moves players.
+  const TR = { team: "", pin: "", view: null, msg: "", err: false, busy: false, to: "", give: [], get: [] };
+  const VETOES = 4;
+  const trStatus = s => `<span class="trs ${esc(String(s || "").toLowerCase().replace(/\s+/g, "-"))}">${esc(s)}</span>`;
+  const trName = n => { const r = roleOf(canonName(n)), c = roleCls(r); return `<li><span class="nm ${c}" data-player="${esc(canonName(n))}">${esc(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span></li>`; };
+  const rosterNames = id => { const l = D.lineups.find(l => l.teamId === id && l.periodId === D.period.id); return l ? [...l.starters, ...(l.bench || [])].map(p => p.player) : []; };
+  function tradeCard(x, extra) {
+    const a = team(x.from), b = team(x.to); if (!a || !b) return "";
+    const side = (t, list) => `<div class="trside"><div class="trwho">${crest(t)}<b>${tname(t)}</b><span class="sub">sends</span></div><ul class="trp">${list.map(trName).join("")}</ul></div>`;
+    let foot = "";
+    if (x.status === "Under review") {
+      const over = x.ends && Date.parse(x.ends) <= Date.now();
+      foot = over ? "Review ended. The result posts within a few minutes." : `Veto window ends <b>${x.ends ? etFull(x.ends) : "—"}</b> · <b>${x.vetoes || 0} of ${VETOES}</b> vetoes`;
+    } else if (x.status === "Approved") foot = "Approved. The players move when the commissioner processes it.";
+    else if (x.status === "Processed") foot = "Done. The players have moved.";
+    else if (x.status === "Vetoed") foot = `Vetoed by the league (${x.vetoes || VETOES} vetoes).`;
+    else if (x.status === "Proposed") foot = x.proposed ? `Offered ${etFull(x.proposed)}` : "Offer waiting";
+    return `<article class="trade${a.id === myTeam() || b.id === myTeam() ? " mine" : ""}"><div class="mhead"><h3>${esc(x.id)}</h3>${trStatus(x.status)}</div>
+      <div class="trsides">${side(a, x.give)}${side(b, x.get)}</div><p class="fine trf">${foot}</p>${x.note && !["Approved", "Vetoed"].includes(x.status) ? `<p class="fine">${esc(x.note)}</p>` : ""}${extra || ""}</article>`;
+  }
+  function tradesView() {
+    $("#picker").innerHTML = "";
+    const all = D.trades;
+    let h = `<section aria-labelledby="trh"><div class="mhead"><h2 id="trh">Trades</h2><span class="sub">league review</span></div>
+      <p class="fine top">Owners trade players only, the same number each way, while rosters are unlocked. Once a trade is accepted, the other 6 owners have 24 hours to veto it, and ${VETOES} vetoes stop it. Votes are anonymous. No trades for teams out of playoff contention, and none once the playoffs start. Approved players move when the commissioner processes the trade, and they play for their new team from the next period.</p>`;
+    if (all == null) h += `<p class="empty">Trades show here after the feed script update.</p>`;
+    else {
+      const rev = all.filter(x => x.status === "Under review"), done = all.filter(x => x.status !== "Under review");
+      h += `<h3 class="pm">Under review</h3>${rev.length ? rev.map(x => tradeCard(x)).join("") : `<p class="empty">No trades under review.</p>`}
+        <h3 class="pm">Recent trades</h3>${done.length ? done.slice(0, 15).map(x => tradeCard(x)).join("") : `<p class="empty">No trades yet.</p>`}`;
+    }
+    h += `</section>`;
+    if (!C.lineupUrl) return h;
+    if (!TR.team && !TR.view) TR.team = LU.team || myTeam();
+    if (!TR.pin && LU.pin && TR.team === LU.team) TR.pin = LU.pin;
+    const opts = D.teams.map(t => `<option value="${esc(t.id)}"${t.id === TR.team ? " selected" : ""}>${tname(t)}</option>`).join("");
+    h += `<section class="lineup" aria-labelledby="trm"><h2 id="trm">My trades</h2>
+      <p class="fine top">Use your lineup PIN to make offers, answer offers, and veto other owners' trades. Offers stay private between the two teams until one is accepted.</p>
+      <form id="tropen" class="luform" autocomplete="off">
+        <label>Team <select name="team" required><option value="">Choose your team</option>${opts}</select></label>
+        <label>PIN <input name="pin" type="password" inputmode="numeric" autocomplete="off" required value="${esc(TR.pin)}"></label>
+        <button type="submit"${TR.busy ? " disabled" : ""}>${TR.view ? "Reload" : "Open my trades"}</button>
+      </form>`;
+    const v = TR.view;
+    if (v) {
+      const me = TR.team, w = v.window || {}, elim = v.eliminated || [];
+      h += w.canAccept ? `<p class="lumsg open">Trading is open${w.cutoff ? ` until <b>${etFull(w.cutoff)}</b>, 24 hours before the ${etFull(w.lockAt)} lock` : ""}.</p>`
+        : `<p class="lumsg lockd">🔒 ${esc(w.reason || "Trading is closed right now.")}</p>`;
+      const inbox = v.offers.filter(x => x.to === me), sent = v.offers.filter(x => x.from === me);
+      const btn = (act, id, label, cls) => `<button type="button" class="trb ${cls || ""}" data-tract="${act}" data-trid="${esc(id)}"${TR.busy ? " disabled" : ""}>${label}</button>`;
+      if (inbox.length) h += `<h3 class="pm">Offers to you</h3>` + inbox.map(x => tradeCard(x, `<div class="trbtns">${w.canAccept ? btn("trade_accept", x.id, "Accept") : ""}${btn("trade_decline", x.id, "Decline", "ghost")}</div>`)).join("");
+      if (sent.length) h += `<h3 class="pm">Your offers</h3>` + sent.map(x => tradeCard(x, `<div class="trbtns">${btn("trade_cancel", x.id, "Cancel offer", "ghost")}</div>`)).join("");
+      const revs = v.reviews || [];
+      if (revs.length) h += `<h3 class="pm">Vote on trades</h3>` + revs.map(x => tradeCard(x, `<div class="trbtns">${x.mine ? `<span class="fine">Your trade. You can't veto it.</span>`
+        : x.voted ? `<span class="fine">You vetoed this trade.</span>` : btn("trade_veto", x.id, "Veto this trade", "warn")}</div>`)).join("");
+      if (w.canAccept && !elim.includes(me)) {
+        const others = D.teams.filter(t => t.id !== me && !elim.includes(t.id));
+        if (!others.some(t => t.id === TR.to)) TR.to = "";
+        const mine = v.roster || [], theirs = TR.to ? rosterNames(TR.to) : [];
+        const box = (list, side) => `<ul class="trpick">${list.map(n => { const r = roleOf(canonName(n)), c = roleCls(r), on = TR[side].includes(n);
+          return `<li><label><input type="checkbox" data-trside="${side}" value="${esc(n)}"${on ? " checked" : ""}> <span class="nm ${c}">${esc(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span></label></li>`; }).join("")}</ul>`;
+        const even = TR.give.length && TR.give.length === TR.get.length;
+        h += `<h3 class="pm">Make an offer</h3><form id="trnew" class="lupicks">
+          <label class="luform">Trade with <select name="to"><option value="">Choose a team</option>${others.map(t => `<option value="${esc(t.id)}"${t.id === TR.to ? " selected" : ""}>${tname(t)}</option>`).join("")}</select></label>
+          <div class="trsides"><div><h4>You send</h4>${box(mine, "give")}</div>${TR.to ? `<div><h4>You get</h4>${theirs.length ? box(theirs, "get") : `<p class="empty">Roster not in the feed yet.</p>`}</div>` : ""}</div>
+          ${TR.give.length || TR.get.length ? `<p class="fine">${TR.give.length} for ${TR.get.length}${even ? "" : ": both sides need the same number of players."}</p>` : ""}
+          <button type="submit"${!TR.to || !even || TR.busy ? " disabled" : ""}>Send offer</button></form>`;
+      } else if (elim.includes(me)) h += `<p class="lumsg lockd">Your team is out of playoff contention, so it can't trade.</p>`;
+    }
+    if (TR.msg) h += `<p class="lumsg ${TR.busy ? "wait" : TR.err ? "err" : "ok"}" role="status">${esc(TR.msg)}</p>`;
+    return h + `</section>`;
+  }
+  async function tradeCall(body) {
+    TR.busy = true; TR.msg = body.action === "trade_load" ? "Opening…" : "Sending…"; TR.err = false; route();
+    try {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
+      const res = await fetch(C.lineupUrl, { method: "POST", body: JSON.stringify({ ...body, team: TR.team, pin: TR.pin }), headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: ctl.signal });
+      clearTimeout(tm);
+      const r = await res.json();
+      if (r.view) TR.view = r.view;
+      if (r.ok && body.action === "trade_propose") { TR.give = []; TR.get = []; }
+      TR.err = !r.ok; TR.msg = r.ok ? r.msg || "" : r.error || "Couldn't reach the trade service.";
+    } catch (e) { TR.err = true; TR.msg = "Couldn't reach the trade service. Check your connection and try again."; }
+    TR.busy = false; route();
+  }
+  document.addEventListener("submit", e => {
+    if (e.target.id === "tropen") { e.preventDefault(); const f = new FormData(e.target);
+      TR.team = f.get("team"); TR.pin = f.get("pin"); TR.view = null; TR.give = []; TR.get = []; tradeCall({ action: "trade_load" }); }
+    if (e.target.id === "trnew") { e.preventDefault(); tradeCall({ action: "trade_propose", to: TR.to, give: TR.give, get: TR.get }); }
+  });
+  document.addEventListener("click", e => { const b = e.target.closest("[data-tract]"); if (b && !TR.busy) tradeCall({ action: b.dataset.tract, id: b.dataset.trid }); });
+  document.addEventListener("change", e => {
+    if (!e.target.closest) return;
+    if (e.target.closest("#tropen")) { if (e.target.name === "pin") TR.pin = e.target.value; if (e.target.name === "team") TR.team = e.target.value; }
+    if (e.target.closest("#trnew")) {
+      if (e.target.name === "to") { TR.to = e.target.value; TR.get = []; TR.msg = ""; route(); }
+      const side = e.target.dataset.trside;
+      if (side) { const n = e.target.value; TR[side] = e.target.checked ? [...TR[side], n] : TR[side].filter(x => x !== n); TR.msg = ""; route(); }
+    }
+  });
+  document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#tropen") && e.target.name === "pin") TR.pin = e.target.value; });
+
   // Home: a landing page for any owner. "My team" is remembered on this device only (localStorage).
   const MYKEY = "fgbf-myteam";
   const myTeam = () => { try { const id = localStorage.getItem(MYKEY); return id && team(id) ? id : ""; } catch (e) { return ""; } };
@@ -647,8 +751,9 @@
       const lead = id => (x.status === "final" ? x.winnerTeamId : x.leaderTeamId) === id ? " ld" : "";
       return `<a class="hgame${a.id === me || b.id === me ? " mine" : ""}" href="#${esc(a.id)}"><span class="ht${lead(a.id)}">${crest(a)}<span>${tname(a)}</span><b>${pts(x.home.total)}</b></span><span class="ht${lead(b.id)}">${crest(b)}<span>${tname(b)}</span><b>${pts(x.away.total)}</b></span></a>`; };
     const st = D.teams.map(x => `<a class="hst${x.id === me ? " mine" : ""}" href="#${esc(x.id)}"><span class="hrk">${esc(x.standing)}</span>${crest(x)}<span class="hn">${tname(x)}</span><span class="wl">${record(x.record)}</span></a>`).join("");
-    const links = [["#rosters", "Rosters"], ["#league", "Standings"], ["#recap", "Weekly recap"], ["#stats", "Player stats"], ["#schedule", "Pro schedule"], ["#lineup", "Set lineup"]];
-    return `<section aria-labelledby="hgm"><div class="mhead"><h2 id="hgm">This week</h2><span class="sub">${esc(D.period.label)}</span></div><div class="hgames">${ms.map(row).join("")}</div>
+    const links = [["#rosters", "Rosters"], ["#league", "Standings"], ["#recap", "Weekly recap"], ["#stats", "Player stats"], ["#schedule", "Pro schedule"], ["#lineup", "Set lineup"], ["#trades", "Trades"]];
+    const rev = (D.trades || []).filter(x => x.status === "Under review");
+    return (rev.length ? `<p class="hlock trnote">🤝 ${rev.length} trade${rev.length > 1 ? "s" : ""} under league review. <a href="#trades">See and vote ›</a></p>` : "") + `<section aria-labelledby="hgm"><div class="mhead"><h2 id="hgm">This week</h2><span class="sub">${esc(D.period.label)}</span></div><div class="hgames">${ms.map(row).join("")}</div>
         <p class="fine">Live totals from the sheet; the highlighted side is the sheet's ${ms.some(x => x.status === "final") ? "winner" : "provisional leader"}.</p></section>
       <section aria-labelledby="htx"><div class="mhead"><h2 id="htx">Recent moves</h2><a class="sub" href="#league">All ›</a></div>${txList(3, me)}</section>
       <section aria-labelledby="hstn"><div class="mhead"><h2 id="hstn">Standings</h2><a class="sub" href="#league">Full table ›</a></div><div class="hsts">${st}</div></section>
@@ -657,11 +762,11 @@
 
   function route() {
     const k = location.hash.slice(1) || "home";
-    const tab = ["home", "league", "recap", "schedule", "rosters", "stats", "lineup"].includes(k) ? k : "team";
+    const tab = ["home", "league", "recap", "schedule", "rosters", "stats", "lineup", "trades"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
     document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
     $('.tabs a[data-tab=team]').href = "#" + (tab === "team" && team(k) ? k : myTeam() || D.teams[0].id);
-    $("#view").innerHTML = tab === "home" ? homeView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : teamView(k);
+    $("#view").innerHTML = tab === "home" ? homeView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : teamView(k);
   }
 
   // Roster lock countdown: counts to the first match of the next weekend that hasn't started.

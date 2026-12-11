@@ -1,5 +1,5 @@
 /**
- * FGBF owner lineups — the site's only write path (commissioner approved, 2026-12-10).
+ * FGBF owner lineups — one of the site's two write paths (commissioner approved, 2026-12-10; trades are in Trades.gs).
  *
  * An owner picks their 4 starters on the website. The site POSTs here with the
  * owner's team and PIN. This file checks the PIN, checks the lock, checks the
@@ -42,24 +42,18 @@ var MAX_TRIES = 5, TRY_WINDOW = 21600;  // 5 wrong PINs → that team's form pau
 
 function doPost(e) {
   var out;
-  try { out = handleLineup(JSON.parse((e && e.postData && e.postData.contents) || '{}')); }
+  try {
+    var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    out = String(req.action || '').indexOf('trade') === 0 ? handleTrade(req) : handleLineup(req);   // trades: Trades.gs
+  }
   catch (err) { out = { ok: false, error: 'Something went wrong. Try again in a minute.' }; console.error(err); }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
 function handleLineup(req) {
   var team = String(req.team || '').toLowerCase();
-  if (!LINEUP_FILES[team]) return { ok: false, error: 'Unknown team.' };
-  var props = PropertiesService.getScriptProperties(), cache = CacheService.getScriptCache();
-  var pin = props.getProperty('PIN_' + team.toUpperCase());
-  if (!pin) return { ok: false, error: 'Lineups are not set up for this team yet. Ask the commissioner.' };
-  var triesKey = 'tries:' + team, tries = Number(cache.get(triesKey) || 0);
-  if (tries >= MAX_TRIES) return { ok: false, error: 'Too many wrong PINs. The form is paused for this team for a few hours. Try again later.' };
-  if (!sameText(String(req.pin || ''), pin)) {
-    cache.put(triesKey, String(tries + 1), TRY_WINDOW);
-    return { ok: false, error: 'Wrong PIN.' };
-  }
-  cache.remove(triesKey);
+  var bad = checkPin_(team, req.pin);
+  if (bad) return { ok: false, error: bad };
 
   var sh = SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup');
   var lock = lockState(new Date());
@@ -82,6 +76,22 @@ function handleLineup(req) {
     return { ok: true, saved: true, lineup: readLineup(sh), lock: lock };
   }
   return { ok: true, lineup: readLineup(sh), lock: lock };
+}
+
+// null when the team's PIN is right; otherwise the error to show. Shared by lineups and trades (Trades.gs).
+function checkPin_(team, given) {
+  if (!LINEUP_FILES[team]) return 'Unknown team.';
+  var props = PropertiesService.getScriptProperties(), cache = CacheService.getScriptCache();
+  var pin = props.getProperty('PIN_' + team.toUpperCase());
+  if (!pin) return 'PINs are not set up for this team yet. Ask the commissioner.';
+  var triesKey = 'tries:' + team, tries = Number(cache.get(triesKey) || 0);
+  if (tries >= MAX_TRIES) return 'Too many wrong PINs. The form is paused for this team for a few hours. Try again later.';
+  if (!sameText(String(given || ''), pin)) {
+    cache.put(triesKey, String(tries + 1), TRY_WINDOW);
+    return 'Wrong PIN.';
+  }
+  cache.remove(triesKey);
+  return null;
 }
 
 // One row per owner in the workbook's Lineup Submissions tab, replaced on each save.

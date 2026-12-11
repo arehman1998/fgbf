@@ -509,3 +509,28 @@ table.stand tr.mine td{background:light-dark(#fff4ec,#2a1d16)}
 .l5>span{font:600 12px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;padding:3px 5px;border-radius:6px;background:var(--panel2);border:1px solid var(--line)}
 .l5>span.hi{color:light-dark(#15803d,#4ade80)}.l5>span.lo{color:light-dark(#b42318,#f87171)}
 .l5>span.nw{border-color:currentColor;font-weight:700}
+/* Trades */
+.trade{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.trade.mine{box-shadow:inset 3px 0 0 var(--hot)}
+.trade .mhead h3{margin:0;font:700 15px Inter,sans-serif}
+.trsides{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.trsides h4{margin:0 0 6px;font:600 13px Inter,sans-serif;color:var(--mute)}
+.trwho{display:flex;align-items:center;gap:6px;font-size:13px;flex-wrap:wrap}
+.trwho .crest{width:24px;height:24px;font-size:9px;border-radius:7px}
+.trp,.trpick{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px;font-size:13px}
+.trp .nm{cursor:pointer;font-weight:600}
+.trpick label{display:flex;align-items:center;gap:6px;min-height:40px;padding:4px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);cursor:pointer}
+.trpick input{width:18px;height:18px;margin:0}
+.trpick .nm{font-weight:600}
+.trf{margin:8px 0 0}
+.trs{font:700 11px Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em;padding:3px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.trs.under-review{border-color:#c2410c;color:light-dark(#9a3412,#fdba74)}
+.trs.approved,.trs.processed{border-color:var(--fin)}
+.trs.vetoed{border-color:light-dark(#b42318,#ff8a80);color:light-dark(#b42318,#ff8a80)}
+.trbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.trb{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#c2410c;color:#fff;font:700 14px Inter,sans-serif;cursor:pointer}
+.trb.ghost{background:none;border:1px solid var(--line);color:var(--ink)}
+.trb.warn{background:light-dark(#b42318,#c62828)}
+.trb[disabled]{opacity:.5;cursor:not-allowed}
+.trnote{margin:12px 0}
+@media (max-width:380px){.trsides{grid-template-columns:1fr}}

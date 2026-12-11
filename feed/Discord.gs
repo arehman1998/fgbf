@@ -59,6 +59,9 @@ function discordTick() {
     var props = PropertiesService.getScriptProperties(), now = new Date(), ctx = null;
     var getCtx = function () { return ctx || (ctx = context_()); };
 
+    // 0. Trades: finish 24-hour reviews and expire old offers (Trades.gs). Never stops the pings below.
+    try { tradeTick_(); } catch (e) { console.error(e); }
+
     // 1. Lock reminder
     locks_(getCtx()).forEach(function (l) {
       var sentKey = 'dc:lock:' + l.periodId + ':' + l.at.toISOString();

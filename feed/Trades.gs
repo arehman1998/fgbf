@@ -1,0 +1,265 @@
+/**
+ * FGBF owner trades with a league veto (commissioner approved, 2026-12-11).
+ *
+ * The site POSTs here (through doPost in Lineups.gs) with the owner's team and PIN, the same PINs the lineup form
+ * uses. This file writes ONLY the workbook's "Trade Proposals" tab. It never moves a player: once a trade is
+ * Approved, the commissioner or scorer moves the players on the rosters, logs a "Trade" row in Transactions and
+ * sets the trade's Status to "Processed".
+ *
+ * League rules (commissioner, 2026-12-11):
+ *   - Players only, the same number of players on each side, no role limits.
+ *   - Trades only while rosters are unlocked (same lock as the lineup form). An accepted trade goes to a 24-hour
+ *     league review that must end before the next lock, so offers can be made and accepted until 24 hours before lock.
+ *   - The 6 owners not in the trade can each veto once. 4 vetoes stop it. Votes are anonymous: the tab and the
+ *     site show only the count (who voted is kept in Script properties, only to stop double votes).
+ *   - No trades for a team marked eliminated in Standings 2.0 "Playoff status", and none once the playoffs
+ *     (period 4.3) lock.
+ *   - Traded players play for their new team from the next period.
+ *
+ * Statuses: Proposed (only the two owners see it) → Declined | Cancelled | Expired | Under review →
+ *           Vetoed | Approved (→ Processed, set by the commissioner).
+ * Only Under review, Vetoed, Approved and Processed rows are sent to the public feed (Code.gs).
+ *
+ * Time-based steps (review ended → Approved, offers expiring at the accept cutoff) run on every trade call and on
+ * the Discord 5-minute trigger (discordTick in Discord.gs).
+ */
+
+var TRADES_TAB = 'Trade Proposals';
+var TRADES_HEAD = ['ID', 'Proposed (ET)', 'From', 'To', 'From gives', 'To gives', 'Status', 'Accepted (ET)', 'Review ends (ET)', 'Vetoes', 'Note', 'Updated (ET)'];
+var TRADE_PUBLIC = ['Under review', 'Vetoed', 'Approved', 'Processed'];
+var REVIEW_HOURS = 24, VETOES_NEEDED = 4, MAX_OPEN_OFFERS = 5;
+var PLAYOFF_PERIOD = '4.3';   // Season Setup tab id of the first playoff period: no trades from its lock on.
+var TRADE_ALIASES = { nemensions: 'Nemi', tjhaly: 'Teej', tjhaley: 'Teej', scrappy: 'Scrap', deceives: 'Decieves' };
+
+function handleTrade(req) {
+  var team = String(req.team || '').toLowerCase();
+  var bad = checkPin_(team, req.pin);
+  if (bad) return { ok: false, error: bad };
+
+  var guard = LockService.getScriptLock();
+  guard.waitLock(20000);
+  try {
+    var now = new Date(), ctx = tradeCtx_(now);
+    settleTrades_(ctx);
+    var act = String(req.action || ''), out;
+    if (act === 'trade_propose') out = proposeTrade_(ctx, team, req);
+    else if (act === 'trade_accept') out = acceptTrade_(ctx, team, req.id);
+    else if (act === 'trade_decline') out = closeOffer_(ctx, team, req.id, 'to', 'Declined');
+    else if (act === 'trade_cancel') out = closeOffer_(ctx, team, req.id, 'from', 'Cancelled');
+    else if (act === 'trade_veto') out = vetoTrade_(ctx, team, req.id);
+    else out = { ok: true };
+    SpreadsheetApp.flush();
+    if (!out.ok) return out;
+    if (act !== 'trade_load') CacheService.getScriptCache().remove('raw:n');   // public feed shows the change on its next read
+    out.view = tradeView_(tradeCtx_(now), team);
+    return out;
+  } finally { guard.releaseLock(); }
+}
+
+// ── Actions ────────────────────────────────────────────────────────────────
+
+function proposeTrade_(ctx, team, req) {
+  var w = ctx.window; if (!w.canAccept) return { ok: false, error: w.reason };
+  var to = String(req.to || '').toLowerCase();
+  if (!LINEUP_FILES[to] || to === team) return { ok: false, error: 'Pick another team to trade with.' };
+  var elim = eliminatedMsg_(ctx, [team, to]); if (elim) return { ok: false, error: elim };
+  var give = cleanList_(req.give), get = cleanList_(req.get);
+  if (!give.length || !get.length) return { ok: false, error: 'Pick at least one player on each side.' };
+  if (give.length !== get.length) return { ok: false, error: 'Both sides must trade the same number of players.' };
+  var open = ctx.rows.filter(function (t) { return t.status === 'Proposed' && t.from === team; }).length;
+  if (open >= MAX_OPEN_OFFERS) return { ok: false, error: 'You already have ' + open + ' open offers. Cancel one first.' };
+  var a = onRoster_(ctx, team, give); if (a.error) return { ok: false, error: a.error };
+  var b = onRoster_(ctx, to, get); if (b.error) return { ok: false, error: b.error };
+  var id = nextTradeId_(ctx), stamp = iso_(ctx.now);
+  ctx.tab.appendRow([id, stamp, OWNER_NAMES[team], OWNER_NAMES[to], a.names.join(', '), b.names.join(', '), 'Proposed', '', '', '', '', stamp]);
+  console.log('Trade ' + id + ' proposed: ' + team + ' → ' + to);
+  return { ok: true, msg: 'Offer ' + id + ' sent to ' + OWNER_NAMES[to] + '. Only the two of you can see it until they accept.' };
+}
+
+function acceptTrade_(ctx, team, id) {
+  var t = findTrade_(ctx, id);
+  if (!t || t.to !== team || t.status !== 'Proposed') return { ok: false, error: 'That offer is no longer open.' };
+  var w = ctx.window; if (!w.canAccept) return { ok: false, error: w.reason };
+  var elim = eliminatedMsg_(ctx, [t.from, t.to]); if (elim) return { ok: false, error: elim };
+  var a = onRoster_(ctx, t.from, t.give), b = onRoster_(ctx, t.to, t.get);
+  if (a.error || b.error) { setTrade_(ctx, t, { status: 'Cancelled', note: 'A player is no longer on the roster.' }); return { ok: false, error: (a.error || b.error) + ' The offer was cancelled.' }; }
+  var busy = t.give.concat(t.get).filter(function (p) { return inReview_(ctx, p, t.id); });
+  if (busy.length) return { ok: false, error: busy.join(', ') + ' is already in a trade under review. Try again after it ends.' };
+  var ends = new Date(ctx.now.getTime() + REVIEW_HOURS * 3600000);
+  setTrade_(ctx, t, { status: 'Under review', accepted: iso_(ctx.now), ends: iso_(ends), vetoes: 0 });
+  notify_('🤝 **Trade under review** (' + t.id + '): ' + tradeLine_(t) + '.\nThe other 6 owners have until ' + fmtEt_(ends) +
+    ' to veto. ' + VETOES_NEEDED + ' vetoes stop it. Vote with your PIN: ' + SITE_URL + '#trades', true);
+  return { ok: true, msg: 'Accepted. The league has 24 hours to review it (until ' + fmtEt_(ends) + ').' };
+}
+
+function closeOffer_(ctx, team, id, side, status) {
+  var t = findTrade_(ctx, id);
+  if (!t || t[side] !== team || t.status !== 'Proposed') return { ok: false, error: 'That offer is no longer open.' };
+  setTrade_(ctx, t, { status: status });
+  return { ok: true, msg: 'Offer ' + t.id + ' ' + status.toLowerCase() + '.' };
+}
+
+function vetoTrade_(ctx, team, id) {
+  var t = findTrade_(ctx, id);
+  if (!t || t.status !== 'Under review') return { ok: false, error: 'That trade is not under review any more.' };
+  if (t.from === team || t.to === team) return { ok: false, error: "You can't veto your own trade." };
+  if (ctx.now >= t.ends) return { ok: false, error: 'The review window has ended.' };
+  var props = PropertiesService.getScriptProperties(), key = 'veto:' + t.id;
+  var voters = String(props.getProperty(key) || '').split(',').filter(String);
+  if (voters.indexOf(team) >= 0) return { ok: false, error: 'You already vetoed this trade.' };
+  voters.push(team);
+  props.setProperty(key, voters.join(','));
+  if (voters.length >= VETOES_NEEDED) {
+    setTrade_(ctx, t, { status: 'Vetoed', vetoes: voters.length, note: 'Vetoed by league vote.' });
+    notify_('🚫 **Trade vetoed** (' + t.id + '): ' + tradeLine_(t) + '. ' + voters.length + ' owners voted to veto.', false);
+    return { ok: true, msg: 'Veto counted. That was the ' + VETOES_NEEDED + 'th veto, so the trade is off.' };
+  }
+  setTrade_(ctx, t, { vetoes: voters.length });
+  return { ok: true, msg: 'Veto counted (' + voters.length + ' of ' + VETOES_NEEDED + '). Your vote is anonymous.' };
+}
+
+// Review ended → Approved (players re-checked) and overlapping offers cancelled; offers past the cutoff expire.
+// Caller holds the script lock.
+function settleTrades_(ctx) {
+  ctx.rows.forEach(function (t) {
+    if (t.status === 'Under review' && t.ends && ctx.now >= t.ends) {
+      var a = onRoster_(ctx, t.from, t.give), b = onRoster_(ctx, t.to, t.get);
+      if (a.error || b.error) { setTrade_(ctx, t, { status: 'Cancelled', note: 'Roster changed during review: ' + (a.error || b.error) }); return; }
+      setTrade_(ctx, t, { status: 'Approved', note: 'Approved: waiting for the commissioner to move the players.' });
+      var moved = t.give.concat(t.get).map(key_);
+      ctx.rows.forEach(function (o) {
+        if (o.status === 'Proposed' && o.give.concat(o.get).some(function (p) { return moved.indexOf(key_(p)) >= 0; }))
+          setTrade_(ctx, o, { status: 'Cancelled', note: 'A player in it was traded in ' + t.id + '.' });
+      });
+      notify_('✅ **Trade approved** (' + t.id + '): ' + tradeLine_(t) + '. The players move once the commissioner processes it.', false);
+    } else if (t.status === 'Proposed' && ctx.window.known && !ctx.window.canAccept) {
+      setTrade_(ctx, t, { status: 'Expired', note: 'Not accepted before the trade cutoff.' });
+    }
+  });
+}
+
+// Run from the Discord trigger (lock already held there).
+function tradeTick_() {
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  if (!ss.getSheetByName(TRADES_TAB)) return;
+  settleTrades_(tradeCtx_(new Date()));
+}
+
+// ── What the owner sees after their PIN ────────────────────────────────────
+
+function tradeView_(ctx, team) {
+  var voters = PropertiesService.getScriptProperties();
+  var pub = function (t) { return { id: t.id, from: t.from, to: t.to, give: t.give, get: t.get, status: t.status,
+    proposed: t.proposed ? iso_(t.proposed) : null, ends: t.ends ? iso_(t.ends) : null, vetoes: t.vetoes, note: t.note }; };
+  return {
+    window: { open: ctx.window.open, canAccept: ctx.window.canAccept, reason: ctx.window.reason || null,
+              lockAt: ctx.window.lockAt ? iso_(ctx.window.lockAt) : null, cutoff: ctx.window.cutoff ? iso_(ctx.window.cutoff) : null },
+    eliminated: Object.keys(ctx.elim),
+    roster: (ctx.rosterOf(team) || []),
+    offers: ctx.rows.filter(function (t) { return t.status === 'Proposed' && (t.from === team || t.to === team); }).map(pub),
+    reviews: ctx.rows.filter(function (t) { return t.status === 'Under review'; }).map(function (t) {
+      var v = pub(t), who = String(voters.getProperty('veto:' + t.id) || '').split(',');
+      v.mine = t.from === team || t.to === team; v.voted = who.indexOf(team) >= 0; return v; })
+  };
+}
+
+// ── Data ───────────────────────────────────────────────────────────────────
+
+function tradeCtx_(now) {
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  var tab = ss.getSheetByName(TRADES_TAB);
+  if (!tab) { tab = ss.insertSheet(TRADES_TAB); tab.getRange(1, 1, 1, TRADES_HEAD.length).setValues([TRADES_HEAD]); }
+  var last = tab.getLastRow(), vals = last > 1 ? tab.getRange(2, 1, last - 1, TRADES_HEAD.length).getDisplayValues() : [];
+  var ids = {}; Object.keys(OWNER_NAMES).forEach(function (k) { ids[OWNER_NAMES[k].toLowerCase()] = k; });
+  var rows = vals.map(function (r, i) {
+    return { row: i + 2, id: String(r[0]).trim(), proposed: when_(r[1]), from: ids[String(r[2]).trim().toLowerCase()] || '',
+      to: ids[String(r[3]).trim().toLowerCase()] || '', give: splitNames_(r[4]), get: splitNames_(r[5]), status: String(r[6]).trim(),
+      ends: when_(r[8]), vetoes: Number(r[9]) || 0, note: String(r[10] || '').trim() };
+  }).filter(function (t) { return t.id; });
+  var rosters = {};
+  var ctx = { now: now, ss: ss, tab: tab, rows: rows, window: tradeWindow_(now), elim: eliminated_(ss),
+    rosterOf: function (team) {
+      if (!rosters[team]) rosters[team] = readLineup(SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup')).eligible;
+      return rosters[team];
+    } };
+  return ctx;
+}
+
+// Trading window from the lineup lock and Season Setup periods. Fails closed.
+function tradeWindow_(now) {
+  try {
+    var windows = periodWindows_(seasonPeriods_(), cachedBp_());
+    var po = windows.filter(function (w) { return w.periodId === PLAYOFF_PERIOD; })[0];
+    if (po && now >= po.from) return { known: true, open: false, canAccept: false, reason: 'Trading is closed for the playoffs.' };
+    var lock = lockState(now);
+    if (lock.locked) return { known: true, open: false, canAccept: false, reason: 'Trades are closed while rosters are locked. ' + (lock.reason || '') };
+    var next = windows.filter(function (w) { return w.from > now; })[0];
+    var cutoff = next ? new Date(next.from.getTime() - REVIEW_HOURS * 3600000) : null;
+    if (cutoff && now >= cutoff) return { known: true, open: true, canAccept: false, lockAt: next.from, cutoff: cutoff,
+      reason: 'Offers closed 24 hours before the next lock (' + fmtEt_(next.from) + ') so the league review can finish. Trading reopens after the period.' };
+    return { known: true, open: true, canAccept: true, lockAt: next ? next.from : null, cutoff: cutoff };
+  } catch (e) {
+    console.error(e);
+    return { known: false, open: false, canAccept: false, reason: "Can't confirm the lock time right now, so trading is paused. Try again shortly." };
+  }
+}
+
+// Owners marked eliminated in Standings 2.0 "Playoff status" (found by header). {teamId: true}
+function eliminated_(ss) {
+  var out = {}, sh = ss.getSheetByName('Standings 2.0'); if (!sh) return out;
+  var v = sh.getRange(1, 1, 10, Math.min(40, sh.getMaxColumns())).getDisplayValues();
+  var col = v[0].map(function (h) { return String(h).trim().toLowerCase(); }).indexOf('playoff status');
+  if (col < 0) return out;
+  var ids = {}; Object.keys(OWNER_NAMES).forEach(function (k) { ids[OWNER_NAMES[k].toLowerCase()] = k; });
+  v.slice(1).forEach(function (r) { var id = ids[String(r[0]).trim().toLowerCase()]; if (id && /elim/i.test(r[col])) out[id] = true; });
+  return out;
+}
+
+function eliminatedMsg_(ctx, teams) {
+  var out = teams.filter(function (t) { return ctx.elim[t]; });
+  return out.length ? OWNER_NAMES[out[0]] + ' is out of playoff contention, so they can\'t trade.' : null;
+}
+
+// Names must be on the team's current roster (its Private Lineup "Eligible roster", D7:D12). Returns the roster spelling.
+function onRoster_(ctx, team, names) {
+  var roster = ctx.rosterOf(team) || [], out = [];
+  for (var i = 0; i < names.length; i++) {
+    var hit = roster.filter(function (r) { return key_(r) === key_(names[i]); })[0];
+    if (!hit) return { error: names[i] + ' is not on ' + OWNER_NAMES[team] + "'s roster." };
+    out.push(hit);
+  }
+  return { names: out };
+}
+
+function inReview_(ctx, name, exceptId) {
+  return ctx.rows.some(function (t) { return t.status === 'Under review' && t.id !== exceptId && t.give.concat(t.get).some(function (p) { return key_(p) === key_(name); }); });
+}
+
+function setTrade_(ctx, t, ch) {
+  if (ch.status) { ctx.tab.getRange(t.row, 7).setValue(ch.status); t.status = ch.status; }
+  if (ch.accepted) ctx.tab.getRange(t.row, 8).setValue(ch.accepted);
+  if (ch.ends) { ctx.tab.getRange(t.row, 9).setValue(ch.ends); t.ends = new Date(ch.ends); }
+  if (ch.vetoes != null) { ctx.tab.getRange(t.row, 10).setValue(String(ch.vetoes)); t.vetoes = ch.vetoes; }
+  if (ch.note) { ctx.tab.getRange(t.row, 11).setValue(ch.note); t.note = ch.note; }
+  ctx.tab.getRange(t.row, 12).setValue(iso_(ctx.now));
+}
+
+function findTrade_(ctx, id) { return ctx.rows.filter(function (t) { return t.id === String(id || '').trim(); })[0]; }
+function nextTradeId_(ctx) {
+  var n = ctx.rows.reduce(function (m, t) { return Math.max(m, Number(String(t.id).replace(/\D/g, '')) || 0); }, 0) + 1;
+  return 'T-' + ('00' + n).slice(-3);
+}
+function tradeLine_(t) { return OWNER_NAMES[t.from] + ' sends ' + t.give.join(', ') + ' to ' + OWNER_NAMES[t.to] + ' for ' + t.get.join(', '); }
+function cleanList_(v) {
+  var seen = {}, out = [];
+  (Array.isArray(v) ? v : []).slice(0, 6).forEach(function (x) { var s = String(x || '').trim(); if (s && !seen[key_(s)]) { seen[key_(s)] = 1; out.push(s); } });
+  return out;
+}
+function splitNames_(v) { return String(v || '').split(',').map(function (s) { return s.trim(); }).filter(String); }
+function key_(n) { var s = String(n || '').trim(); return (TRADE_ALIASES[s.toLowerCase()] || s).toLowerCase(); }
+function when_(v) { var d = v ? new Date(String(v).trim()) : null; return d && !isNaN(d) ? d : null; }
+function iso_(d) { return Utilities.formatDate(d, 'America/New_York', "yyyy-MM-dd'T'HH:mm:ssXXX"); }
+function fmtEt_(d) { return Utilities.formatDate(d, 'America/New_York', "EEE MMM d, h:mm a") + ' ET'; }
+
+// Discord (Discord.gs post_). Never blocks a trade: a missing webhook or a Discord error is only logged.
+function notify_(text, ping) { try { post_(text, ping); } catch (e) { console.error(e); } }

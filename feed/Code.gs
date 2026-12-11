@@ -5,7 +5,7 @@
  * deployer's own access and returns the display values of a fixed list of
  * league-facing ranges as JSON. All picking and renaming happens on the site
  * (js/feedmap.js), so site changes never need this script to be redeployed.
- * It never writes to the workbook. (Discord.gs, in the same project, adds a 5-minute trigger for Discord pings.)
+ * It never writes to the workbook (the site's lineup and trade POSTs are handled by Lineups.gs/Trades.gs). (Discord.gs, in the same project, adds a 5-minute trigger for Discord pings.)
  *
  * Ranges read: Lineup Center, Standings 2.0, List2.0 U:V (roles), Matchup
  * Center J:K (pro teams), FGBF Status, average2.0 (approved 2026-12-09; its
@@ -66,6 +66,9 @@ function buildRaw() {
       scoring: periodTab ? read(String(periodTab).trim(), 1, 1, 420, 104) : [],
       bp: fetchBp(),
       transactions: read('Transactions', 2, 1, 299, 6),
+      // Trades (approved 2026-12-11): only rows the whole league may see. Offers not yet accepted stay private.
+      trades: read('Trade Proposals', 2, 1, 299, 12).filter(function (r) { return TRADE_PUBLIC.indexOf(String(r[6] || '').trim()) >= 0; })
+        .map(function (r) { return [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10]]; }),
       updatedAt: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX")
     }
   };
