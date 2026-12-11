@@ -36,6 +36,8 @@ function refreshStats() {
     // Lineups first (LineupLock.gs): a period that just locked gets its starters before any stats land.
     try { if (typeof lineupLock_ === 'function') lineupLock_(false); } catch (e) { console.error('lineup lock: ' + e); }
     var r = runStats_(false); logStats_(r); writeStatsReport_(r);
+    // average2.0 (AverageFill.gs): add series columns + per-player formulas for series that have started.
+    try { if (typeof averageFill_ === 'function') averageFill_(false, r); } catch (e) { console.error('average2.0: ' + e); }
     // Weekly audit (Audit.gs): Final + handoff once a period's window has ended.
     try { if (typeof auditPeriods_ === 'function') auditPeriods_(r, false); } catch (e) { console.error('audit: ' + e); }
     return r.writes.length; } finally { guard.releaseLock(); }
@@ -142,6 +144,11 @@ function statsFillTab_(pid, lay, states, logoRows, out) {
       var ti = blockOf[tid]; if (ti == null) return;
       var team = lay.teams[ti], opp = names[tid === st.team_1_id ? st.team_2_id : st.team_1_id] || {};
       var s = bo7 ? null : (seriesNo[ti] = (seriesNo[ti] == null ? 0 : seriesNo[ti] + 1));
+      // Series result per team block (average2.0 Win/Loss columns read this). Only finished series with a winner.
+      if (!bo7 && s <= 6 && String(st.status || '').toLowerCase() === 'complete' && st.winner_id != null) {
+        out.results = out.results || {};
+        (out.results[pid] = out.results[pid] || []).push({ team: ti, series: s, won: String(st.winner_id) === String(tid), match: st.id });
+      }
       if (!bo7 && s > 6) { out.issues.push(pid + ': ' + (names[tid].name || tid) + ' has more than 7 series; match ' + st.id + ' not filled'); return; }
       var occ = {};
       (st.games || []).slice().sort(function (a, b) { return a.game_num - b.game_num; }).forEach(function (g) {
