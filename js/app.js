@@ -626,7 +626,10 @@
   const TR = { team: "", pin: "", view: null, msg: "", err: false, busy: false, to: "", give: [], get: [] };
   const VETOES = 4;
   const trStatus = s => `<span class="trs ${esc(String(s || "").toLowerCase().replace(/\s+/g, "-"))}">${esc(s)}</span>`;
-  const trName = n => { const r = roleOf(canonName(n)), c = roleCls(r); return `<li><span class="nm ${c}" data-player="${esc(canonName(n))}">${esc(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span></li>`; };
+  // Pro-Am rule: 5 Pro spots + 1 AM spot per roster; AM players come from List2.0's Pro/AM column (feed amPlayers).
+  const isAm = n => (D.amPlayers || []).some(x => x.toLowerCase() === String(canonName(n) || "").toLowerCase());
+  const amTag = n => isAm(n) ? ` <span class="tag am" title="Pro-Am player">AM</span>` : "";
+  const trName = n => { const r = roleOf(canonName(n)), c = roleCls(r); return `<li><span class="nm ${c}" data-player="${esc(canonName(n))}">${esc(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span>${amTag(n)}</li>`; };
   const rosterNames = id => { const l = D.lineups.find(l => l.teamId === id && l.periodId === D.period.id); return l ? [...l.starters, ...(l.bench || [])].map(p => p.player) : []; };
   function tradeCard(x, extra) {
     const a = team(x.from), b = team(x.to); if (!a || !b) return "";
@@ -646,7 +649,7 @@
     $("#picker").innerHTML = "";
     const all = D.trades;
     let h = `<section aria-labelledby="trh"><div class="mhead"><h2 id="trh">Trades</h2><span class="sub">league review</span></div>
-      <p class="fine top">Owners trade players only, the same number each way, while rosters are unlocked. Once a trade is accepted, the other 6 owners have 24 hours to veto it, and ${VETOES} vetoes stop it. Votes are anonymous. No trades for teams out of playoff contention, and none once the playoffs start. Approved players move when the commissioner processes the trade, and they play for their new team from the next period.</p>`;
+      <p class="fine top">Owners trade players only, the same number each way, while rosters are unlocked. Once a trade is accepted, the other 6 owners have 24 hours to veto it, and ${VETOES} vetoes stop it. Votes are anonymous. No trades for teams out of playoff contention, and none once the playoffs start. Every roster has 5 Pro spots and 1 AM spot, so an AM player can only be traded for another AM player. Approved players move when the commissioner processes the trade, and they play for their new team from the next period.</p>`;
     if (all == null) h += `<p class="empty">Trades show here after the feed script update.</p>`;
     else {
       const rev = all.filter(x => x.status === "Under review"), done = all.filter(x => x.status !== "Under review");
@@ -682,12 +685,13 @@
         if (!others.some(t => t.id === TR.to)) TR.to = "";
         const mine = v.roster || [], theirs = TR.to ? rosterNames(TR.to) : [];
         const box = (list, side) => `<ul class="trpick">${list.map(n => { const r = roleOf(canonName(n)), c = roleCls(r), on = TR[side].includes(n);
-          return `<li><label><input type="checkbox" data-trside="${side}" value="${esc(n)}"${on ? " checked" : ""}> <span class="nm ${c}">${esc(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span></label></li>`; }).join("")}</ul>`;
-        const even = TR.give.length && TR.give.length === TR.get.length;
+          return `<li><label><input type="checkbox" data-trside="${side}" value="${esc(n)}"${on ? " checked" : ""}> <span class="nm ${c}">${esc(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span>${amTag(n)}</label></li>`; }).join("")}</ul>`;
+        const amBad = TR.give.filter(isAm).length !== TR.get.filter(isAm).length;
+        const even = TR.give.length && TR.give.length === TR.get.length && !amBad;
         h += `<h3 class="pm">Make an offer</h3><form id="trnew" class="lupicks">
           <label class="luform">Trade with <select name="to"><option value="">Choose a team</option>${others.map(t => `<option value="${esc(t.id)}"${t.id === TR.to ? " selected" : ""}>${tname(t)}</option>`).join("")}</select></label>
           <div class="trsides"><div><h4>You send</h4>${box(mine, "give")}</div>${TR.to ? `<div><h4>You get</h4>${theirs.length ? box(theirs, "get") : `<p class="empty">Roster not in the feed yet.</p>`}</div>` : ""}</div>
-          ${TR.give.length || TR.get.length ? `<p class="fine">${TR.give.length} for ${TR.get.length}${even ? "" : ": both sides need the same number of players."}</p>` : ""}
+          ${TR.give.length || TR.get.length ? `<p class="fine">${TR.give.length} for ${TR.get.length}${TR.give.length !== TR.get.length ? ": both sides need the same number of players." : amBad ? ": an AM player can only be traded for another AM player." : ""}</p>` : ""}
           <button type="submit"${!TR.to || !even || TR.busy ? " disabled" : ""}>Send offer</button></form>`;
       } else if (elim.includes(me)) h += `<p class="lumsg lockd">Your team is out of playoff contention, so it can't trade.</p>`;
     }

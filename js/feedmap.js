@@ -52,6 +52,9 @@ function toFeed(s) {
   var asRole = function (v) { return v === 'AR/Flex' || v === 'SMG' ? v : null; };
   var roles = {}, pros = {};
   s.roleRows.forEach(function (r) { if (r[0]) roles[key(r[0])] = asRole(r[1]); });
+  // Pro-Am players: List2.0 column headed "Pro/AM" (value "AM"). null = the sheet has no such column yet.
+  var amCol = (s.roleHead || []).map(function (h) { return String(h || '').trim().toLowerCase(); }).indexOf('pro/am');
+  var amPlayers = amCol < 0 ? null : s.roleRows.filter(function (r) { return r[0] && /^am$/i.test(String(r[amCol] || '').trim()); }).map(function (r) { return canon(String(r[0]).trim()); });
   s.proRows.forEach(function (r) { if (r[0] && r[1]) pros[key(r[0])] = String(r[1]).trim(); });
   var seriesLeft = function (pro) {
     return pro ? slate.filter(function (m) { return m.periodId === periodId && (m.home === pro || m.away === pro); }).length : null;
@@ -220,6 +223,7 @@ function toFeed(s) {
                dropped: canon(String(r[4] || '').trim()) || null, note: String(r[5] || '').trim() }; }).reverse(),
     // Trade Proposals tab, public rows only (Code.gs drops offers that aren't accepted yet), newest first.
     // ID | Proposed | From | To | From gives | To gives | Status | Accepted | Review ends | Vetoes | Note
+    amPlayers: amPlayers,
     trades: s.trades == null ? null : s.trades.filter(function (r) { return r[0] && r[2] && r[3]; }).map(function (r) {
       var names = function (v) { return String(v || '').split(',').map(function (x) { return canon(x.trim()); }).filter(String); };
       return { id: String(r[0]).trim(), proposed: String(r[1] || '').trim() || null, from: teamId(r[2]), to: teamId(r[3]),
