@@ -127,3 +127,12 @@ Nothing moves a player in a lineup: the sheet stays the official lineup, and the
 
 **Setup:** in Apps Script, **+ → Script**, name it `Roster`, paste [`Roster.gs`](Roster.gs); replace `Code.gs` and `Discord.gs` with the new
 versions; Save; **Deploy → Manage deployments → Edit → Version: New version → Deploy**. Run `previewRosterNews` to see what would be flagged.
+
+## Pro-Am rule (Dec 11, 2026)
+
+Every roster has 5 Pro spots and 1 AM spot, so no roster holds more than one AM player. AM players are marked "AM" in List2.0's **Pro/AM** column (X, next to Role); "Pro" for everyone else. Edit that column when a player's status changes.
+
+- Trades (`Trades.gs`): an AM can only be traded for an AM, and neither roster may end up with more than one AM. Checked when an offer is made, when it's accepted, and again when the review ends.
+- Lineups (`Lineups.gs`): a lineup with two AM starters is refused.
+- Waivers run through the Google Form, which the site can't control. `Discord.gs` checks Lineup Center every 30 minutes and posts a roster-check message (no @everyone) if any roster has more than one AM.
+- The feed reads List2.0 U:Z (header row too), so the site can tag AM players.

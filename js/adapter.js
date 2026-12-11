@@ -108,7 +108,7 @@ window.FGBF_ADAPTER = (() => {
       teams: d.teams.slice(), // keep Standings 2.0 order
       matchups: d.matchups || [], lineups: d.lineups || [],
       periodNames: d.periodNames || {}, proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || [], transactions: d.transactions || null,
-      trades: d.trades || null, transfers: d.transfers || [], playerStatus: d.playerStatus || []
+      trades: d.trades || null, amPlayers: d.amPlayers || null, transfers: d.transfers || [], playerStatus: d.playerStatus || []
     };
   }
   return { load };

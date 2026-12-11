@@ -548,3 +548,4 @@ table.stand tr.mine td{background:light-dark(#fff4ec,#2a1d16)}
 .newsbox ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
 .newsbox li{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .luslot .ptag{grid-column:1/-1;justify-self:start}
+.tag.am{color:light-dark(#7c3aed,#c4b5fd)}
