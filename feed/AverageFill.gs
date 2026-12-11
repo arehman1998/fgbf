@@ -88,9 +88,9 @@ function averageFill_(dryRun) {
         var col = cols[s], pa = STATS_MAIN_FIRST_PTS + 10 * s, pb = pa + 5;
         var empty = function (row) { return (vals[row - 1][col - 1] === '' || vals[row - 1][col - 1] == null) && !forms[row - 1][col - 1]; };
         var logo = lay.forms[hp.header - 1][pa - 2];
-        if (logo && empty(blk.header + 1)) {
-          out.writes.push({ row: blk.header + 1, col: col, val: logo, why: p.id + ' series ' + (s + 1) + ' opponent logo', formula: true });
-          forms[blk.header][col - 1] = logo;
+        if (logo && empty(blk.header)) {   // the "Avg" row itself holds each series' opponent logo
+          out.writes.push({ row: blk.header, col: col, val: logo, why: p.id + ' series ' + (s + 1) + ' opponent logo', formula: true });
+          forms[blk.header - 1][col - 1] = logo;
         }
         blk.players.forEach(function (pl) {
           var f = function (sec) { return sec.players.filter(function (x) { return x.key === pl.key; })[0]; };
