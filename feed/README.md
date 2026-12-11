@@ -98,3 +98,21 @@ Every script reads the fantasy periods from **Season Setup** A2:H24 (name, Break
 - **Lineup lock** (`Lineups.gs`): locked from a period's first Breaking Point match (12:00 a.m. ET on its start date until a time is posted) to the Monday 12:00 a.m. ET after its end date or last match. Can't read Season Setup → locked.
 - **S&D tab** (`SnD.gs`): finished matches whose maps are all Ready are kept from the tab, not downloaded again (about 2 requests per run instead of one per match). Live and new matches are fetched every 15 minutes, and the last 10 days are re-checked once a day at 5 a.m. ET; a changed Ready value is noted in the **Changed** column. Rows are never dropped because Breaking Point was unreachable.
 - **Discord** and the **site** (feed `seasonPeriods`) use the same mapping.
+
+## Pro roster news (`Roster.gs`, Dec 11, 2026)
+
+Flags fantasy-rostered players whom their pro team benched, dropped or moved:
+
+- **Automatic:** Breaking Point's public player-transfer list (behind breakingpoint.gg/cdl/player-transfers). Each move has a new role:
+  Player, Benched, Substitute, Free Agent, Restricted Free Agent. Covers CDL teams; Pro-Am teams (Gentle Pink, OMiT, …) aren't tracked there.
+  Moves before `TRANSFERS_SINCE` (Script property, default `2026-12-01`) are ignored.
+- **Commissioner override:** workbook tab **Player Status** (Player | Status | Note | Updated (ET)). Status Benched / Dropped / Substitute / Out
+  flags the player; **Active** clears a Breaking Point flag. Delete the row when it no longer applies.
+
+What happens: the feed adds `transfers` and `playerStatus`; the site shows a red ⚠ tag on the player (Matchup, Rosters, Home, Lineup form,
+player sheet) and the start/sit helper sets them aside. Discord posts each new move once ("Pro roster news"), and the lock reminder repeats
+flagged starters. Optional Script properties `DISCORD_USER_AR`, `DISCORD_USER_CHIN`, … (Discord user ids) also tag that owner.
+Nothing moves a player in a lineup: the sheet stays the official lineup, and the auto-sub rule covers a starter who plays no maps.
+
+**Setup:** in Apps Script, **+ → Script**, name it `Roster`, paste [`Roster.gs`](Roster.gs); replace `Code.gs` and `Discord.gs` with the new
+versions; Save; **Deploy → Manage deployments → Edit → Version: New version → Deploy**. Run `previewRosterNews` to see what would be flagged.
