@@ -1,0 +1,231 @@
+/**
+ * Map stats from Breaking Point typed straight into each period's scoring tab (commissioner approved 2026-12-11),
+ * so nobody (and no AI) copies numbers by hand. The tab's own formulas still do all the scoring.
+ *
+ * What it writes, and nothing else: in each team's Hardpoint / S&D / Hijack section, per map block,
+ *   K, D and the third stat (hill time for HP, plants + defuses for S&D, data for Hijack) on each player's row,
+ *   and on the section's header row: the map count (HP / Hijack) or the rounds played (S&D), the opponent code
+ *   (first map of a series, only if empty) and the opponent logo (only if empty).
+ * It never writes over a formula. A blank cell and 0 count as the same, so hand-entered blanks stay blank.
+ *
+ * Layout it relies on (checked on min1.1, 2026-12-11): a section header has "HP", "SnD" or "HJ" in column D and its
+ * players in column B on the rows below. Map block k (0–14) has its points column at M + 5k: K = points − 3,
+ * D = points − 2, third stat = points − 1, opponent code = points − 4. A team's series s (in date order within the
+ * period) uses blocks 2s and 2s + 1. A best-of-7 grand final uses the area on the right (points columns CO, CT, CY).
+ *
+ * Players Breaking Point lists that have no row in the tab are reported, never guessed. Each run's report is written
+ * to the "Stats Fill" tab (approved 2026-12-11). Matches come from sndMatches_() (SnD.gs), periods from Periods.gs.
+ *
+ * previewStats() logs what would change and writes nothing. refreshStats() writes. setupStats() runs it every 15 min.
+ */
+
+var STATS_TAB = 'Stats Fill';
+var STATS_MODES = { 1: 'HP', 2: 'SnD', 7: 'HJ' };
+var STATS_THIRD = { 1: function (p) { return p.hill_time; },
+                    2: function (p) { return (p.plant_count || 0) + (p.defuse_count || 0); },
+                    7: function (p) { return p.data_count; } };
+var STATS_MAIN_FIRST_PTS = 13;   // column M
+var STATS_MAIN_BLOCKS = 15;
+var STATS_GF_PTS = [93, 98, 103]; // CO, CT, CY
+
+function previewStats() { var r = runStats_(true); logStats_(r); return r.writes.length; }
+function refreshStats() {
+  var guard = LockService.getScriptLock();
+  if (!guard.tryLock(5000)) return 0;
+  try {
+    // Lineups first (LineupLock.gs): a period that just locked gets its starters before any stats land.
+    try { if (typeof lineupLock_ === 'function') lineupLock_(false); } catch (e) { console.error('lineup lock: ' + e); }
+    var r = runStats_(false); logStats_(r); writeStatsReport_(r);
+    // Weekly audit (Audit.gs): Final + handoff once a period's window has ended.
+    try { if (typeof auditPeriods_ === 'function') auditPeriods_(r, false); } catch (e) { console.error('audit: ' + e); }
+    return r.writes.length; } finally { guard.releaseLock(); }
+}
+function setupStats() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'refreshStats') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('refreshStats').timeBased().everyMinutes(15).create();
+}
+function stopStats() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'refreshStats') ScriptApp.deleteTrigger(t); });
+}
+
+function logStats_(r) {
+  Logger.log(r.summary);
+  r.writes.slice(0, 60).forEach(function (w) { Logger.log(w.tab + '!' + a1_(w.row, w.col) + ': ' + JSON.stringify(w.old) + ' → ' + JSON.stringify(w.val) + '  (' + w.why + ')'); });
+  r.issues.slice(0, 40).forEach(function (s) { Logger.log('ISSUE ' + s); });
+}
+
+function runStats_(dryRun) {
+  var out = { writes: [], issues: [], summary: '', states: {}, matches: {} };
+  var periods;
+  try { periods = seasonPeriods_(); } catch (e) { out.summary = 'Season Setup unreadable: ' + e; return out; }
+  var list = sndMatches_(periods);
+  if (!list) { out.summary = 'Breaking Point match list unreachable; nothing written.'; return out; }
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  var logoRows = statsLogoRows_(ss);
+  var byPeriod = {};
+  list.forEach(function (m) { var id = periodForMatch_(periods, m.event_id, m.datetime); if (id) (byPeriod[id] = byPeriod[id] || []).push(m); });
+  var now = Date.now(), fetched = 0;
+  Object.keys(byPeriod).forEach(function (pid) {
+    var sh = ss.getSheetByName(pid);
+    if (!sh) { out.issues.push(pid + ': no scoring tab with that name'); return; }
+    // Only periods with a match in the last 10 days (corrections after Final still apply in that window).
+    var recent = byPeriod[pid].some(function (m) { return now - new Date(m.datetime).getTime() < 10 * 86400000; });
+    if (!recent) return;
+    var lay = statsLayout_(sh);
+    var states = [];
+    byPeriod[pid].sort(function (a, b) { return new Date(a.datetime) - new Date(b.datetime); }).forEach(function (m) {
+      fetched++; var st = sndMatchState_(String(m.id));
+      if (st) states.push(st); else out.issues.push(pid + ': match ' + m.id + ' page unreachable (kept as is)');
+    });
+    out.states[pid] = states; out.matches[pid] = byPeriod[pid];
+    statsFillTab_(pid, lay, states, logoRows, out);
+    if (!dryRun) statsApply_(sh, out.writes.filter(function (w) { return w.tab === pid; }));
+  });
+  out.summary = (dryRun ? 'PREVIEW ' : '') + out.writes.length + ' cells to change · ' + out.issues.length + ' issues · ' +
+    fetched + ' match pages read';
+  return out;
+}
+
+// Reads the whole tab once: values + formulas, sections and team blocks.
+function statsLayout_(sh) {
+  var nr = sh.getMaxRows(), nc = Math.min(sh.getMaxColumns(), 104);
+  var rng = sh.getRange(1, 1, nr, nc), vals = rng.getValues(), forms = rng.getFormulas();
+  var teams = [], cur = null;
+  for (var r = 0; r < nr; r++) {
+    var mode = String(vals[r][3] || '').trim();
+    if (mode !== 'HP' && mode !== 'SnD' && mode !== 'HJ') continue;
+    if (mode === 'HP' || !cur) { cur = { sections: {}, names: {} }; teams.push(cur); }
+    var players = [];
+    for (var i = r + 1; i < Math.min(nr, r + 8); i++) {
+      var nm = String(vals[i][1] || '').trim();
+      if (!nm) break;
+      players.push({ row: i + 1, key: statsKey_(nm) });
+      cur.names[statsKey_(nm)] = 1;
+    }
+    cur.sections[mode] = { header: r + 1, players: players };
+  }
+  return { vals: vals, forms: forms, teams: teams, nc: nc };
+}
+
+function statsKey_(name) {
+  var t = String(name || '').trim();
+  var a = (typeof SND_ALIASES !== 'undefined' && SND_ALIASES[t.toLowerCase()]) || t;
+  return a.toLowerCase();
+}
+
+// Season Setup A29:A60 (pro team name) → row number, for the opponent logo formula.
+function statsLogoRows_(ss) {
+  var sh = ss.getSheetByName('Season Setup'), out = {};
+  if (!sh) return out;
+  sh.getRange(29, 1, 32, 1).getDisplayValues().forEach(function (r, i) { if (r[0]) out[String(r[0]).trim().toLowerCase()] = 29 + i; });
+  return out;
+}
+
+function statsFillTab_(pid, lay, states, logoRows, out) {
+  var seriesNo = {};   // team index → series count so far (date order)
+  states.forEach(function (st) {
+    var names = {}; names[st.team_1_id] = st.team1 || {}; names[st.team_2_id] = st.team2 || {};
+    // Which team block belongs to each Breaking Point team: most of its players' names are in that block.
+    var blockOf = {};
+    [st.team_1_id, st.team_2_id].forEach(function (tid) {
+      var votes = {};
+      (st.games || []).forEach(function (g) { (g.player_stats || []).forEach(function (p) {
+        if (p.team_id !== tid || p.deleted_at) return;
+        lay.teams.forEach(function (t, i) { if (t.names[statsKey_(p.player_tag)]) votes[i] = (votes[i] || 0) + 1; });
+      }); });
+      var best = null; Object.keys(votes).forEach(function (i) { if (best === null || votes[i] > votes[best]) best = i; });
+      if (best === null) out.issues.push(pid + ': ' + (names[tid].name || tid) + ' has no team block in this tab (match ' + st.id + ')');
+      else blockOf[tid] = Number(best);
+    });
+    var bo7 = Number(st.best_of) === 7;
+    [st.team_1_id, st.team_2_id].forEach(function (tid) {
+      var ti = blockOf[tid]; if (ti == null) return;
+      var team = lay.teams[ti], opp = names[tid === st.team_1_id ? st.team_2_id : st.team_1_id] || {};
+      var s = bo7 ? null : (seriesNo[ti] = (seriesNo[ti] == null ? 0 : seriesNo[ti] + 1));
+      if (!bo7 && s > 6) { out.issues.push(pid + ': ' + (names[tid].name || tid) + ' has more than 7 series; match ' + st.id + ' not filled'); return; }
+      var occ = {};
+      (st.games || []).slice().sort(function (a, b) { return a.game_num - b.game_num; }).forEach(function (g) {
+        var mode = STATS_MODES[g.mode_id]; if (!mode) return;
+        var j = occ[mode] = (occ[mode] == null ? 0 : occ[mode] + 1);
+        var sec = team.sections[mode]; if (!sec) return;
+        var pts = bo7 ? STATS_GF_PTS[j] : STATS_MAIN_FIRST_PTS + 5 * (2 * s + j);
+        if (!pts || (!bo7 && j > 1)) { out.issues.push(pid + ': no column for ' + mode + ' map ' + g.game_num + ' of match ' + st.id); return; }
+        var stats = (g.player_stats || []).filter(function (p) { return !p.deleted_at && p.team_id === tid; });
+        var all = (g.player_stats || []).filter(function (p) { return !p.deleted_at; });
+        var ready = all.length >= 8 && all.every(function (p) { return p.kills != null && p.deaths != null; }) &&
+          (g.mode_id !== 2 || all.every(function (p) { return p.plant_count != null && p.defuse_count != null; }));
+        if (!ready || g.winner_id == null) return;   // map still being played or not fully posted: next run
+        var why = st.id + ' ' + mode + ' map ' + g.game_num;
+        // Header: map count / rounds, opponent code (first map of the series), opponent logo.
+        var rounds = g.mode_id === 2 ? (stats.filter(function (p) { return p.snd_rounds != null; })[0] || {}).snd_rounds : 1;
+        statsSet_(pid, lay, sec.header, pts, rounds, why + ' count', out);
+        var code = (typeof SND_CODES !== 'undefined' && SND_CODES[opp.name]) || opp.name_short || '';
+        if (j === 0 && code) statsSet_(pid, lay, sec.header, pts - 4, code, why + ' opponent', out, true);
+        var lr = logoRows[String(opp.name || '').toLowerCase()];
+        if (lr) statsSet_(pid, lay, sec.header, pts - 1, "='Season Setup'!$B$" + lr, why + ' logo', out, true, true);
+        var seen = {};
+        stats.forEach(function (p) {
+          var k = statsKey_(p.player_tag), pr = sec.players.filter(function (x) { return x.key === k; })[0];
+          if (!pr) { out.issues.push(pid + ': ' + p.player_tag + ' (' + (names[tid].name || '') + ') has no row — ' + why); return; }
+          seen[k] = 1;
+          statsSet_(pid, lay, pr.row, pts - 3, p.kills, why + ' ' + p.player_tag + ' K', out);
+          statsSet_(pid, lay, pr.row, pts - 2, p.deaths, why + ' ' + p.player_tag + ' D', out);
+          statsSet_(pid, lay, pr.row, pts - 1, STATS_THIRD[g.mode_id](p), why + ' ' + p.player_tag + ' 3rd', out);
+        });
+      });
+      // A finished series must not have numbers in map slots Breaking Point never played (a hand entry in the wrong block
+      // would be counted twice). Flag it for a person; never clear it automatically.
+      var done = st.status === 'complete' || st.status === 'completed' || !!st.completed_at;
+      if (!bo7 && done) Object.keys(team.sections).forEach(function (mode) {
+        var sec = team.sections[mode];
+        for (var jj = (occ[mode] == null ? 0 : occ[mode] + 1); jj <= 1; jj++) {
+          var pc = STATS_MAIN_FIRST_PTS + 5 * (2 * s + jj);
+          var stray = sec.players.some(function (x) {
+            return [pc - 3, pc - 2].some(function (c) { var v = lay.vals[x.row - 1][c - 1]; return c <= lay.nc && v !== '' && v != null && !lay.forms[x.row - 1][c - 1]; });
+          });
+          if (stray) out.issues.push(pid + '!' + a1_(sec.header, pc) + ': ' + (names[tid].name || tid) + ' ' + mode + ' slot has numbers but match ' + st.id + ' had no such map (likely a duplicate entry; check and clear)');
+        }
+      });
+    });
+  });
+}
+
+// Queue one cell. onlyIfEmpty: never replace what's there. Never writes over a formula unless it is a logo cell that is empty.
+function statsSet_(pid, lay, row, col, val, why, out, onlyIfEmpty, isFormula) {
+  if (val == null || col < 1 || col > lay.nc) return;
+  var r = row - 1, c = col - 1, form = lay.forms[r][c], old = lay.vals[r][c];
+  if (isFormula) { if (form || (old !== '' && old != null)) return; }
+  else {
+    if (form) return;
+    if (onlyIfEmpty && old !== '' && old != null) return;
+    var same = String(old) === String(val) || ((old === '' || old == null) && Number(val) === 0);
+    if (same) return;
+  }
+  out.writes.push({ tab: pid, row: row, col: col, old: form || old, val: val, formula: !!isFormula, why: why });
+  if (isFormula) lay.forms[r][c] = val; else lay.vals[r][c] = val;
+}
+
+function statsApply_(sh, writes) {
+  writes.forEach(function (w) {
+    var cell = sh.getRange(w.row, w.col);
+    if (w.formula) cell.setFormula(w.val); else cell.setValue(w.val);
+  });
+}
+
+function writeStatsReport_(r) {
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  var sh = ss.getSheetByName(STATS_TAB) || ss.insertSheet(STATS_TAB);
+  var now = Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd HH:mm') + ' ET';
+  var rows = [['Last run (ET)', now], ['Result', r.summary], ['', ''], ['Issues (need a person)', '']]
+    .concat(r.issues.slice(0, 200).map(function (s) { return ['', s]; }))
+    .concat([['', ''], ['Cells changed this run', '']])
+    .concat(r.writes.slice(0, 300).map(function (w) { return [w.tab + '!' + a1_(w.row, w.col), JSON.stringify(w.old) + ' → ' + JSON.stringify(w.val) + ' (' + w.why + ')']; }));
+  sh.clearContents();
+  sh.getRange(1, 1, rows.length, 2).setValues(rows);
+  sh.getRange('A1:A4').setFontWeight('bold');
+}
+
+function a1_(row, col) {
+  var s = ''; for (var c = col; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + (c - 1) % 26) + s;
+  return s + row;
+}

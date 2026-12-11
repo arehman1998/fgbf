@@ -114,7 +114,7 @@
       <span class="tag ${r}">${esc(p.role || "No role")}</span>${typeof p.avg === "number" ? `<span class="proj">proj ${pts(p.avg)}</span>` : `<span class="proj"></span>`}${oppStrip(p)}</div>`;
   }
   // Roster-news tag: "Benched", "Dropped", … with the full reason on hover and in the player sheet.
-  const FLAGWORD = { benched: "Benched", dropped: "Dropped", sub: "Sub", moved: "Moved" };
+  const FLAGWORD = { benched: "Benched", dropped: "Dropped", sub: "Sub", moved: "Moved", dnq: "Didn't qualify" };
   const flagTag = (f, long) => !f ? "" : `<span class="ptag ${esc(f.kind)}" title="${esc(f.label)} · ${esc(f.source)}${f.date ? ", " + esc(f.date) : ""}">⚠ ${esc(long ? f.label : FLAGWORD[f.kind] || "Out")}</span>`;
   const pairs = (a, b, bench) => { const n = Math.max(a.length, b.length); let h = "";
     for (let i = 0; i < n; i++) h += `<div class="prow">${pcell(a[i], bench, "l")}${pcell(b[i], bench, "r")}</div>`;
@@ -813,8 +813,17 @@
     const byName = new Map((d.stats || []).map(p => [canon(p.player).toLowerCase(), p]));
     // Pro roster news (js/flags.js): a label only; the player stays exactly where the sheet's lineup has them.
     const flagOf = (name, raw, pro) => !window.FGBF_FLAG ? null : FGBF_FLAG(name, pro, d.transfers, d.playerStatus, C.bpTags) || (raw !== name ? FGBF_FLAG(raw, pro, d.transfers, d.playerStatus, C.bpTags) : null);
+    // Didn't qualify (commissioner rule 2026-12-11): once this period's opening matches on Breaking Point all have teams,
+    // a player whose pro team plays no match in the period gets a label. Nothing is moved; auto-sub covers no-shows.
+    const pm = (d.bp || []).filter(m => m.periodId === d.period.id);
+    const firstDay = pm.map(m => String(m.start || "").slice(0, 10)).sort()[0];
+    const posted = pm.length && pm.filter(m => String(m.start || "").slice(0, 10) === firstDay).every(m => m.t1 && m.t2);
+    const inPeriod = new Set(pm.flatMap(m => [m.t1, m.t2]).filter(Boolean).map(t => t.toLowerCase()));
+    const pname = (C.periodNames || {})[d.period.id] || (d.periodNames || {})[d.period.id] || d.period.label || d.period.id;
+    const dnqOf = pro => posted && pro && !inPeriod.has(String(pro).toLowerCase())
+      ? { kind: "dnq", label: (pro + " didn't qualify for " + pname), date: "", source: "Breaking Point schedule" } : null;
     const fix = p => { const player = canon(p.player), st = byName.get(player.toLowerCase()) || {}, proTeam = p.proTeam || st.proTeam || null;
-      return { ...p, player, proTeam, proTeamLogo: p.proTeamLogo || st.proTeamLogo || null, role: p.role || st.role || null, flag: flagOf(player, p.player, proTeam) }; };
+      return { ...p, player, proTeam, proTeamLogo: p.proTeamLogo || st.proTeamLogo || null, role: p.role || st.role || null, flag: flagOf(player, p.player, proTeam) || dnqOf(proTeam) }; };
     const bd = {}; Object.entries(d.breakdown || {}).forEach(([k, v]) => { bd[canon(k).toLowerCase()] = v; });
     D = { ...d, breakdown: bd, teams: d.teams.map(t => ({ ...t, ...(names[t.id] || {}) })),
       stats: (d.stats || []).map(p => ({ ...p, player: canon(p.player) })),

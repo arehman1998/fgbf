@@ -309,7 +309,7 @@ function post_(text, ping, userIds) {
   var url = props.getProperty('DISCORD_WEBHOOK');
   if (!url) throw new Error('Add the DISCORD_WEBHOOK script property first.');
   var m = String(props.getProperty('DISCORD_MENTION') || '@everyone').trim(), allowed = { parse: [] }, tag = '';
-  if (ping && m.toLowerCase() !== 'none') {
+  if (ping && ping !== 'users' && m.toLowerCase() !== 'none') {   // ping 'users': only the listed owners
     if (m === '@everyone' || m === '@here') { tag = m; allowed = { parse: ['everyone'] }; }
     else if (/^\d+$/.test(m.replace(/[<@&>]/g, ''))) { var id = m.replace(/[<@&>]/g, ''); tag = '<@&' + id + '>'; allowed = { roles: [id] }; }
   }
