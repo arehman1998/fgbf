@@ -13,9 +13,10 @@
  */
 
 var AVG_TAB = 'average2.0', AVG_FIRST_COL = 13, AVG_LAST_COL = 85;   // M … CG
+var AVG_WIN_COL = 8, AVG_LOSS_COL = 9;   // H = Win, I = Loss
 
-function refreshAverage() { var r = averageFill_(false); logAverage_(r); return r.writes.length; }
-function previewAverage() { var r = averageFill_(true); logAverage_(r); return r.writes.length; }
+function refreshAverage() { var r = averageFill_(false, runStats_(true)); logAverage_(r); return r.writes.length; }
+function previewAverage() { var r = averageFill_(true, runStats_(true)); logAverage_(r); return r.writes.length; }
 
 function logAverage_(r) {
   Logger.log('average2.0: ' + r.writes.length + ' cells to write · ' + r.issues.length + ' issues' + (r.check ? ' · ' + r.check : ''));
@@ -23,7 +24,7 @@ function logAverage_(r) {
   r.issues.slice(0, 30).forEach(function (s) { Logger.log('ISSUE ' + s); });
 }
 
-function averageFill_(dryRun) {
+function averageFill_(dryRun, stats) {
   var out = { writes: [], issues: [], check: '' };
   var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
   var av = ss.getSheetByName(AVG_TAB);
@@ -102,6 +103,28 @@ function averageFill_(dryRun) {
           forms[pl.row - 1][col - 1] = formula;
         });
       }
+      // Win / Loss columns (H, I): averages of the series cells this team won / lost. Keeps every cell already
+      // listed (older periods), moves a cell to the right list if Breaking Point says otherwise, adds new ones.
+      var res = ((stats && stats.results) || {})[p.id] || [];
+      res.filter(function (x) { return x.team === Number(best) && x.series < cols.length; }).forEach(function (x) {
+        blk.players.forEach(function (pl) {
+          var cell = a1_(pl.row, cols[x.series]);
+          // Only rows kept in the simple per-series form, whose series cell is a formula (skips old-season rows with ranges).
+          if (!forms[pl.row - 1][cols[x.series] - 1]) return;
+          if ([AVG_WIN_COL, AVG_LOSS_COL].some(function (c) { var f = forms[pl.row - 1][c - 1]; return !f || f.indexOf(':') >= 0; })) return;
+          var lists = [AVG_WIN_COL, AVG_LOSS_COL].map(function (c) { return avgRefs_(forms[pl.row - 1][c - 1]); });
+          var want = x.won ? 0 : 1, other = 1 - want;
+          if (lists[want].indexOf(cell) >= 0 && lists[other].indexOf(cell) < 0) return;
+          lists[other] = lists[other].filter(function (c) { return c !== cell; });
+          if (lists[want].indexOf(cell) < 0) lists[want].push(cell);
+          [AVG_WIN_COL, AVG_LOSS_COL].forEach(function (c, i) {
+            var f = lists[i].length ? '=IFERROR(AVERAGE(' + lists[i].join(',') + '),"")' : '=""';
+            if (f === forms[pl.row - 1][c - 1]) return;
+            out.writes.push({ row: pl.row, col: c, val: f, why: p.id + ' series ' + (x.series + 1) + ' ' + (i ? 'Loss' : 'Win') + ' list ' + pl.name, formula: true });
+            forms[pl.row - 1][c - 1] = f;
+          });
+        });
+      });
       // Self-check on the first existing cell: does our formula equal what the sheet already holds?
       if (!out.check && p.id === 'min1.1' && blk.players.length) {
         var pl0 = blk.players[0], hp0 = hp.players.filter(function (x) { return x.key === pl0.key; })[0];
@@ -135,4 +158,6 @@ function averageFormula_(tab, h1, h2, h3, p1, p2, p3, pa, pb) {
     A(p3) + ',""),"")';
 }
 
+// Cell refs inside a Win/Loss formula such as =IFERROR(AVERAGE(M3,N3),"").
+function avgRefs_(f) { var m = String(f || '').match(/AVERAGE\(([^)]*)\)/i); return m ? (m[1].match(/\$?[A-Z]{1,3}\$?\d+/g) || []).map(function (c) { return c.replace(/\$/g, ''); }) : []; }
 function colLetter_(n) { var s = ''; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
