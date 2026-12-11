@@ -10,8 +10,8 @@
  * Ranges read: Lineup Center, Standings 2.0, List2.0 U:V (roles), Matchup
  * Center J:K (pro teams), FGBF Status, average2.0 (approved 2026-12-09; its
  * tag-row formulas only, to name pro teams), Season Setup A29:A44 (pro team
- * names only), Season Setup A2:H24 (period name, event id, dates, tab, status) and the current scoring tab
- * (named in Lineup Center A2).
+ * names only), Season Setup A2:H24 (period name, event id, dates, tab, status), the current scoring tab
+ * (named in Lineup Center A2), Transactions, and the optional Player Status tab (commissioner's roster notes).
  * Never read: Commissioner Waivers, Private Lineups, Roster Log, Copy of
  * average2.0, owner emails, waiver responses, Commissioner Desk.
  *
@@ -66,6 +66,10 @@ function buildRaw() {
       scoring: periodTab ? read(String(periodTab).trim(), 1, 1, 420, 104) : [],
       bp: fetchBp(),
       transactions: read('Transactions', 2, 1, 299, 6),
+      // Pro roster news (Roster.gs): Breaking Point transfers since TRANSFERS_SINCE, and the commissioner's optional
+      // "Player Status" tab (Player | Status | Note | Updated). The site flags rostered players from these.
+      transfers: cachedTransfers_(),
+      playerStatus: read('Player Status', 2, 1, 199, 4),
       updatedAt: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX")
     }
   };
