@@ -273,7 +273,10 @@
   // Season averages from the sheet's average2.0 tab. Sorting and filtering only reorder what the sheet gives.
   let statSort = "avg", statTeam = "", statAvail = "", statWeek = "";
   // Latest series points (average2.0 order = oldest → newest).
-  const lastPts = p => { const s = (p.series || []).filter(x => x.periodId); return s.length ? s[s.length - 1].score : null; };
+  // Last 5: mean of the sheet's per-series points for the player's most recent 5 series (fewer if they have played fewer).
+  // A display aggregate only; nothing official is scored here.
+  const last5 = p => (p.series || []).filter(x => x.periodId && typeof x.score === "number").slice(-5);
+  const last5Avg = p => { const s = last5(p); return s.length ? s.reduce((t, x) => t + x.score, 0) / s.length : null; };
   function statsView() {
     $("#picker").innerHTML = "";
     const owner = name => { const l = D.lineups.find(l => [...l.starters, ...(l.bench || [])].some(p => p.player.toLowerCase() === name.toLowerCase()));
@@ -292,7 +295,7 @@
     const wkSer = p => wk ? (p.series || []).filter(x => x.periodId === wk.periodId) : [];
     const val = p => wk ? (isCur ? wkScore(p) : (wkSer(p).length ? Math.max(...wkSer(p).map(x => x.score)) : null)) : p.avg;
     const by = { avg: (a, b) => (val(b) ?? -1) - (val(a) ?? -1), win: (a, b) => (b.win ?? -1) - (a.win ?? -1),
-      loss: (a, b) => (b.loss ?? -1) - (a.loss ?? -1), last5: (a, b) => (lastPts(b) ?? -1) - (lastPts(a) ?? -1) };
+      loss: (a, b) => (b.loss ?? -1) - (a.loss ?? -1), last5: (a, b) => (last5Avg(b) ?? -1) - (last5Avg(a) ?? -1) };
     // Available = on none of the 8 rosters in Lineup Center (can be claimed on waivers).
     const list = D.stats.filter(p => (!statTeam || p.proTeam === statTeam) && (!statAvail || (statAvail === "fa") === !owner(p.player))).sort(by[statSort]);
     const cell = (label, v) => v == null ? "" : `<span class="kv"><span>${label}</span><b>${pts(v)}</b></span>`;
@@ -307,7 +310,7 @@
           ${wk && wkSer(p).length ? `<span class="wser">${wkSer(p).map(x => `<span>${x.oppLogo ? `<img class="pro opp" src="${esc(x.oppLogo)}" alt="vs ${esc(x.opp)}" title="vs ${esc(x.opp)}">` : "vs " + esc(x.opp || "?")}${pts(x.score)}</span>`).join("")}</span>` : ""}</span>
         ${wk ? (isCur ? `<span class="savg"><b class="${wkScore(p) == null ? "dim" : ""}">${wkScore(p) == null ? "—" : pts(wkScore(p))}</b><span>Wk ${wk.week}</span></span>`
           : `<span class="savg"><b class="dim">${wkSer(p).length ? wkSer(p).length + "×" : "—"}</b><span>${wkSer(p).length ? "series" : "no games"}</span></span>`)
-          : statSort === "last5" ? `<span class="savg"><b>${lastPts(p) == null ? "—" : pts(lastPts(p))}</b><span>last</span></span>` : `<span class="savg"><b>${pts(p.avg)}</b><span>avg</span></span>`}</button>`; }).join("");
+          : statSort === "last5" ? `<span class="savg"><b>${last5Avg(p) == null ? "—" : pts(last5Avg(p))}</b><span>${last5(p).length && last5(p).length < 5 ? "avg of " + last5(p).length : "L5 avg"}</span></span>` : `<span class="savg"><b>${pts(p.avg)}</b><span>avg</span></span>`}</button>`; }).join("");
     return `<section aria-labelledby="stt"><div class="mhead"><h2 id="stt">Stats</h2><span class="sub">Season averages</span></div>
       <p class="fine top">Per-series fantasy points averaged over the season, straight from the league sheet. It updates after each day's matches. Tap a player for splits, every series and how they scored this period.</p>
       <div class="sctl"><label class="wsel">Week <select id="st-week"><option value="">Season average</option>${wkList.map(w =>
@@ -319,7 +322,7 @@
           `<button type="button" data-savail="${k}" aria-pressed="${k === statAvail}">${l}</button>`).join("")}</div>
         <div class="seg" role="group" aria-label="Sort by">${[["avg", wk ? "Wk " + wk.week : "Avg"], ["win", "Win"], ["loss", "Loss"], ["last5", "Last 5"]].map(([k, l]) =>
           `<button type="button" data-sort="${k}" aria-pressed="${k === statSort}">${l}</button>`).join("")}</div></div>
-      <p class="fine scount">${wk ? `Week ${wk.week} · ${esc(periodName(wk.periodId))}: ${isCur ? "live score from the sheet. " : "each series' points from average2.0, sorted by best series. "}` : ""}${list.length} player${list.length === 1 ? "" : "s"}${statAvail === "fa" ? " not on any roster · claim them with the waiver form" : ""}</p>
+      <p class="fine scount">${!wk && statSort === "last5" ? "Sorted by average points over each player's last 5 series (fewer if they've played fewer). " : ""}${wk ? `Week ${wk.week} · ${esc(periodName(wk.periodId))}: ${isCur ? "live score from the sheet. " : "each series' points from average2.0, sorted by best series. "}` : ""}${list.length} player${list.length === 1 ? "" : "s"}${statAvail === "fa" ? " not on any roster · claim them with the waiver form" : ""}</p>
       ${list.length ? `<div class="slist">${rows}</div>` : `<p class="empty">${D.stats.length ? "No players match these filters." : "No stats in the feed yet."}</p>`}</section>`;
   }
   document.addEventListener("change", e => { if (e.target.id === "st-week") { statWeek = e.target.value; route(); } });
