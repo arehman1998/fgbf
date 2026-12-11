@@ -80,6 +80,17 @@ function lineupLockPeriod_(periods, pid, dryRun) {
     out.owners.push(o);
   });
   out.ok = out.owners.length > 0;
+  if (!dryRun && out.ok) {
+    // The week is now in play: Standings 2.0 shows it as Provisional (its points formula waits for this), and the
+    // Lineup Center banner says locked (Lineups.gs also reads that banner).
+    var st2 = ss.getSheetByName('Standings 2.0'), tabs = st2.getRange(2, 14, 199, 1).getDisplayValues();
+    for (var i = 0; i < tabs.length; i++) if (String(tabs[i][0]).trim() === pid) {
+      if (!String(st2.getRange(i + 2, 19).getDisplayValue()).trim()) st2.getRange(i + 2, 19).setValue('Provisional');
+      break;
+    }
+    var lc = ss.getSheetByName('Lineup Center');
+    if (lc) lc.getRange('A5').setValue('🔒 LOCKED · ' + out.name + ' is underway');
+  }
   if (!dryRun) SpreadsheetApp.flush();
   return out;
 }

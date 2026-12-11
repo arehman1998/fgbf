@@ -35,7 +35,10 @@ function refreshStats() {
   try {
     // Lineups first (LineupLock.gs): a period that just locked gets its starters before any stats land.
     try { if (typeof lineupLock_ === 'function') lineupLock_(false); } catch (e) { console.error('lineup lock: ' + e); }
-    var r = runStats_(false); logStats_(r); writeStatsReport_(r); return r.writes.length; } finally { guard.releaseLock(); }
+    var r = runStats_(false); logStats_(r); writeStatsReport_(r);
+    // Weekly audit (Audit.gs): Final + handoff once a period's window has ended.
+    try { if (typeof auditPeriods_ === 'function') auditPeriods_(r, false); } catch (e) { console.error('audit: ' + e); }
+    return r.writes.length; } finally { guard.releaseLock(); }
 }
 function setupStats() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'refreshStats') ScriptApp.deleteTrigger(t); });
@@ -52,7 +55,7 @@ function logStats_(r) {
 }
 
 function runStats_(dryRun) {
-  var out = { writes: [], issues: [], summary: '' };
+  var out = { writes: [], issues: [], summary: '', states: {}, matches: {} };
   var periods;
   try { periods = seasonPeriods_(); } catch (e) { out.summary = 'Season Setup unreadable: ' + e; return out; }
   var list = sndMatches_(periods);
@@ -74,6 +77,7 @@ function runStats_(dryRun) {
       fetched++; var st = sndMatchState_(String(m.id));
       if (st) states.push(st); else out.issues.push(pid + ': match ' + m.id + ' page unreachable (kept as is)');
     });
+    out.states[pid] = states; out.matches[pid] = byPeriod[pid];
     statsFillTab_(pid, lay, states, logoRows, out);
     if (!dryRun) statsApply_(sh, out.writes.filter(function (w) { return w.tab === pid; }));
   });
