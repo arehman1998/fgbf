@@ -14,6 +14,7 @@
 
 var AVG_TAB = 'average2.0', AVG_FIRST_COL = 13, AVG_LAST_COL = 85;   // M … CG
 
+function refreshAverage() { var r = averageFill_(false); logAverage_(r); return r.writes.length; }
 function previewAverage() { var r = averageFill_(true); logAverage_(r); return r.writes.length; }
 
 function logAverage_(r) {

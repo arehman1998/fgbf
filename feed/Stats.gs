@@ -36,6 +36,8 @@ function refreshStats() {
     // Lineups first (LineupLock.gs): a period that just locked gets its starters before any stats land.
     try { if (typeof lineupLock_ === 'function') lineupLock_(false); } catch (e) { console.error('lineup lock: ' + e); }
     var r = runStats_(false); logStats_(r); writeStatsReport_(r);
+    // average2.0 (AverageFill.gs): add series columns + per-player formulas for series that have started.
+    try { if (typeof averageFill_ === 'function') averageFill_(false); } catch (e) { console.error('average2.0: ' + e); }
     // Weekly audit (Audit.gs): Final + handoff once a period's window has ended.
     try { if (typeof auditPeriods_ === 'function') auditPeriods_(r, false); } catch (e) { console.error('audit: ' + e); }
     return r.writes.length; } finally { guard.releaseLock(); }
