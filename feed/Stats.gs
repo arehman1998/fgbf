@@ -166,6 +166,19 @@ function statsFillTab_(pid, lay, states, logoRows, out) {
           statsSet_(pid, lay, pr.row, pts - 1, STATS_THIRD[g.mode_id](p), why + ' ' + p.player_tag + ' 3rd', out);
         });
       });
+      // A finished series must not have numbers in map slots Breaking Point never played (a hand entry in the wrong block
+      // would be counted twice). Flag it for a person; never clear it automatically.
+      var done = st.status === 'complete' || st.status === 'completed' || !!st.completed_at;
+      if (!bo7 && done) Object.keys(team.sections).forEach(function (mode) {
+        var sec = team.sections[mode];
+        for (var jj = (occ[mode] == null ? 0 : occ[mode] + 1); jj <= 1; jj++) {
+          var pc = STATS_MAIN_FIRST_PTS + 5 * (2 * s + jj);
+          var stray = sec.players.some(function (x) {
+            return [pc - 3, pc - 2].some(function (c) { var v = lay.vals[x.row - 1][c - 1]; return c <= lay.nc && v !== '' && v != null && !lay.forms[x.row - 1][c - 1]; });
+          });
+          if (stray) out.issues.push(pid + '!' + a1_(sec.header, pc) + ': ' + (names[tid].name || tid) + ' ' + mode + ' slot has numbers but match ' + st.id + ' had no such map (likely a duplicate entry; check and clear)');
+        }
+      });
     });
   });
 }
