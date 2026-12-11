@@ -10,7 +10,7 @@
  *      player who did play (name + score link in the scoring tab), and the owner is told on Discord.
  *      If no bench player played, the starter stays and scores 0.
  *   3. Marks the week Final in Standings 2.0 (column S of the week's first row), sets the period's Season Setup
- *      status to Done and the next period's to Active, and points Lineup Center at the next tab.
+ *      status to Complete and the next period's to Active, and points Lineup Center at the next tab.
  *   4. Posts the week's results to Discord, plus roster warnings (more than one AM, or none).
  * Corrections after Final still flow in through the stats fill, and records follow (sheet formulas).
  */
@@ -149,7 +149,7 @@ function auditAms_(ss, roster, cdl) {
 function auditHandoff_(ss, periods, pid) {
   var setup = ss.getSheetByName('Season Setup'), ids = setup.getRange(2, 5, 23, 1).getDisplayValues().map(function (x) { return String(x[0]).trim(); });
   var i = ids.indexOf(pid); if (i < 0) return;
-  setup.getRange(2 + i, 8).setValue('Done');
+  setup.getRange(2 + i, 8).setValue('Complete');   // the status average2.0's formulas count (Active|Ready|Complete)
   var next = null;
   for (var j = i + 1; j < ids.length; j++) {
     var st = String(setup.getRange(2 + j, 8).getDisplayValue()).trim().toLowerCase();
