@@ -218,6 +218,13 @@ function toFeed(s) {
     transactions: (s.transactions || []).filter(function (r) { return r[1] && (r[3] || r[4]); }).map(function (r) {
       return { date: String(r[0] || '').trim(), teamId: teamId(r[1]), type: String(r[2] || '').trim(), added: canon(String(r[3] || '').trim()) || null,
                dropped: canon(String(r[4] || '').trim()) || null, note: String(r[5] || '').trim() }; }).reverse(),
+    // Trade Proposals tab, public rows only (Code.gs drops offers that aren't accepted yet), newest first.
+    // ID | Proposed | From | To | From gives | To gives | Status | Accepted | Review ends | Vetoes | Note
+    trades: s.trades == null ? null : s.trades.filter(function (r) { return r[0] && r[2] && r[3]; }).map(function (r) {
+      var names = function (v) { return String(v || '').split(',').map(function (x) { return canon(x.trim()); }).filter(String); };
+      return { id: String(r[0]).trim(), proposed: String(r[1] || '').trim() || null, from: teamId(r[2]), to: teamId(r[3]),
+               give: names(r[4]), get: names(r[5]), status: String(r[6] || '').trim(), accepted: String(r[7] || '').trim() || null,
+               ends: String(r[8] || '').trim() || null, vetoes: num(r[9]) || 0, note: String(r[10] || '').trim() }; }).reverse(),
     // Every week's per-owner row from Standings 2.0 that has points (for the weekly recap and its history).
     // The whole season's schedule (every week's pairing), with points/results once the sheet has them.
     weeks: weekly.map(function (w) { return { week: w.week, periodId: w.periodId, owner: w.owner, opp: w.opp, points: w.points, against: w.against,

@@ -99,6 +99,17 @@ Every script reads the fantasy periods from **Season Setup** A2:H24 (name, Break
 - **S&D tab** (`SnD.gs`): finished matches whose maps are all Ready are kept from the tab, not downloaded again (about 2 requests per run instead of one per match). Live and new matches are fetched every 15 minutes, and the last 10 days are re-checked once a day at 5 a.m. ET; a changed Ready value is noted in the **Changed** column. Rows are never dropped because Breaking Point was unreachable.
 - **Discord** and the **site** (feed `seasonPeriods`) use the same mapping.
 
+## Trades (`Trades.gs`, Dec 11, 2026)
+
+Owners make, accept, decline and cancel trade offers on the site's **Trades** tab, and veto other owners' accepted trades, with the same PIN as the lineup form. `Trades.gs` checks every rule and writes only the workbook's **Trade Proposals** tab (approved by the commissioner, 2026-12-11). It never moves players.
+
+Rules it enforces: players only, the same number each way; only while rosters are unlocked, and offers close 24 hours before the next lock so the review can finish; a 24-hour league review after acceptance, where 4 of the 6 other owners can veto (anonymous: only the count is written; who voted is kept in Script properties `veto:T-###` to stop double votes); no trades for a team whose Standings 2.0 "Playoff status" says eliminated; none from the 4.3 (playoffs) lock on.
+
+Statuses: Proposed (private to the two owners, never in the feed) → Declined / Cancelled / Expired / Under review → Vetoed / Approved. The 5-minute Discord trigger finishes reviews and expires old offers. Discord gets a ping when a trade goes to review and a message when it's vetoed or approved.
+
+**Commissioner's step:** when a trade says Approved, move the players on the rosters (and Private Lineup eligible lists), add a "Trade" row to Transactions, and set the trade's Status to **Processed**.
+
+Install: add `Trades.gs` to the Apps Script project, paste the new `Lineups.gs`, `Code.gs` and `Discord.gs`, Save, then Deploy → Manage deployments → pencil → New version (same /exec URL). No new properties or triggers.
 ## Pro roster news (`Roster.gs`, Dec 11, 2026)
 
 Flags fantasy-rostered players whom their pro team benched, dropped or moved:
