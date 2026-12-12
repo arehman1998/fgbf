@@ -82,6 +82,7 @@ function runStats_(dryRun) {
     out.states[pid] = states; out.matches[pid] = byPeriod[pid];
     if (!dryRun) { try { statsDividers_(sh); } catch (e) { console.error('dividers: ' + e); } }
     statsFillTab_(pid, lay, states, logoRows, out);
+    statsStrayLogos_(pid, lay, out);
     if (!dryRun) statsApply_(sh, out.writes.filter(function (w) { return w.tab === pid; }));
   });
   out.summary = (dryRun ? 'PREVIEW ' : '') + out.writes.length + ' cells to change · ' + out.issues.length + ' issues · ' +
@@ -214,6 +215,29 @@ function statsFillTab_(pid, lay, states, logoRows, out) {
           });
         }
       });
+    });
+  });
+}
+
+// The script only writes an opponent logo together with that map's count / rounds. So a logo in a map block whose count
+// cell and player cells are all empty (a map that was never played, or one a hand / ChatGPT entry put in the wrong slot)
+// is a stray: remove it. Runs after the fill and the unplayed-map clearing, on every tab the run reads.
+function statsStrayLogos_(pid, lay, out) {
+  var empty = function (r, c) { var v = lay.vals[r - 1][c - 1]; return (v === '' || v == null) && !lay.forms[r - 1][c - 1]; };
+  lay.teams.forEach(function (team) {
+    Object.keys(team.sections).forEach(function (mode) {
+      var sec = team.sections[mode];
+      for (var k = 0; k < 14; k++) {
+        var pts = STATS_MAIN_FIRST_PTS + 5 * k;
+        if (pts > lay.nc) break;
+        var f = lay.forms[sec.header - 1][pts - 2];
+        if (!f || !/Season Setup'!\$?B\$?\d+/.test(f)) continue;
+        if (!empty(sec.header, pts)) continue;
+        var played = sec.players.some(function (x) { return !empty(x.row, pts - 3) || !empty(x.row, pts - 2) || !empty(x.row, pts - 1); });
+        if (played) continue;
+        out.writes.push({ tab: pid, row: sec.header, col: pts - 1, old: f, val: '', formula: false, why: 'removed stray logo: ' + mode + ' map block ' + (k + 1) + ' has no map played' });
+        lay.forms[sec.header - 1][pts - 2] = ''; lay.vals[sec.header - 1][pts - 2] = '';
+      }
     });
   });
 }
