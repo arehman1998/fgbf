@@ -5,6 +5,10 @@
  * row (column C = "Avg") holds the opponent logo, and each player row holds a formula that reads that series'
  * points from the period's scoring tab. The older scorer added these columns by hand; this adds them.
  *
+ * Each team block's label row (the row above its "Avg" row) holds the period name per series column, green when that
+ * team won the series, red when it lost, white while pending; the Avg row holds the opponent's logo. Both are filled
+ * from the Breaking Point schedule, so the next scheduled opponent shows before the series is played.
+ *
  * Runs from refreshStats after the stats fill. For every recent period it works out how many series have started
  * (any HP/SnD/HJ map count in that series' two map blocks), adds the missing columns, and writes the same formula
  * the sheet already uses for every player who has a row in both tabs. It never overwrites a cell that has anything
@@ -19,19 +23,20 @@ function refreshAverage() { var r = averageFill_(false, runStats_(true)); logAve
 function previewAverage() { var r = averageFill_(true, runStats_(true)); logAverage_(r); return r.writes.length; }
 
 function logAverage_(r) {
+  (r.colors || []).slice(0, 40).forEach(function (c) { Logger.log(a1_(c.row, c.col) + ' background → ' + c.name + '  (' + c.why + ')'); });
   Logger.log('average2.0: ' + r.writes.length + ' cells to write · ' + r.issues.length + ' issues' + (r.check ? ' · ' + r.check : ''));
   r.writes.slice(0, 60).forEach(function (w) { Logger.log(a1_(w.row, w.col) + ': ' + String(w.val).slice(0, 110) + '  (' + w.why + ')'); });
   r.issues.slice(0, 30).forEach(function (s) { Logger.log('ISSUE ' + s); });
 }
 
 function averageFill_(dryRun, stats) {
-  var out = { writes: [], issues: [], check: '' };
+  var out = { writes: [], colors: [], issues: [], check: '' };
   var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
   var av = ss.getSheetByName(AVG_TAB);
   if (!av) { out.issues.push('no ' + AVG_TAB + ' tab'); return out; }
   var periods = seasonPeriods_();
   var nr = Math.max(av.getLastRow(), 130), rng = av.getRange(1, 1, nr, AVG_LAST_COL);
-  var vals = rng.getValues(), forms = rng.getFormulas();
+  var vals = rng.getValues(), forms = rng.getFormulas(), bgs = rng.getBackgrounds();
 
   // Team blocks: header row has "Avg" in column C; player names in column B until a blank.
   var blocks = [];
@@ -46,12 +51,28 @@ function averageFill_(dryRun, stats) {
     blocks.push(b);
   }
 
-  // Columns already named for each period tab (row 1).
-  var colsFor = {}, lastCol = AVG_FIRST_COL - 1;
-  for (var c = AVG_FIRST_COL; c <= AVG_LAST_COL; c++) {
-    var h = String(vals[0][c - 1] || '').trim();
-    if (h) { (colsFor[h] = colsFor[h] || []).push(c); lastCol = c; }
-  }
+  // Which pro team each block is: its Avg row's column B points at the team's logo row in Season Setup (A = name).
+  var logoRows = statsLogoRows_(ss), nameOfRow = {};
+  Object.keys(logoRows).forEach(function (nm) { nameOfRow[logoRows[nm]] = nm; });
+  blocks.forEach(function (blk) {
+    var m = String(forms[blk.header - 1][1] || '').match(/\$B\$(\d+)/);
+    blk.team = m ? nameOfRow[Number(m[1])] || '' : '';
+  });
+
+  // Columns already named for each period tab: any block's label row (row above its Avg row) with the period's name.
+  var colsFor = {}, lastCol = AVG_FIRST_COL - 1, colSeen = {};
+  blocks.forEach(function (blk) {
+    for (var c = AVG_FIRST_COL; c <= AVG_LAST_COL; c++) {
+      var h = String(vals[blk.header - 2][c - 1] || '').trim();
+      if (!h) continue;
+      if (!colSeen[h + '|' + c]) { colSeen[h + '|' + c] = 1; (colsFor[h] = colsFor[h] || []).push(c); }
+      if (c > lastCol) lastCol = c;
+    }
+  });
+  Object.keys(colsFor).forEach(function (k) { colsFor[k].sort(function (a, b) { return a - b; }); });
+
+  // Matches per period: finished and live ones from the stats run, plus the scheduled ones from Breaking Point.
+  var sched = avgSchedule_(periods, stats);
 
   var today = Utilities.formatDate(new Date(), PERIOD_TZ, 'yyyy-MM-dd');
   var cutoff = Utilities.formatDate(new Date(Date.now() - 10 * 86400000), PERIOD_TZ, 'yyyy-MM-dd');
@@ -71,14 +92,53 @@ function averageFill_(dryRun, stats) {
       });
       if (any) started = s + 1;
     }
-    if (!started) return;
+    var teamMatches = function (blk) {
+      var nm = String(blk.team || '').toLowerCase(); if (!nm) return [];
+      return (sched[p.id] || []).filter(function (m) {
+        return Number(m.best_of) !== 7 && ((m.team1 && String(m.team1.name).toLowerCase() === nm) || (m.team2 && String(m.team2.name).toLowerCase() === nm));
+      });
+    };
+    var needed = started;
+    blocks.forEach(function (blk) {
+      var tm = teamMatches(blk);
+      tm.forEach(function (m, i) { if (m.team1 && m.team2 && i < 7 && i + 1 > needed) needed = i + 1; });
+    });
+    if (!needed) return;
     var cols = (colsFor[p.id] || []).slice();
-    while (cols.length < started) {
+    while (cols.length < needed) {
       var next = lastCol + 1;
       if (next > AVG_LAST_COL) { out.issues.push(p.id + ': average2.0 has no free column for series ' + (cols.length + 1)); break; }
-      out.writes.push({ row: 1, col: next, val: p.id, why: p.id + ' series ' + (cols.length + 1) + ' header', formula: false });
-      vals[0][next - 1] = p.id; cols.push(next); lastCol = next;
+      cols.push(next); lastCol = next;
     }
+    colsFor[p.id] = cols;
+    blocks.forEach(function (blk) {
+      // Label (period name), opponent logo and win/loss colour for each of this team's series, played or scheduled.
+      teamMatches(blk).forEach(function (m, i) {
+        if (i > 6 || i >= cols.length || !m.team1 || !m.team2) return;
+        var col = cols[i], nm = String(blk.team).toLowerCase();
+        var mine = String(m.team1.name).toLowerCase() === nm ? 1 : 2, opp = mine === 1 ? m.team2 : m.team1;
+        var emptyAt = function (row) { return (vals[row - 1][col - 1] === '' || vals[row - 1][col - 1] == null) && !forms[row - 1][col - 1]; };
+        if (emptyAt(blk.header - 1)) {
+          out.writes.push({ row: blk.header - 1, col: col, val: p.id, why: blk.team + ' series ' + (i + 1) + ' label', formula: false });
+          vals[blk.header - 2][col - 1] = p.id;
+        }
+        var lr = logoRows[String(opp.name || '').toLowerCase()];
+        if (lr && emptyAt(blk.header)) {
+          var lf = "='Season Setup'!$B$" + lr;
+          out.writes.push({ row: blk.header, col: col, val: lf, why: blk.team + ' series ' + (i + 1) + ' opponent ' + opp.name, formula: true });
+          forms[blk.header - 1][col - 1] = lf;
+        }
+        var done = String(m.status || '').toLowerCase() === 'complete' && m.winner_id != null;
+        if (done) {
+          var won = String(m.winner_id) === String(mine === 1 ? m.team_1_id : m.team_2_id);
+          var hex = won ? '#d9ead3' : '#f4cccc';
+          if (String(bgs[blk.header - 2][col - 1]).toLowerCase() !== hex) {
+            out.colors.push({ row: blk.header - 1, col: col, hex: hex, name: won ? 'green (win)' : 'red (loss)', why: blk.team + ' vs ' + opp.name });
+            bgs[blk.header - 2][col - 1] = hex;
+          }
+        }
+      });
+    });
     blocks.forEach(function (blk) {
       var votes = {};
       blk.players.forEach(function (pl) { lay.teams.forEach(function (t, i) { if (t.names[pl.key]) votes[i] = (votes[i] || 0) + 1; }); });
@@ -145,6 +205,7 @@ function averageFill_(dryRun, stats) {
     var cell = av.getRange(w.row, w.col);
     if (w.formula) cell.setFormula(w.val); else cell.setValue(w.val);
   });
+  if (!dryRun) out.colors.forEach(function (c) { av.getRange(c.row, c.col).setBackground(c.hex); });
   if (!dryRun) SpreadsheetApp.flush();
   return out;
 }
@@ -156,6 +217,31 @@ function averageFormula_(tab, h1, h2, h3, p1, p2, p3, pa, pb) {
     'SUM(' + A(p1) + ',' + B(p1) + ')/SUM(' + A(h1) + ',' + B(h1) + ')+' +
     '(IF(' + A(h2) + '>0,' + A(p2) + '*' + A(h2) + ',0)+IF(' + B(h2) + '>0,' + B(p2) + '*' + B(h2) + ',0))/SUM(' + A(h2) + ',' + B(h2) + ')+' +
     A(p3) + ',""),"")';
+}
+
+// period id → every Breaking Point match of that period: the stats run's finished/live matches plus upcoming ones.
+function avgSchedule_(periods, stats) {
+  var today = Utilities.formatDate(new Date(), PERIOD_TZ, 'yyyy-MM-dd');
+  var cutoff = Utilities.formatDate(new Date(Date.now() - 10 * 86400000), PERIOD_TZ, 'yyyy-MM-dd');
+  var out = {}, seen = {};
+  var add = function (pid, m) { if (!pid || seen[m.id]) return; seen[m.id] = 1; (out[pid] = out[pid] || []).push(m); };
+  var have = (stats && stats.matches) || {};
+  Object.keys(have).forEach(function (pid) { have[pid].forEach(function (m) { add(pid, m); }); });
+  var live = periods.filter(function (p) { return p.start <= today && p.end >= cutoff; });
+  var events = periodEventIds_(live).map(Number);
+  if (events.length) {
+    try {
+      var q = { seasonId: 2027, status: 'upcoming_live', cdlOnly: false, teamIds: [], eventIds: events, pageSize: 100, slug: 'cod' };
+      var res = UrlFetchApp.fetch('https://breakingpoint.gg/api/trpc/cached.matches.fetchMatchesPage?batch=1&input=' +
+        encodeURIComponent(JSON.stringify({ '0': { json: q } })), { muteHttpExceptions: true });
+      if (res.getResponseCode() === 200) {
+        var pg = (((JSON.parse(res.getContentText())[0] || {}).result || {}).data || {}).json || {};
+        (pg.data || []).forEach(function (m) { add(periodForMatch_(periods, m.event_id, m.datetime), m); });
+      }
+    } catch (e) { console.error('schedule: ' + e); }
+  }
+  Object.keys(out).forEach(function (pid) { out[pid].sort(function (a, b) { return new Date(a.datetime) - new Date(b.datetime); }); });
+  return out;
 }
 
 // Cell refs inside a Win/Loss formula such as =IFERROR(AVERAGE(M3,N3),"").
