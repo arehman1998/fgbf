@@ -80,12 +80,25 @@ function runStats_(dryRun) {
       if (st) states.push(st); else out.issues.push(pid + ': match ' + m.id + ' page unreachable (kept as is)');
     });
     out.states[pid] = states; out.matches[pid] = byPeriod[pid];
+    if (!dryRun) { try { statsDividers_(sh); } catch (e) { console.error('dividers: ' + e); } }
     statsFillTab_(pid, lay, states, logoRows, out);
     if (!dryRun) statsApply_(sh, out.writes.filter(function (w) { return w.tab === pid; }));
   });
   out.summary = (dryRun ? 'PREVIEW ' : '') + out.writes.length + ' cells to change · ' + out.issues.length + ' issues · ' +
     fetched + ' match pages read';
   return out;
+}
+
+// Bold orange line after every series (right edge of the series' second map block: columns R, AB, AL, AV, BF, BP, BZ) down
+// the team blocks, so it is obvious where one matchup ends. Drawn once per tab (Script property dividers:<tab>).
+function statsDividers_(sh) {
+  var props = PropertiesService.getScriptProperties(), key = 'dividers:' + sh.getName();
+  if (props.getProperty(key)) return;
+  var last = Math.min(377, sh.getMaxRows());
+  for (var k = 0; k < 7; k++) {
+    sh.getRange(26, 18 + 10 * k, last - 25, 1).setBorder(null, null, null, true, null, null, '#ff991a', SpreadsheetApp.BorderStyle.SOLID_THICK);
+  }
+  props.setProperty(key, '1');
 }
 
 // Reads the whole tab once: values + formulas, sections and team blocks.
@@ -180,17 +193,25 @@ function statsFillTab_(pid, lay, states, logoRows, out) {
           statsSet_(pid, lay, pr.row, pts - 1, STATS_THIRD[g.mode_id](p), why + ' ' + p.player_tag + ' 3rd', out);
         });
       });
-      // A finished series must not have numbers in map slots Breaking Point never played (a hand entry in the wrong block
-      // would be counted twice). Flag it for a person; never clear it automatically.
+      // A finished series (best of 5: HP, SnD, HJ, HP, SnD) must have nothing in map slots Breaking Point never played:
+      // a hand or ChatGPT entry there would be counted twice. Once the series is complete, clear those slots (raw cells only,
+      // never formulas) and say so in the report.
       var done = st.status === 'complete' || st.status === 'completed' || !!st.completed_at;
       if (!bo7 && done) Object.keys(team.sections).forEach(function (mode) {
         var sec = team.sections[mode];
         for (var jj = (occ[mode] == null ? 0 : occ[mode] + 1); jj <= 1; jj++) {
           var pc = STATS_MAIN_FIRST_PTS + 5 * (2 * s + jj);
-          var stray = sec.players.some(function (x) {
-            return [pc - 3, pc - 2].some(function (c) { var v = lay.vals[x.row - 1][c - 1]; return c <= lay.nc && v !== '' && v != null && !lay.forms[x.row - 1][c - 1]; });
+          var cells = [];
+          sec.players.forEach(function (x) {
+            [pc - 3, pc - 2, pc - 1].forEach(function (c) { cells.push([x.row, c]); });
           });
-          if (stray) out.issues.push(pid + '!' + a1_(sec.header, pc) + ': ' + (names[tid].name || tid) + ' ' + mode + ' slot has numbers but match ' + st.id + ' had no such map (likely a duplicate entry; check and clear)');
+          cells.push([sec.header, pc]);   // the map count / rounds
+          cells.forEach(function (rc) {
+            var v = lay.vals[rc[0] - 1][rc[1] - 1];
+            if (rc[1] > lay.nc || v === '' || v == null || lay.forms[rc[0] - 1][rc[1] - 1]) return;
+            out.writes.push({ tab: pid, row: rc[0], col: rc[1], old: v, val: '', formula: false, why: 'cleared: ' + (names[tid].name || tid) + ' ' + mode + ' map ' + (jj + 1) + ' of match ' + st.id + ' was not played' });
+            lay.vals[rc[0] - 1][rc[1] - 1] = '';
+          });
         }
       });
     });
