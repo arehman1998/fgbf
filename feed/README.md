@@ -4,9 +4,10 @@
 
 A read-only web app that turns the league workbook into the JSON the site reads.
 It runs under your Google account, needs only **view** access to the workbook,
-never writes to it (except the lineup form below, which fills one tab), and has no triggers or schedules. It reads the sheet when
-someone opens the site (at most once a minute, thanks to a cache), so the site
-shows whatever the sheet says within about 1–2 minutes.
+never writes to it (except the lineup form below, which fills one tab). It keeps its last read of the sheet
+(up to 6 hours) and hands that copy out instantly. The site then asks with `?fresh=1`, which re-reads the sheet
+when the kept copy is over a minute old, and swaps in the result. `refreshStats` (Stats.gs) also re-reads it right
+after it writes new scores, so the next visitor gets them without waiting.
 
 ## One-time setup (about 5 minutes)
 

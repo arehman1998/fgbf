@@ -27,16 +27,20 @@ window.FGBF_ADAPTER = (() => {
     return errs;
   }
 
-  // Give up after 20 s so a slow or stuck feed falls back instead of leaving the page on "Loading…".
-  async function getJson(url, ms = 60000) {
+  // Give up after a while so a slow or stuck feed falls back instead of leaving the page on "Loading…".
+  // An outside signal (the page aborting a request left hanging while the phone was asleep) also stops it.
+  async function getJson(url, ms = 60000, outer) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+    const stop = () => ctl.abort();
+    if (outer) { if (outer.aborted) ctl.abort(); else outer.addEventListener("abort", stop); }
     let res;
     try { res = await fetch(url, { cache: "no-store", signal: ctl.signal }); }
-    catch (e) { throw new Error(e.name === "AbortError" ? "Feed took longer than " + ms / 1000 + " s" : "Feed unreachable"); }
-    finally { clearTimeout(t); }
+    catch (e) { throw new Error(outer && outer.aborted ? "Cancelled" : e.name === "AbortError" ? "Feed took longer than " + ms / 1000 + " s" : "Feed unreachable"); }
+    finally { clearTimeout(t); if (outer) outer.removeEventListener("abort", stop); }
     if (!res.ok) throw new Error("HTTP " + res.status);
     return res.json();
   }
+  const withParam = (url, k, v) => url + (url.includes("?") ? "&" : "?") + k + "=" + v;
 
   // Bracket series in the static list start as TBD; once the sheet's slate (FGBF Status) names the teams for that
   // Breaking Point match, use them.
@@ -75,10 +79,15 @@ window.FGBF_ADAPTER = (() => {
     return hit ? hit.id : same.length === 1 ? same[0].id : null;
   }
 
-  async function load(cfg) {
-    let d;
+  // opts.fresh: ask the feed to re-read the sheet if its kept copy is over a minute old (slower).
+  // Without it the feed answers at once with the copy it already has. opts.signal cancels the request.
+  async function load(cfg, opts = {}) {
+    let d, builtAt = null;
     if (cfg.feedUrl) {
-      const [feed, st] = await Promise.all([getJson(cfg.feedUrl), getJson(cfg.staticUrl).catch(() => ({}))]);
+      const url = opts.fresh ? withParam(cfg.feedUrl, "fresh", "1") : cfg.feedUrl;
+      const [feed, st] = await Promise.all([getJson(url, opts.fresh ? 60000 : 25000, opts.signal),
+        getJson(cfg.staticUrl, 20000, opts.signal).catch(() => ({}))]);
+      builtAt = (feed && feed.raw && feed.raw.builtAt) || null;
       // Raw feed (schema 2): the site maps the sheet ranges itself. Older feeds arrive already mapped.
       // Periods from Season Setup (feed), else static.json. A Breaking Point match belongs to the period whose
       // event id matches AND whose dates include the match's ET date (one event can cover several periods).
@@ -103,7 +112,7 @@ window.FGBF_ADAPTER = (() => {
       if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
     }
     return {
-      live: !!cfg.feedUrl,
+      live: !!cfg.feedUrl, builtAt,
       season: d.season, period: d.period, nextPeriod: d.nextPeriod || null, updatedAt: d.updatedAt, source: d.source || "",
       teams: d.teams.slice(), // keep Standings 2.0 order
       matchups: d.matchups || [], lineups: d.lineups || [],

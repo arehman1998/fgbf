@@ -9,8 +9,9 @@ window.FGBF_CONFIG = {
   snapshotUrl: "data/sample.json",
   // Things the workbook doesn't hold: crest colours, exact match times, period dates.
   staticUrl: "data/static.json",
-  // How often an open page checks the feed for new scores (seconds). The feed itself re-reads the sheet at most once a minute.
-  refreshSeconds: 120,
+  // How often an open page checks the feed for new scores (seconds). The page also checks whenever it comes back to the
+  // screen. The feed answers at once with its kept copy and re-reads the sheet when that copy is over a minute old.
+  refreshSeconds: 60,
   // Fantasy team names and owner display names, keyed by team id. Owners without an entry show their short name.
   teamNames: {
     ar: { name: "ClaudAR", ownerName: "Abdul Rehman", logo: "logos/teams/ar.jpg" },
