@@ -19,14 +19,36 @@
  */
 
 var TZ = 'America/New_York';
-var CACHE_SECONDS = 120;  // The sheet is re-read at most every 2 minutes.
+// Speed (2026-12-13): reading the workbook takes many seconds, so a visitor never waits on it if any copy exists.
+// The built feed is kept for up to 6 hours. A plain request always gets the kept copy at once (one fast cache read).
+// A request with ?fresh=1 rebuilds only if the copy is older than FRESH_SECONDS; the site sends that second request
+// in the background and swaps in the result. refreshStats (Stats.gs) also rebuilds right after it writes scores.
+var FRESH_SECONDS = 60;   // A ?fresh=1 request re-reads the sheet when the kept copy is older than this.
+var KEEP_SECONDS = 21600; // How long a built copy is kept (CacheService maximum, 6 hours).
 var CHUNK = 90000;        // Cache entries are capped at 100 KB, so the body is stored in pieces.
 
-function doGet() {
+function doGet(e) {
   var cache = CacheService.getScriptCache();
-  var body = readCache(cache);
-  if (!body) { body = JSON.stringify(buildRaw()); writeCache(cache, body); }
-  return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON);
+  var fresh = !!(e && e.parameter && e.parameter.fresh);
+  var body = readCache(cache), at = Number(cache.get('raw:at') || 0);
+  var stale = !body || Date.now() - at > FRESH_SECONDS * 1000;
+  // Only one rebuild at a time: while one runs, everyone else gets the kept copy.
+  if (body && (!fresh || !stale || cache.get('raw:building'))) return json_(body);
+  return json_(warmFeed_(cache) || body);
+}
+
+function json_(body) { return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON); }
+
+// Re-read the sheet and keep the result. Returns the body, or null if the build failed.
+function warmFeed_(cache) {
+  cache = cache || CacheService.getScriptCache();
+  try { cache.put('raw:building', '1', 90); } catch (e) {}
+  try {
+    var body = JSON.stringify(buildRaw());
+    writeCache(cache, body);
+    return body;
+  } catch (e) { console.error('feed build: ' + e); return null; }
+  finally { try { cache.remove('raw:building'); } catch (e) {} }
 }
 
 function buildRaw() {
@@ -66,7 +88,7 @@ function buildRaw() {
       // Periods (approved 2026-12-10): name | BP event id | start | end | tab | status. Rows 2–24 only.
       seasonPeriods: read('Season Setup', 2, 1, 23, 8).map(function (r) { return [r[0], r[1], r[2], r[3], r[4], r[7]].map(function (v) { return v == null ? '' : v; }); }),
       scoring: periodTab ? read(String(periodTab).trim(), 1, 1, 420, 104) : [],
-      bp: fetchBp(),
+      bp: feedBp_(),
       transactions: read('Transactions', 2, 1, 299, 6),
       // Trades (approved 2026-12-11): only rows the whole league may see. Offers not yet accepted stay private.
       trades: read('Trade Proposals', 2, 1, 299, 12).filter(function (r) { return TRADE_PUBLIC.indexOf(String(r[6] || '').trim()) >= 0; })
@@ -75,7 +97,9 @@ function buildRaw() {
       // "Player Status" tab (Player | Status | Note | Updated). The site flags rostered players from these.
       transfers: cachedTransfers_(),
       playerStatus: read('Player Status', 2, 1, 199, 4),
-      updatedAt: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX")
+      updatedAt: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"),
+      // When this copy was read from the sheet (the site uses it to decide whether to ask for a fresher one).
+      builtAt: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX")
     }
   };
 }
@@ -99,6 +123,15 @@ function fetchBp() {
   } catch (e) { return null; }
 }
 
+// Breaking Point changes slowly next to the sheet, so keep its list for 3 minutes: two web calls fewer per rebuild.
+function feedBp_() {
+  var c = CacheService.getScriptCache(), hit = c.get('bp:matches');
+  if (hit) try { return JSON.parse(hit); } catch (e) {}
+  var m = fetchBp();
+  if (m && m.length) try { c.put('bp:matches', JSON.stringify(m), 180); } catch (e) {}
+  return m;
+}
+
 // Drop trailing empty cells and rows to keep the response small.
 function trim(rows) {
   var out = rows.map(function (r) { var n = r.length; while (n && (r[n - 1] === '' || r[n - 1] == null)) n--; return r.slice(0, n); });
@@ -118,5 +151,6 @@ function writeCache(cache, body) {
   var parts = {}, n = Math.ceil(body.length / CHUNK);
   for (var i = 0; i < n; i++) parts['raw:' + i] = body.substr(i * CHUNK, CHUNK);
   parts['raw:n'] = String(n);
-  try { cache.putAll(parts, CACHE_SECONDS); } catch (e) { /* serve uncached */ }
+  parts['raw:at'] = String(Date.now());
+  try { cache.putAll(parts, KEEP_SECONDS); } catch (e) { /* serve uncached */ }
 }

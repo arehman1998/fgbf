@@ -40,6 +40,8 @@ function refreshStats() {
     try { if (typeof averageFill_ === 'function') averageFill_(false, r); } catch (e) { console.error('average2.0: ' + e); }
     // Weekly audit (Audit.gs): Final + handoff once a period's window has ended.
     try { if (typeof auditPeriods_ === 'function') auditPeriods_(r, false); } catch (e) { console.error('audit: ' + e); }
+    // New scores in the sheet → rebuild the site feed now (Code.gs), so the next visitor gets them instantly.
+    try { if (r.writes.length && typeof warmFeed_ === 'function') warmFeed_(); } catch (e) { console.error('feed warm: ' + e); }
     return r.writes.length; } finally { guard.releaseLock(); }
 }
 function setupStats() {

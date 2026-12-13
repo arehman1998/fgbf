@@ -851,18 +851,38 @@
     route(); window.scrollTo(0, y);
   }
 
-  let busy = false, last = 0;
-  function pull(first) {
-    if (busy || (!first && document.hidden)) return;
-    busy = true; last = Date.now();
-    window.FGBF_ADAPTER.load(C).then(d => {
-      setNote("");
-      try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
-      if (!D || JSON.stringify(d) !== JSON.stringify(D)) show(d);
-    }).catch(err => {
+  // Two steps per check (2026-12-13): first the copy the feed already has (answers in a second or two), then, if that
+  // copy is over a minute old, a second request that has the feed re-read the sheet. Each result is drawn as it lands.
+  // A request left hanging while the phone was asleep is cancelled when the app comes back, so it never blocks a new one.
+  let inflight = null, last = 0, lastJson = null;
+  const setBusy = on => { const u = $("#updated"); if (u) u.classList.toggle("busy", on); };
+  function apply(d) {
+    setNote("");
+    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+    const j = JSON.stringify({ ...d, builtAt: null });
+    if (j !== lastJson) { lastJson = j; show(d); }
+  }
+  async function pull(force) {
+    if (!force && document.hidden) return;
+    if (inflight) { if (!force && Date.now() - inflight.at < 20e3) return; inflight.ctl.abort(); }
+    const me = inflight = { ctl: new AbortController(), at: Date.now() };
+    last = Date.now(); setBusy(true);
+    let got = false;
+    try {
+      const d = await window.FGBF_ADAPTER.load(C, { signal: me.ctl.signal });
+      if (inflight !== me) return;
+      apply(d); got = true;
+      const age = d.builtAt ? Date.now() - Date.parse(d.builtAt) : 0;
+      if (age > 60e3) {
+        const f = await window.FGBF_ADAPTER.load(C, { fresh: true, signal: me.ctl.signal });
+        if (inflight !== me) return;
+        apply(f);
+      }
+    } catch (err) {
+      if (inflight !== me || me.ctl.signal.aborted) return;
       console.warn("Live feed failed", err);
-      if (D) setNote(`<b>Scores temporarily unavailable.</b> Showing scores as of ${esc(etTime(D.updatedAt))}. Retrying automatically. <span class="why">(${esc(err.message || err)})</span>`);
-    }).finally(() => { busy = false; });
+      if (D && !got) setNote(`<b>Scores temporarily unavailable.</b> Showing scores as of ${esc(etTime(D.updatedAt))}. Retrying automatically. <span class="why">(${esc(err.message || err)})</span>`);
+    } finally { if (inflight === me) { inflight = null; setBusy(false); } }
   }
 
   function start() {
@@ -870,17 +890,23 @@
     try { cached = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
     const first = cached && cached.teams ? Promise.resolve(cached) : window.FGBF_ADAPTER.load({ ...C, feedUrl: "" });
     first.then(d => {
-      show(d);
+      if (lastJson) return; // the live feed already answered
+      lastJson = JSON.stringify({ ...d, builtAt: null }); show(d);
       if (!C.feedUrl) setNote(`<b>Snapshot, not live.</b> Scores are frozen as of ${esc(etTime(d.updatedAt))}.`);
       else setNote(`Checking for newer scores…`);
     }).catch(err => {
       console.warn(err);
-      $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>Please check back shortly.</p></section>`;
+      if (!D) $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>Please check back shortly.</p></section>`;
     });
     if (!C.feedUrl) return;
     pull(true);
-    setInterval(() => pull(false), Math.max(30, C.refreshSeconds || 120) * 1000);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - last > 30e3) pull(false); });
+    setInterval(() => pull(false), Math.max(30, C.refreshSeconds || 60) * 1000);
+    // Back from the Home Screen / another app: check right away (iOS often resumes the page instead of reloading it).
+    const wake = () => { if (!document.hidden && Date.now() - last > 5e3) pull(true); };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("pageshow", e => { if (e.persisted) wake(); });
+    window.addEventListener("focus", wake);
+    window.addEventListener("online", () => pull(true));
   }
   start();
 }
