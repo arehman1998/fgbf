@@ -1,5 +1,6 @@
 /**
- * FGBF owner lineups — one of the site's two write paths (commissioner approved, 2026-12-10; trades are in Trades.gs).
+ * FGBF owner lineups — one of the site's write paths (commissioner approved, 2026-12-10; trades are in Trades.gs,
+ * waiver claims and free agent adds in Moves.gs).
  *
  * An owner picks their 4 starters on the website. The site POSTs here with the
  * owner's team and PIN. This file checks the PIN, checks the lock, checks the
@@ -44,7 +45,8 @@ function doPost(e) {
   var out;
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    out = String(req.action || '').indexOf('trade') === 0 ? handleTrade(req) : handleLineup(req);   // trades: Trades.gs
+    var act = String(req.action || '');
+    out = act.indexOf('trade') === 0 ? handleTrade(req) : act.indexOf('moves') === 0 ? handleMoves(req) : handleLineup(req);   // trades: Trades.gs, moves: Moves.gs
   }
   catch (err) { out = { ok: false, error: 'Something went wrong. Try again in a minute.' }; console.error(err); }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);

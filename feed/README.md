@@ -111,6 +111,23 @@ Statuses: Proposed (private to the two owners, never in the feed) → Declined /
 **Commissioner's step:** when a trade says Approved, move the players on the rosters (and Private Lineup eligible lists), add a "Trade" row to Transactions, and set the trade's Status to **Processed**.
 
 Install: add `Trades.gs` to the Apps Script project, paste the new `Lineups.gs`, `Code.gs` and `Discord.gs`, Save, then Deploy → Manage deployments → pencil → New version (same /exec URL). No new properties or triggers.
+
+## Moves: waiver claims and free agents (`Moves.gs`, Dec 14, 2026)
+
+Replaces the Google waiver form (commissioner approved, 2026-12-14). Full design and rules: [MOVES.md](MOVES.md).
+Owners use the site's **Moves** tab with their lineup PIN. During the 24-hour claims window after a period goes Final
+they enter private, ranked add/drop claims. When it closes, the 5-minute trigger runs them in rolling waiver order,
+swaps the players on the rosters, logs Transactions, updates the waiver order and posts one Discord message. After
+that, free agents are added instantly until the next lock. Dropped players sit on the Waivers list (Rosters U) for 24 hours.
+
+Writes: hidden **Waiver Claims** tab (created on first use), the dropped player's cell in Rosters 2.0 and Rosters,
+Rosters R/U lists, the owner's Private Lineup B7:D12, Lineup Submissions, Transactions, waiver order.
+
+Kickoff's claims window (Mon Dec 14 → Tue Dec 15 12:00 a.m. ET) runs here too. Claims already sent on the old form
+are copied into the Waiver Claims tab with no drop; the owner picks the drop on the Moves tab before the run, or that
+claim is skipped. `formClaimsDone()` is only for a window that started before `MOVES_SINCE`. `previewMoves()` logs the phase, the
+waiver order and what the claim run would do, without writing.
+
 ## Pro roster news (`Roster.gs`, Dec 11, 2026)
 
 Flags fantasy-rostered players whom their pro team benched, dropped or moved:
@@ -135,5 +152,5 @@ Every roster has 5 Pro spots and 1 AM spot, so no roster holds more than one AM 
 
 - Trades (`Trades.gs`): an AM can only be traded for an AM, and neither roster may end up with more than one AM. Checked when an offer is made, when it's accepted, and again when the review ends.
 - Lineups (`Lineups.gs`): a lineup with two AM starters is refused.
-- Waivers run through the Google Form, which the site can't control. `Discord.gs` checks Lineup Center every 30 minutes and posts a roster-check message (no @everyone) if any roster has more than one AM.
+- Moves (`Moves.gs`): a waiver claim or free agent add that would leave two AM players is refused. `Discord.gs` still checks Lineup Center every 30 minutes and posts a roster-check message (no @everyone) if any roster has more than one AM.
 - The feed reads List2.0 U:Z (header row too), so the site can tag AM players.

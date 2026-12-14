@@ -28,6 +28,8 @@ window.FGBF_CONFIG = {
   proCodes: { FV: "FaZe Vegas", LAT: "Los Angeles Thieves", TX: "OpTic Texas", C9NY: "Cloud9 New York", M8: "Paris Gentle Mates",
     TOR: "Toronto KOI", HOU: "Houston Empire", M80: "M80 Boston", CAR: "Carolina Royal Ravens", VAN: "Vancouver Surge",
     MIA: "Miami Heretics", RYD: "Riyadh Falcons", HUNT: "Huntsmen", OMTB: "OMiT Brooklyn", GP: "Gentle Pink", M8G: "Gentle Green" },
+  // Waiver Claims & Pickups button: true opens the site's Moves tab (feed/Moves.gs), false opens the old Google Form below.
+  movesOn: true,
   waiverFormUrl: "https://docs.google.com/forms/d/e/1FAIpQLSdEJeuL7N28hD7y1DkRXkGt2NRun-xk6cdEVprTL2dB3OFyYg/viewform",
   timeZone: "America/New_York",
   // Role colours match the workbook's Lineup Center: blue = AR/Flex, green = SMG.
