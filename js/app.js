@@ -864,7 +864,10 @@
     // a player whose pro team plays no match in the period gets a label. Nothing is moved; auto-sub covers no-shows.
     const pm = (d.bp || []).filter(m => m.periodId === d.period.id);
     const firstDay = pm.map(m => String(m.start || "").slice(0, 10)).sort()[0];
-    const posted = pm.length && pm.filter(m => String(m.start || "").slice(0, 10) === firstDay).every(m => m.t1 && m.t2);
+    // Breaking Point lists only part of a bracket before an event starts (Minor 1 false alarm, 2026-12-13), so wait until
+    // the period's first match has started before saying a team didn't qualify.
+    const started = pm.some(m => Date.parse(m.start) <= Date.now());
+    const posted = started && pm.filter(m => String(m.start || "").slice(0, 10) === firstDay).every(m => m.t1 && m.t2);
     const inPeriod = new Set(pm.flatMap(m => [m.t1, m.t2]).filter(Boolean).map(t => t.toLowerCase()));
     const pname = (C.periodNames || {})[d.period.id] || (d.periodNames || {})[d.period.id] || d.period.label || d.period.id;
     const dnqOf = pro => posted && pro && !inPeriod.has(String(pro).toLowerCase())
