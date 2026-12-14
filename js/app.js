@@ -985,6 +985,20 @@
 
   // Red number: open offers sent to my team (from the PIN view when it is open, else the feed's count).
   const tradeCount = () => { const me = myTeam(); return !me ? 0 : TR.view && TR.team === me ? (TR.view.offers || []).filter(x => x.to === me && !x.saving).length : (D.tradeInbox || {})[me] || 0; };
+  // "New" red dots: Moves while the claim window is open, Lineup in the last 24 hours before a lock, and a claim that still needs
+  // a drop. A dot clears once that tab is opened (remembered per window on this device).
+  const SEENKEY = "fgbf-seen";
+  const seenSet = () => { try { return JSON.parse(localStorage.getItem(SEENKEY) || "[]"); } catch (e) { return []; } };
+  const markSeen = k => { if (!k) return; try { const a = seenSet(); if (!a.includes(k)) { a.push(k); localStorage.setItem(SEENKEY, JSON.stringify(a.slice(-30))); } } catch (e) {} };
+  function dotKeys() {
+    const out = {}, w = waiverPhase(), at = curLockAt();
+    if (w && w.kind === "claims") out.moves = "mv:" + w.until;
+    if (at && Date.parse(at) > Date.now() && Date.parse(at) - Date.now() < 864e5) out.lineup = "lu:" + at;
+    return out;
+  }
+  const needsDrop = () => !!(MV.view && (MV.view.claims || []).some(c => c.status === "Pending" && !c.drop));
+  const dotOn = (name, keys) => name === "moves" ? needsDrop() || (keys.moves && !seenSet().includes(keys.moves)) : !!(keys.lineup && !seenSet().includes(keys.lineup));
+  const rdot = on => on ? `<span class="rdot" aria-label="new"></span>` : "";
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
   // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
   const GROUPS = { home: "home", team: "team", rosters: "players", stats: "players", schedule: "players", league: "league", recap: "league", lineup: "manage", trades: "manage", moves: "manage" };
@@ -993,15 +1007,20 @@
   const lastSub = {};
   function navRender(tab, k) {
     const grp = GROUPS[tab]; if (SUBS[grp]) lastSub[grp] = tab;
+    const keys = dotKeys(); if (tab === "moves") markSeen(keys.moves); if (tab === "lineup") markSeen(keys.lineup);
+    const dots = { moves: dotOn("moves", keys), lineup: dotOn("lineup", keys) };
     document.querySelectorAll(".bnav a").forEach(a => {
       const g = a.dataset.grp, on = g === grp;
       a.setAttribute("aria-current", on ? "page" : "false");
       if (g === "team") a.href = "#" + (tab === "team" && team(k) ? k : myTeam() || D.teams[0].id);
       else if (SUBS[g]) a.href = "#" + (lastSub[g] || SUBS[g][0][0]);
-      const n = g === "manage" ? tradeCount() : 0, b = a.querySelector(".tbadge");
-      if (b) b.remove(); if (n) { a.insertAdjacentHTML("beforeend", badge(n)); a.setAttribute("aria-label", `Manage, ${n} trade offer${n > 1 ? "s" : ""} waiting`); } else a.removeAttribute("aria-label");
+      const n = g === "manage" ? tradeCount() : 0, b = a.querySelector(".tbadge, .rdot");
+      if (b) b.remove();
+      if (n) { a.insertAdjacentHTML("beforeend", badge(n)); a.setAttribute("aria-label", `Manage, ${n} trade offer${n > 1 ? "s" : ""} waiting`); }
+      else if (g === "manage" && (dots.moves || dots.lineup)) { a.insertAdjacentHTML("beforeend", rdot(true)); a.setAttribute("aria-label", "Manage, something new"); }
+      else a.removeAttribute("aria-label");
     });
-    $("#subtabs").innerHTML = SUBS[grp] ? `<nav class="subtabs" aria-label="${esc(grp)} sections">${SUBS[grp].map(([id, label]) => `<a href="#${id}"${id === tab ? ' aria-current="page"' : ""}>${label}${id === "trades" ? badge(tradeCount()) : ""}</a>`).join("")}</nav>` : "";
+    $("#subtabs").innerHTML = SUBS[grp] ? `<nav class="subtabs" aria-label="${esc(grp)} sections">${SUBS[grp].map(([id, label]) => `<a href="#${id}"${id === tab ? ' aria-current="page"' : ""}>${label}${id === "trades" ? badge(tradeCount()) : id === "moves" ? rdot(dots.moves) : id === "lineup" ? rdot(dots.lineup) : ""}</a>`).join("")}</nav>` : "";
   }
   function route() {
     const k = location.hash.slice(1) || "home";
@@ -1090,6 +1109,13 @@
     const j = JSON.stringify({ ...d, builtAt: null });
     if (j !== lastJson) { lastJson = j; show(d); }
   }
+  // Pull down at the top of the page to refresh (phone installs have no browser refresh button).
+  (function () {
+    let y0 = null, dy = 0; const el = document.createElement("div"); el.id = "ptr"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el);
+    addEventListener("touchstart", e => { y0 = window.scrollY <= 0 && e.touches.length === 1 && !document.querySelector("dialog[open]") ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+    addEventListener("touchmove", e => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy > 8) { el.textContent = dy > 90 ? "Release to refresh" : "Pull to refresh"; el.style.transform = `translate(-50%, ${Math.min(dy, 120) - 40}px)`; el.classList.add("on"); } }, { passive: true });
+    addEventListener("touchend", () => { if (y0 != null && dy > 90) { el.textContent = "Refreshing…"; try { pull(true); } catch (x) {} setTimeout(() => el.classList.remove("on"), 1200); } else el.classList.remove("on"); y0 = null; dy = 0; }, { passive: true });
+  })();
   async function pull(force) {
     if (!force && document.hidden) return;
     if (inflight) { if (!force && Date.now() - inflight.at < 20e3) return; inflight.ctl.abort(); }

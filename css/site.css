@@ -655,3 +655,8 @@ body.xmas .bnav a[aria-current=page] svg{stroke:#fff}
   .bnav a{min-height:68px;font-size:14px}
   .bnav svg{width:28px;height:28px}
 }
+
+.rdot{position:absolute;top:8px;right:calc(50% - 24px);width:11px;height:11px;border-radius:50%;background:#e5253d;box-shadow:0 0 0 2px #17402f}
+.subtabs .rdot{position:static;display:inline-block;margin-left:6px;vertical-align:2px;box-shadow:none}
+#ptr{position:fixed;top:0;left:50%;transform:translate(-50%,-60px);z-index:30;padding:8px 16px;border-radius:999px;background:#24456b;color:#fff;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .15s}
+#ptr.on{opacity:1}
