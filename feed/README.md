@@ -154,3 +154,19 @@ Every roster has 5 Pro spots and 1 AM spot, so no roster holds more than one AM 
 - Lineups (`Lineups.gs`): a lineup with two AM starters is refused.
 - Moves (`Moves.gs`): a waiver claim or free agent add that would leave two AM players is refused. `Discord.gs` still checks Lineup Center every 30 minutes and posts a roster-check message (no @everyone) if any roster has more than one AM.
 - The feed reads List2.0 U:Z (header row too), so the site can tag AM players.
+
+## Estimates: projections, power rankings, playoff odds (`Estimates.gs`, Dec 14, 2026)
+
+Forecasts only, never results. `Code.gs` calls `estimates_()` on every feed build and sends the finished numbers as
+`raw.estimates`; the site only shows them, in dashed "Estimate" boxes kept apart from official records. Nothing is
+written to the workbook. It reads one extra range, List2.0 B:C (player | season average), the same lookup the sheet's
+Matchup Center forecast uses.
+
+- **Matchup projection:** sum of the 4 starters' season averages; win chance 1 / (1 + e^(−difference/35)), kept
+  between 5% and 95% (the sheet's own formula); margin = the difference. Frozen at lock (Script property `est:proj:<period>`).
+- **Power rankings and playoff odds:** redone once each time a new week goes Final (Script property `est:weekly`,
+  which also keeps last week's for the arrows). Method notes are at the top of `Estimates.gs`.
+- Run `refreshEstimatesNow` to redo this week's power rankings and odds by hand (for example after a hand-marked Final).
+
+Install: **+ → Script**, name it `Estimates`, paste [`Estimates.gs`](Estimates.gs); replace `Code.gs` with the new one;
+Save; Deploy → Manage deployments → pencil → New version (same /exec URL). No new properties or triggers.
