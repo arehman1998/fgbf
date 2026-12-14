@@ -749,3 +749,31 @@ body.xmas .waiver[data-kind=lineup]::before{content:"\1F4CB"}
 .snapshot.saved b{color:#fff}
 #updated.loading::after,#updated.loading.busy::after{content:"…";opacity:1}
 .lockbar[hidden]{display:none}
+/* My Team dashboard (Home) */
+.mydash h2 .mylbl{display:block;font:700 11px/1.2 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffc857;margin-bottom:2px}
+.mtiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.mtile{display:grid;gap:2px;padding:9px 11px;border-radius:12px;background:#ffffff14;border:1px solid #ffffff22;color:#eef2f6;text-decoration:none}
+.mtile:hover{background:#ffffff1f}
+.mtl{font:600 11px/1.2 Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#a9b5c3}
+.mtv{font:700 26px/1.05 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+.mts{font-size:12px;color:#c9d3de}
+.mtile .stk.up,.mtile .mv.up{color:#7ee0a5}.mtile .stk.dn,.mtile .mv.dn{color:#f87171}
+.tbadge.big{position:static;display:inline-grid;min-width:30px;height:30px;font-size:18px;padding:0 8px}
+.mysub{margin:16px 0 0;font:700 13px/1.2 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#a9b5c3}
+.mylu{margin-top:14px;padding-top:2px;border-top:1px solid #2b3a4f}
+.mylu .mhead .sub{color:#ffc857;font-weight:600;text-decoration:none;font-size:13px}
+.mycd{margin:8px 0 0;font-size:13px;color:#c9d3de;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.mycd .cd{font:700 22px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+.mystat{list-style:none;margin:8px 0 0;padding:0;font-size:13px;color:#c9d3de;display:grid;gap:3px}
+.mystat .ok{color:#7ee0a5}.mystat .warn{color:#ffc857;font-weight:600}
+.myfour{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.myfour li{padding:6px 8px;border-radius:10px;background:#ffffff10;font-size:14px;line-height:1.3}
+.myfour .nm{font-weight:700;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mydash .nm.ar,.mydash .tag.ar{color:#86bcff}.mydash .nm.smg,.mydash .tag.smg{color:#62d895}
+.myfour .tag{font-size:11px}
+.mydash .hmatch{gap:6px}.mydash .hs{gap:6px}
+.mydash .hs .crest{width:34px;height:34px;flex:none}
+.mydash .hs b{font-size:clamp(24px,7.6vw,36px)}
+.mydash .hv{max-width:76px;overflow-wrap:anywhere}
+.mycd .when{color:#a9b5c3}
+.tbadge.big{line-height:30px;place-items:center}
