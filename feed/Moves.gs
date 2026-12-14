@@ -39,8 +39,8 @@ function handleMoves(req) {
   // Opening the tab only reads: no script lock (the 15-minute stats run and the 5-minute Discord tick hold it for up to a
   // minute, and waiting on them made opening slow) and no settling (the 5-minute trigger runs claims and clears waivers).
   if (String(req.action || '') === 'moves_load') return { ok: true, view: movesView_(movesCtxCached_(new Date()), team) };
-  var guard = LockService.getScriptLock();
-  guard.waitLock(45000);   // the background stats run can hold the lock for about a minute
+  var guard = LockService.getUserLock();   // not the script lock: the stats run and Discord tick hold that for up to a minute
+  guard.waitLock(45000);
   try {
     var now = new Date(), act = String(req.action || ''), ctx = movesCtx_(now);
     settleMoves_(ctx);
@@ -54,9 +54,9 @@ function handleMoves(req) {
     else out = { ok: true };
     SpreadsheetApp.flush();
     snapDrop_('moves:snap');
-    if (!out.ok) { out.view = movesView_(movesCtx_(now), team); return out; }
+    if (!out.ok) { out.view = movesView_(ctx, team); return out; }
     if (out.changed) CacheService.getScriptCache().remove('raw:n');   // public feed rebuilds on its next read
-    out.view = movesView_(movesCtx_(now), team);
+    out.view = movesView_(ctx, team);   // same copy, already updated: no second read
     return out;
   } finally { guard.releaseLock(); }
 }
@@ -156,7 +156,7 @@ function enterClaim_(ctx, team, req) {
   if (mine.some(function (c) { return key_(c.add) === key_(chk.add) && key_(c.drop) === key_(chk.drop); }))
     return { ok: false, error: 'You already have that claim.' };
   var id = nextId_(ctx, 'W'), rank = mine.length + 1;
-  ctx.tab.appendRow([id, iso_(ctx.now), OWNER_NAMES[team], ctx.phase.periodId, rank, chk.add, chk.drop, 'Pending', '', '', '']);
+  logClaim_(ctx, team, { id: id, rank: rank, add: chk.add, drop: chk.drop, status: 'Pending', note: '' });
   return { ok: true, msg: 'Claim ' + rank + ' saved: add ' + chk.add + ', drop ' + chk.drop + '. Only you can see it. Claims run ' + fmtEt_(ctx.phase.claimsTo) + '.' };
 }
 
@@ -175,7 +175,7 @@ function setDrop_(ctx, team, id, drop) {
   var c = pendingFor_(ctx, team).filter(function (x) { return x.id === String(id || '').trim(); })[0];
   if (!c) return { ok: false, error: 'That claim is no longer pending.' };
   var chk = moveCheck_(ctx, team, c.add, String(drop || '').trim(), false); if (chk.error) return { ok: false, error: chk.error };
-  ctx.tab.getRange(c.row, 7).setValue(chk.drop);
+  ctx.tab.getRange(c.row, 7).setValue(chk.drop); c.drop = chk.drop;
   return { ok: true, msg: 'Claim saved: add ' + chk.add + ', drop ' + chk.drop + '.' };
 }
 
@@ -195,7 +195,7 @@ function freeAgentAdd_(ctx, team, req) {
   var done = applyMove_(ctx, team, chk.add, chk.drop, 'Free agent');
   if (done.error) return { ok: false, error: done.error };
   var until = new Date(ctx.now.getTime() + WAIVER_HOURS * 3600000);
-  ctx.tab.appendRow([nextId_(ctx, 'F'), iso_(ctx.now), OWNER_NAMES[team], ctx.phase.periodId, '', chk.add, chk.drop, 'Done', 'Free agent add', iso_(ctx.now), iso_(until)]);
+  logClaim_(ctx, team, { id: nextId_(ctx, 'F'), rank: 0, add: chk.add, drop: chk.drop, status: 'Done', note: 'Free agent add', processed: ctx.now, until: until });
   notify_('🆕 ' + OWNER_NAMES[team] + ' added **' + chk.add + '** (free agent) and dropped ' + chk.drop + '. ' + chk.drop + ' is on waivers until ' + fmtEt_(until) + '.', false);
   return { ok: true, changed: true, msg: chk.add + ' is on your roster. ' + chk.drop + ' is on waivers for 24 hours.' };
 }
@@ -443,8 +443,15 @@ function setClaim_(ctx, c, ch) {
 function nextId_(ctx, prefix) {
   var n = ctx.rows.reduce(function (m, c) { return c.id.charAt(0) === prefix ? Math.max(m, Number(c.id.replace(/\D/g, '')) || 0) : m; }, 0) + 1;
   var id = prefix + '-' + ('00' + n).slice(-3);
-  ctx.rows.push({ id: id, status: '' });
   return id;
+}
+
+// Adds a row to the claims tab and to the in-memory copy, so the response doesn't need to read the tab again.
+function logClaim_(ctx, team, c) {
+  var proc = c.processed ? iso_(c.processed) : '', until = c.until ? iso_(c.until) : '';
+  ctx.tab.appendRow([c.id, iso_(ctx.now), OWNER_NAMES[team], ctx.phase.periodId, c.rank || '', c.add, c.drop, c.status, c.note || '', proc, until]);
+  ctx.rows.push({ row: ctx.tab.getLastRow(), id: c.id, entered: ctx.now, team: team, period: ctx.phase.periodId, rank: c.rank || 0,
+    add: c.add, drop: c.drop, status: c.status, note: c.note || '', processed: c.processed || null, until: c.until || null });
 }
 
 function teamIds_() { var ids = {}; Object.keys(OWNER_NAMES).forEach(function (k) { ids[OWNER_NAMES[k].toLowerCase()] = k; }); return ids; }

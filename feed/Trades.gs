@@ -43,8 +43,10 @@ function handleTrade(req) {
   // Opening the tab only reads: no script lock (the 15-minute stats run and the 5-minute Discord tick hold it for up to a
   // minute, and waiting on them made opening slow) and no settling (the 5-minute trigger does that).
   if (String(req.action || '') === 'trade_load') return { ok: true, view: tradeView_(tradeCtxCached_(new Date()), team) };
-  var guard = LockService.getScriptLock();
-  guard.waitLock(45000);   // the background stats run can hold the lock for about a minute
+  // Writes take the user lock, not the script lock: the stats run and the Discord tick hold the script lock for up to a
+  // minute, and a send used to queue behind them (2 minutes). Writes still queue behind each other and the tick's settle step.
+  var guard = LockService.getUserLock();
+  guard.waitLock(45000);
   try {
     var now = new Date(), act = String(req.action || ''), ctx = tradeCtx_(now);
     settleTrades_(ctx);
@@ -59,7 +61,7 @@ function handleTrade(req) {
     snapDrop_('trade:snap');   // the next open rebuilds it
     if (!out.ok) return out;
     CacheService.getScriptCache().remove('raw:n');   // public feed shows the change on its next read
-    out.view = tradeView_(tradeCtx_(now), team);
+    out.view = tradeView_(ctx, team);   // same copy of the tab, already updated: no second read
     return out;
   } finally { guard.releaseLock(); }
 }
@@ -81,6 +83,7 @@ function proposeTrade_(ctx, team, req) {
   var am = amRule_(ctx, team, to, a.names, b.names); if (am) return { ok: false, error: am };
   var id = nextTradeId_(ctx), stamp = iso_(ctx.now);
   ctx.tab.appendRow([id, stamp, OWNER_NAMES[team], OWNER_NAMES[to], a.names.join(', '), b.names.join(', '), 'Proposed', '', '', '', '', stamp]);
+  ctx.rows.push({ row: ctx.tab.getLastRow(), id: id, proposed: ctx.now, from: team, to: to, give: a.names, get: b.names, status: 'Proposed', ends: null, vetoes: 0, note: '' });
   console.log('Trade ' + id + ' proposed: ' + team + ' → ' + to);
   return { ok: true, msg: 'Offer ' + id + ' sent to ' + OWNER_NAMES[to] + '. Only the two of you can see it until they accept.' };
 }

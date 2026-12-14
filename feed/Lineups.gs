@@ -65,8 +65,8 @@ function handleLineup(req) {
   if (req.action === 'save') {
     if (lock.locked) return { ok: false, error: lock.reason, lock: lock };
     var picks = (req.starters || []).map(function (v) { return String(v || '').trim(); });
-    var guard = LockService.getScriptLock();
-    guard.waitLock(45000);   // the background stats run can hold the lock for about a minute
+    var guard = LockService.getUserLock();   // not the script lock: the stats run and Discord tick hold that for up to a minute
+    guard.waitLock(45000);
     try {
       var view = readLineup(sh);
       var bad = checkPicks(picks, view.eligible);

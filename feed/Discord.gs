@@ -62,21 +62,21 @@ function previewDiscord() {
 // ── Trigger ────────────────────────────────────────────────────────────────
 
 function discordTick() {
+  // Steps that don't need the script lock run first, so a busy stats run (about a minute) no longer skips them:
+  // keep the tab copies warm, then settle trades and moves under the USER lock (the one site writes use).
+  try { warmCaches_(); } catch (e) { console.error(e); }
+  var ulock = LockService.getUserLock();
+  if (ulock.tryLock(20000)) {
+    try {
+      try { tradeTick_(); } catch (e) { console.error(e); }   // finish 24-hour reviews, expire old offers (Trades.gs)
+      try { if (typeof movesTick_ === 'function') movesTick_(); } catch (e) { console.error(e); }   // run claims, clear waivers (Moves.gs)
+    } finally { ulock.releaseLock(); }
+  }
   var guard = LockService.getScriptLock();
   if (!guard.tryLock(1000)) return;
   try {
     var props = PropertiesService.getScriptProperties(), now = new Date(), ctx = null;
     var getCtx = function () { return ctx || (ctx = context_()); };
-
-    // 0. Keep the short-lived copies the tabs open from warm (Lineups.gs), so opening a tab after the PIN is instant.
-    // First, so the trade and moves steps below reuse the fresh lock check.
-    try { warmCaches_(); } catch (e) { console.error(e); }
-
-    // 0a. Trades: finish 24-hour reviews and expire old offers (Trades.gs). Never stops the pings below.
-    try { tradeTick_(); } catch (e) { console.error(e); }
-
-    // 0b. Moves: run waiver claims when the claims window closes, clear expired waivers (Moves.gs).
-    try { if (typeof movesTick_ === 'function') movesTick_(); } catch (e) { console.error(e); }
 
     // 1. Lock reminder
     locks_(getCtx()).forEach(function (l) {
