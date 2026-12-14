@@ -97,6 +97,8 @@ function buildRaw() {
       // "Player Status" tab (Player | Status | Note | Updated). The site flags rostered players from these.
       transfers: cachedTransfers_(),
       playerStatus: read('Player Status', 2, 1, 199, 4),
+      // Waivers list (Rosters col U, typed by the commissioner): players on waivers right now. Names only.
+      waivers: read('Rosters', 2, 21, 199, 1).map(function (r) { return r[0]; }).filter(String),
       updatedAt: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"),
       // When this copy was read from the sheet (the site uses it to decide whether to ask for a fresher one).
       builtAt: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX")

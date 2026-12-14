@@ -224,6 +224,8 @@ function toFeed(s) {
     // Trade Proposals tab, public rows only (Code.gs drops offers that aren't accepted yet), newest first.
     // ID | Proposed | From | To | From gives | To gives | Status | Accepted | Review ends | Vetoes | Note
     amPlayers: amPlayers,
+    // Rosters col U (commissioner's Waivers list); null when the feed script doesn't send it yet.
+    waivers: s.waivers == null ? null : s.waivers.map(function (n) { return canon(String(n || '').trim()); }).filter(String),
     trades: s.trades == null ? null : s.trades.filter(function (r) { return r[0] && r[2] && r[3]; }).map(function (r) {
       var names = function (v) { return String(v || '').split(',').map(function (x) { return canon(x.trim()); }).filter(String); };
       return { id: String(r[0]).trim(), proposed: String(r[1] || '').trim() || null, from: teamId(r[2]), to: teamId(r[3]),

@@ -101,7 +101,7 @@ window.FGBF_ADAPTER = (() => {
   // opts.fresh: ask the feed to re-read the sheet if its kept copy is over a minute old (slower).
   // Without it the feed answers at once with the copy it already has. opts.signal cancels the request.
   async function load(cfg, opts = {}) {
-    let d, builtAt = null;
+    let d, builtAt = null, periods = [];
     if (cfg.feedUrl) {
       const url = opts.fresh ? withParam(cfg.feedUrl, "fresh", "1") : cfg.feedUrl;
       const [feed, st] = await Promise.all([getJson(url, opts.fresh ? 60000 : 25000, opts.signal),
@@ -111,6 +111,7 @@ window.FGBF_ADAPTER = (() => {
       // Periods from Season Setup (feed), else static.json. A Breaking Point match belongs to the period whose
       // event id matches AND whose dates include the match's ET date (one event can cover several periods).
       const sp = seasonPeriods(feed && feed.raw && feed.raw.seasonPeriods);
+      periods = sp;
       const periodDates = { ...(st.periods || {}) };
       sp.forEach(p => { periodDates[p.id] = { start: p.start, end: p.end }; });
       d = feed && feed.raw && window.FGBF_TOFEED ? window.FGBF_TOFEED({ ...feed.raw, periods: periodDates }) : feed;
@@ -137,7 +138,7 @@ window.FGBF_ADAPTER = (() => {
       teams: d.teams.slice(), // keep Standings 2.0 order
       matchups: d.matchups || [], lineups: d.lineups || [],
       periodNames: d.periodNames || {}, proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || [], transactions: d.transactions || null,
-      trades: d.trades || null, amPlayers: d.amPlayers || null, transfers: d.transfers || [], playerStatus: d.playerStatus || []
+      trades: d.trades || null, amPlayers: d.amPlayers || null, waivers: d.waivers || null, periods, transfers: d.transfers || [], playerStatus: d.playerStatus || []
     };
   }
   return { load };
