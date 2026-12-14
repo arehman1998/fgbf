@@ -194,7 +194,7 @@ function toFeed(s) {
     for (var c3 = 8; c3 < hdr.length; c3++) {
       var hv = String(hdr[c3] || '').trim();
       if (hv === '↓') blocks.push({ col: c3, opp: opp });
-      else if (hv && !/^[\d.]+$/.test(hv)) opp = hv;  // opponent code, e.g. M8G
+      else if (hv && hv.indexOf("·") < 0 && !/^[\d.]+$/.test(hv)) opp = hv;  // opponent code, e.g. M8G
     }
     for (var pr = hr + 1; pr < sc.length; pr++) {
       var prow = sc[pr] || [], pname = String(prow[1] || '').trim();

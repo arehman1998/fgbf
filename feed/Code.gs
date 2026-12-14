@@ -87,7 +87,7 @@ function buildRaw() {
       proNames: read('Season Setup', 29, 1, 16, 1).map(function (r) { return r[0]; }),
       // Periods (approved 2026-12-10): name | BP event id | start | end | tab | status. Rows 2–24 only.
       seasonPeriods: read('Season Setup', 2, 1, 23, 8).map(function (r) { return [r[0], r[1], r[2], r[3], r[4], r[7]].map(function (v) { return v == null ? '' : v; }); }),
-      scoring: periodTab ? read(String(periodTab).trim(), 1, 1, 420, 104) : [],
+      scoring: periodTab ? read(String(periodTab).trim(), 1, 1, 420, 160) : [],
       bp: feedBp_(),
       transactions: read('Transactions', 2, 1, 299, 6),
       // Trades (approved 2026-12-11): only rows the whole league may see. Offers not yet accepted stay private.

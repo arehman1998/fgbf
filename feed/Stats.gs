@@ -9,7 +9,7 @@
  * It never writes over a formula. A blank cell and 0 count as the same, so hand-entered blanks stay blank.
  *
  * Layout it relies on (checked on min1.1, 2026-12-11): a section header has "HP", "SnD" or "HJ" in column D and its
- * players in column B on the rows below. Map block k (0–14) has its points column at M + 5k: K = points − 3,
+ * players in column B on the rows below. Map block k (0–14) has its points column at M + 5k (15–23: see statsPts_): K = points − 3,
  * D = points − 2, third stat = points − 1, opponent code = points − 4. A team's series s (in date order within the
  * period) uses blocks 2s and 2s + 1. A best-of-7 grand final uses the area on the right (points columns CO, CT, CY).
  *
@@ -25,8 +25,15 @@ var STATS_THIRD = { 1: function (p) { return p.hill_time; },
                     2: function (p) { return (p.plant_count || 0) + (p.defuse_count || 0); },
                     7: function (p) { return p.data_count; } };
 var STATS_MAIN_FIRST_PTS = 13;   // column M
-var STATS_MAIN_BLOCKS = 15;
+var STATS_MAIN_BLOCKS = 15;      // map blocks 0–14 sit side by side from column M (points columns M, R, … CE)
+var STATS_OV_FIRST_PTS = 110;    // overflow blocks 15–23 start at column DB; block 15's points column is DF
+var STATS_BLOCKS_MAX = 24;       // 12 best-of-5 series per team (a long losers-bracket run can reach 9)
+var STATS_MAX_SERIES = STATS_BLOCKS_MAX / 2;
 var STATS_GF_PTS = [93, 98, 103]; // CO, CT, CY
+var STATS_MAX_COLS = 160;
+
+// Points column of map block k. Blocks 0–14 are the original layout; 15+ sit to the right of the grand-final area.
+function statsPts_(k) { return k < STATS_MAIN_BLOCKS ? STATS_MAIN_FIRST_PTS + 5 * k : STATS_OV_FIRST_PTS + 5 * (k - STATS_MAIN_BLOCKS); }
 
 function previewStats() { var r = runStats_(true); logStats_(r); return r.writes.length; }
 function refreshStats() {
@@ -95,18 +102,20 @@ function runStats_(dryRun) {
 // Bold orange line after every series (right edge of the series' second map block: columns R, AB, AL, AV, BF, BP, BZ) down
 // the team blocks, so it is obvious where one matchup ends. Drawn once per tab (Script property dividers:<tab>).
 function statsDividers_(sh) {
-  var props = PropertiesService.getScriptProperties(), key = 'dividers:' + sh.getName();
+  var props = PropertiesService.getScriptProperties(), key = 'dividers12:' + sh.getName();
   if (props.getProperty(key)) return;
   var last = Math.min(377, sh.getMaxRows());
-  for (var k = 0; k < 7; k++) {
-    sh.getRange(26, 18 + 10 * k, last - 25, 1).setBorder(null, null, null, true, null, null, '#ff991a', SpreadsheetApp.BorderStyle.SOLID_THICK);
+  for (var k = 0; k < STATS_MAX_SERIES; k++) {
+    var dc = statsPts_(2 * k + 1);
+    if (dc > sh.getMaxColumns()) break;
+    sh.getRange(26, dc, last - 25, 1).setBorder(null, null, null, true, null, null, '#ff991a', SpreadsheetApp.BorderStyle.SOLID_THICK);
   }
   props.setProperty(key, '1');
 }
 
 // Reads the whole tab once: values + formulas, sections and team blocks.
 function statsLayout_(sh) {
-  var nr = sh.getMaxRows(), nc = Math.min(sh.getMaxColumns(), 104);
+  var nr = sh.getMaxRows(), nc = Math.min(sh.getMaxColumns(), STATS_MAX_COLS);
   var rng = sh.getRange(1, 1, nr, nc), vals = rng.getValues(), forms = rng.getFormulas();
   var teams = [], cur = null;
   for (var r = 0; r < nr; r++) {
@@ -161,18 +170,18 @@ function statsFillTab_(pid, lay, states, logoRows, out) {
       var team = lay.teams[ti], opp = names[tid === st.team_1_id ? st.team_2_id : st.team_1_id] || {};
       var s = bo7 ? null : (seriesNo[ti] = (seriesNo[ti] == null ? 0 : seriesNo[ti] + 1));
       // Series result per team block (average2.0 Win/Loss columns read this). Only finished series with a winner.
-      if (!bo7 && s <= 6 && String(st.status || '').toLowerCase() === 'complete' && st.winner_id != null) {
+      if (!bo7 && s < STATS_MAX_SERIES && String(st.status || '').toLowerCase() === 'complete' && st.winner_id != null) {
         out.results = out.results || {};
         (out.results[pid] = out.results[pid] || []).push({ team: ti, series: s, won: String(st.winner_id) === String(tid), match: st.id });
       }
-      if (!bo7 && s > 6) { out.issues.push(pid + ': ' + (names[tid].name || tid) + ' has more than 7 series; match ' + st.id + ' not filled'); return; }
+      if (!bo7 && s >= STATS_MAX_SERIES) { out.issues.push(pid + ': ' + (names[tid].name || tid) + ' has more than ' + STATS_MAX_SERIES + ' series; match ' + st.id + ' NOT FILLED - needs more map blocks'); return; }
       var occ = {};
       (st.games || []).slice().sort(function (a, b) { return a.game_num - b.game_num; }).forEach(function (g) {
         var mode = STATS_MODES[g.mode_id]; if (!mode) return;
         var j = occ[mode] = (occ[mode] == null ? 0 : occ[mode] + 1);
         var sec = team.sections[mode]; if (!sec) return;
-        var pts = bo7 ? STATS_GF_PTS[j] : STATS_MAIN_FIRST_PTS + 5 * (2 * s + j);
-        if (!pts || (!bo7 && j > 1)) { out.issues.push(pid + ': no column for ' + mode + ' map ' + g.game_num + ' of match ' + st.id); return; }
+        var pts = bo7 ? STATS_GF_PTS[j] : statsPts_(2 * s + j);
+        if (!pts || (!bo7 && j > 1) || pts > lay.nc) { out.issues.push(pid + ': NO COLUMN for ' + mode + ' map ' + g.game_num + ' of match ' + st.id + (pts > lay.nc ? ' (tab has no map block ' + (2 * s + j) + ' yet - add the extra blocks)' : '') + ' - not filled'); return; }
         var stats = (g.player_stats || []).filter(function (p) { return !p.deleted_at && p.team_id === tid; });
         var all = (g.player_stats || []).filter(function (p) { return !p.deleted_at; });
         var ready = all.length >= 8 && all.every(function (p) { return p.kills != null && p.deaths != null; }) &&
@@ -203,7 +212,7 @@ function statsFillTab_(pid, lay, states, logoRows, out) {
       if (!bo7 && done) Object.keys(team.sections).forEach(function (mode) {
         var sec = team.sections[mode];
         for (var jj = (occ[mode] == null ? 0 : occ[mode] + 1); jj <= 1; jj++) {
-          var pc = STATS_MAIN_FIRST_PTS + 5 * (2 * s + jj);
+          var pc = statsPts_(2 * s + jj);
           var cells = [];
           sec.players.forEach(function (x) {
             [pc - 3, pc - 2, pc - 1].forEach(function (c) { cells.push([x.row, c]); });
@@ -229,8 +238,8 @@ function statsStrayLogos_(pid, lay, out) {
   lay.teams.forEach(function (team) {
     Object.keys(team.sections).forEach(function (mode) {
       var sec = team.sections[mode];
-      for (var k = 0; k < 14; k++) {
-        var pts = STATS_MAIN_FIRST_PTS + 5 * k;
+      for (var k = 0; k < STATS_BLOCKS_MAX; k++) {
+        var pts = statsPts_(k);
         if (pts > lay.nc) break;
         var f = lay.forms[sec.header - 1][pts - 2];
         if (!f || !/Season Setup'!\$?B\$?\d+/.test(f)) continue;
