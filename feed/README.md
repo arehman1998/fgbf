@@ -123,8 +123,9 @@ that, free agents are added instantly until the next lock. Dropped players sit o
 Writes: hidden **Waiver Claims** tab (created on first use), the dropped player's cell in Rosters 2.0 and Rosters,
 Rosters R/U lists, the owner's Private Lineup B7:D12, Lineup Submissions, Transactions, waiver order.
 
-Kickoff's claims (until Tue Dec 15 12:00 a.m. ET) still use the Google Form. After processing them, run
-`formClaimsDone()` once from the editor: that opens free agency on the site. `previewMoves()` logs the phase, the
+Kickoff's claims window (Mon Dec 14 → Tue Dec 15 12:00 a.m. ET) runs here too. Claims already sent on the old form
+are copied into the Waiver Claims tab with no drop; the owner picks the drop on the Moves tab before the run, or that
+claim is skipped. `formClaimsDone()` is only for a window that started before `MOVES_SINCE`. `previewMoves()` logs the phase, the
 waiver order and what the claim run would do, without writing.
 
 ## Pro roster news (`Roster.gs`, Dec 11, 2026)

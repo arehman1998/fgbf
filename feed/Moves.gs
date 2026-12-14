@@ -26,8 +26,9 @@
 var CLAIMS_TAB = 'Waiver Claims';
 var CLAIMS_HEAD = ['ID', 'Entered (ET)', 'Owner', 'Period', 'Rank', 'Add', 'Drop', 'Status', 'Note', 'Processed (ET)', 'Waivers until (ET)'];
 var MAX_CLAIMS = 10, WAIVER_HOURS = 24, CLAIM_HOURS = 24;
-// Claims windows that start before this still use the Google Form (Kickoff, claims until Tue Dec 15 12:00 a.m. ET).
-var MOVES_SINCE = new Date('2026-12-15T00:00:00-05:00');
+// Claims windows that start before this used the Google Form. Kickoff's window (Mon Dec 14) runs here too
+// (commissioner, 2026-12-14); claims already sent on the form are copied into the Waiver Claims tab.
+var MOVES_SINCE = new Date('2026-12-13T00:00:00-05:00');
 var ROSTER_TABS = ['Rosters 2.0', 'Rosters'];
 var ROSTER_COLS = [2, 6, 10, 14];   // owner blocks B / F / J / N; the owner's name is the header, 6 players below it
 
@@ -45,6 +46,7 @@ function handleMoves(req) {
     else if (act === 'moves_cancel') out = cancelClaim_(ctx, team, req.id);
     else if (act === 'moves_reorder') out = reorderClaims_(ctx, team, req.ids);
     else if (act === 'moves_add') out = freeAgentAdd_(ctx, team, req);
+    else if (act === 'moves_setdrop') out = setDrop_(ctx, team, req.id, req.drop);
     else out = { ok: true };
     SpreadsheetApp.flush();
     if (!out.ok) { out.view = movesView_(movesCtx_(now), team); return out; }
@@ -135,6 +137,16 @@ function cancelClaim_(ctx, team, id) {
   setClaim_(ctx, c, { status: 'Cancelled' });
   pendingFor_(ctx, team).forEach(function (x, i) { if (x.rank !== i + 1) setClaim_(ctx, x, { rank: i + 1 }); });
   return { ok: true, msg: 'Claim cancelled.' };
+}
+
+// A claim copied from the old waiver form has no drop yet: the owner picks one before the run.
+function setDrop_(ctx, team, id, drop) {
+  if (ctx.phase.kind !== 'claims') return { ok: false, error: phaseError_(ctx.phase, 'claims') };
+  var c = pendingFor_(ctx, team).filter(function (x) { return x.id === String(id || '').trim(); })[0];
+  if (!c) return { ok: false, error: 'That claim is no longer pending.' };
+  var chk = moveCheck_(ctx, team, c.add, String(drop || '').trim(), false); if (chk.error) return { ok: false, error: chk.error };
+  ctx.tab.getRange(c.row, 7).setValue(chk.drop);
+  return { ok: true, msg: 'Claim saved: add ' + chk.add + ', drop ' + chk.drop + '.' };
 }
 
 function reorderClaims_(ctx, team, ids) {
@@ -269,7 +281,7 @@ function clearExpiredWaivers_(ctx) {
 // add must be on no roster (and, for free agent adds, not on waivers); drop must be on the team's roster;
 // the roster afterwards keeps at most one AM player. Returns the sheet spellings or { error }.
 function moveCheck_(ctx, team, add, drop, freeAgent) {
-  if (!add || !drop) return { error: 'Pick a player to add and one to drop.' };
+  if (!add || !drop) return { error: add && !drop ? 'No drop was picked for this claim.' : 'Pick a player to add and one to drop.' };
   var roster = ctx.rosters[team];
   if (!roster || !roster.length) return { error: "Can't read your roster right now. Try again shortly." };
   var d = roster.filter(function (p) { return key_(p.name) === key_(drop); })[0];

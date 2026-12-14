@@ -29,6 +29,13 @@ Rolling. A team that wins a claim drops to the back (spot 8). When several teams
 first team to win ends up last: the first winner is 8th, the second winner 7th, and so on. A team never moves up
 because of a claim. Order source: Standings 2.0 "Waiver" column (also mirrored in `Rosters 2.0` N18:N25).
 
+## Switching over (Kickoff, commissioner 2026-12-14)
+
+Kickoff's claims window (Mon Dec 14 12:00 a.m. → Tue Dec 15 12:00 a.m. ET) runs on the site. Claims already sent on the
+old Google Form are copied into the Waiver Claims tab as Pending with the owner, the player and the order they were
+sent (rank). The form never asked for a drop, so those claims show "pick a drop" on the owner's Moves tab; a claim
+still without a drop at the run is Lost ("No drop was picked"). Waiver order decides who gets a player, not form time.
+
 ## Claims (private)
 
 An owner enters ranked add/drop pairs: "Add X, drop Y", rank 1 first. Up to 10. They can reorder and cancel until

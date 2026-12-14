@@ -31,6 +31,9 @@
     ? `<img class="pro" src="${esc(logo)}" alt="" title="${esc(name)}" data-mono="${mono(name)}">`
     : `<span class="pro" title="${esc(name || "Pro team not listed")}" aria-hidden="true">${mono(name)}</span>`;
   const roleCls = r => r === "SMG" ? "smg" : r === "AR/Flex" ? "ar" : "";
+  // Waiver button and links: the site's Moves tab once it's switched on (config movesOn), else the old Google Form.
+  const waiverHref = () => C.movesOn ? "#moves" : C.waiverFormUrl;
+  const waiverLink = label => C.movesOn ? `<a data-waiver href="#moves">${label}</a>` : `<a data-waiver href="${esc(C.waiverFormUrl)}" target="_blank" rel="noopener">${label} ↗</a>`;
 
   // Pro-team logos are remote images; if one can't load, show the team's initials instead.
   document.addEventListener("error", e => {
@@ -40,7 +43,7 @@
     }
   }, true);
 
-  document.querySelectorAll("[data-waiver]").forEach(a => a.href = C.waiverFormUrl);
+  document.querySelectorAll("[data-waiver]").forEach(a => { a.href = waiverHref(); if (C.movesOn) { a.removeAttribute("target"); a.removeAttribute("rel"); } });
   $("#league").textContent = C.leagueName;
 
   let D;
@@ -524,7 +527,7 @@
   // the Monday 12:00 a.m. ET handoff; for the next 24 hours (until Tuesday 12:00 a.m. ET) it's waiver claims only and every
   // unrostered player is on waivers. After the claim run, unclaimed players are free agents (no waiver spot) until the next
   // lock. A player dropped during free agency sits on waivers for 24 hours: the sheet's Waivers list (Rosters col U) says who.
-  // Display only: claims are made on the waiver form and processed in the sheet.
+  // Display only here: claims and pickups are made on the Moves tab (Moves.gs decides the real phase).
   const etMidnight = ymd => { const [y, m, d] = ymd.split("-").map(Number), t = Date.UTC(y, m - 1, d, 5);
     const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date(t)));
     return t - h * 3600000; };
@@ -549,7 +552,7 @@
     return (w && w.kind === "claims") || (D.waivers || []).some(x => x.toLowerCase() === n) ? "On waivers" : "Free agent"; };
   function phaseLine() {
     const w = waiverPhase(); if (!w) return "";
-    const form = `<a data-waiver href="${esc(C.waiverFormUrl)}" target="_blank" rel="noopener">Waiver form ↗</a>`;
+    const form = waiverLink(C.movesOn ? "Make a move ›" : "Waiver form");
     if (w.kind === "claims") return `<p class="hlock wphase">📝 <b>Waiver claims only</b> until <b>${etFull(new Date(w.until).toISOString())}</b>. Every player on no roster is on waivers; claims run in waiver order. Free agency opens after that${w.lock ? ` and runs until the ${etFull(w.lock)} lock` : ""}. ${form}</p>`;
     if (w.kind === "fa") return `<p class="hlock wphase">✅ <b>Free agency open</b>${w.lock ? ` until the <b>${etFull(w.lock)}</b> lock` : " until the next lock"}: add unclaimed players without using a waiver spot. A player dropped now sits on waivers for 24 hours. ${form}</p>`;
     return `<p class="hlock wphase">🔒 No adds or drops while rosters are locked. Waiver claims open at the Monday 12:00 a.m. ET handoff once the period is final.</p>`;
@@ -775,6 +778,97 @@
   });
   document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#tropen") && e.target.name === "pin") TR.pin = e.target.value; });
 
+
+  // Moves: waiver claims and free agent pickups (feed/Moves.gs, commissioner approved 2026-12-14). Same PIN as the lineup form.
+  // The script decides the phase and checks every move; this only shows what it sends back.
+  const MV = { team: "", pin: "", view: null, msg: "", err: false, busy: false, add: "", drop: "" };
+  const mvOpt = (x, dis) => `<option value="${esc(x.name)}"${x.name === MV.add ? " selected" : ""}${dis ? " disabled" : ""}>${esc(x.name)}${x.role ? " · " + esc(x.role) : ""}${x.avg ? " · " + esc(x.avg) : ""}${x.pro ? " · " + esc(x.pro) : ""}${dis ? " (on waivers)" : ""}</option>`;
+  const mvStatus = s => `<span class="trs ${s === "Won" ? "approved" : s === "Lost" ? "vetoed" : ""}">${esc(s)}</span>`;
+  function movesView() {
+    $("#picker").innerHTML = "";
+    let h = `<section class="lineup" aria-labelledby="mvh"><div class="mhead"><h2 id="mvh">Waiver claims &amp; pickups</h2><span class="sub">with your lineup PIN</span></div>
+      <p class="fine top">When a week goes Final (Monday 12:00 a.m. ET) it's <b>waiver claims only for 24 hours</b>: everyone on no roster is on waivers. List the players you want and who you'd drop, ranked. Your claims are private. They run at the end of the window in waiver order, and a team that wins a claim drops to the back of the order. After that it's <b>free agency</b> until the next lock: first come first served, added right away. Rosters are 6 players, so every add needs a drop, and a dropped player sits on waivers for 24 hours. One AM player per roster. Nothing changes while rosters are locked.</p>`;
+    if (!C.lineupUrl) return h + `<p class="empty">Moves aren't switched on yet.</p></section>`;
+    if (!MV.team && !MV.view) MV.team = LU.team || TR.team || myTeam();
+    if (!MV.pin) MV.pin = (LU.pin && MV.team === LU.team && LU.pin) || (TR.pin && MV.team === TR.team && TR.pin) || "";
+    const opts = D.teams.map(t => `<option value="${esc(t.id)}"${t.id === MV.team ? " selected" : ""}>${tname(t)}</option>`).join("");
+    h += `<form id="mvopen" class="luform" autocomplete="off">
+        <label>Team <select name="team" required><option value="">Choose your team</option>${opts}</select></label>
+        <label>PIN <input name="pin" type="password" inputmode="numeric" autocomplete="off" required value="${esc(MV.pin)}"></label>
+        <button type="submit"${MV.busy ? " disabled" : ""}>${MV.view ? "Reload" : "Open my moves"}</button>
+      </form>`;
+    const v = MV.view;
+    if (v) {
+      const p = v.phase || {}, roster = v.roster || [], avail = v.available || [];
+      if (p.kind === "claims") h += `<p class="lumsg open">📝 <b>Waiver claims are open</b> until <b>${etFull(p.claimsTo)}</b>. You're <b>#${esc(v.waiverSpot || "?")}</b> in the waiver order.</p>`;
+      else if (p.kind === "fa") h += `<p class="lumsg open">✅ <b>Free agency is open</b>${p.lockAt ? ` until the <b>${etFull(p.lockAt)}</b> lock` : ""}. Adds happen right away.</p>`;
+      else h += `<p class="lumsg lockd">${p.kind === "form" || p.kind === "running" ? "⏳" : "🔒"} ${esc(p.reason || "Moves are closed right now.")}${p.kind === "form" ? ` <a href="${esc(C.waiverFormUrl)}" target="_blank" rel="noopener">Waiver form ↗</a>` : ""}</p>`;
+      const rosterList = `<ul class="trpick">${roster.map(n => { const r = roleOf(canonName(n)), c = roleCls(r); return `<li><span class="nm ${c}">${esc(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span>${amTag(n)}</li>`; }).join("")}</ul>`;
+      h += `<h3 class="pm">Your roster</h3>${roster.length ? rosterList : `<p class="empty">Roster not found.</p>`}`;
+      const claims = v.claims || [], pend = claims.filter(c => c.status === "Pending"), done = claims.filter(c => c.status !== "Pending");
+      const btn = (act, id, label, cls, dis) => `<button type="button" class="trb ${cls || ""}" data-mvact="${act}" data-mvid="${esc(id)}"${MV.busy || dis ? " disabled" : ""}>${label}</button>`;
+      if (p.kind === "claims" || pend.length) {
+        h += `<h3 class="pm">Your claims</h3>` + (pend.length ? `<ol class="mvclaims">${pend.map((c, i) => `<li><span><b>Add ${esc(c.add)}</b>, ${c.drop ? `drop ${esc(c.drop)}` : `<b class="needdrop">pick a drop:</b> <select data-mvdrop="${esc(c.id)}"${MV.busy ? " disabled" : ""}><option value="">Who do you drop?</option>${roster.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}</select>`}</span>
+          <span class="trbtns">${btn("up", c.id, "▲", "ghost", i === 0)}${btn("down", c.id, "▼", "ghost", i === pend.length - 1)}${btn("moves_cancel", c.id, "Cancel", "ghost")}</span></li>`).join("")}</ol>
+          ${pend.some(c => !c.drop) ? `<p class="lumsg err">A claim from the old waiver form needs a drop. Pick one before ${etFull(p.claimsTo)} or it's skipped.</p>` : ""}
+          <p class="fine">Claim 1 is tried first. If you win one, your next claim waits until every team above you in the new order has had its turn.</p>` : `<p class="empty">No claims yet.</p>`);
+      }
+      if (done.length) h += `<h3 class="pm">Claim results</h3><ul class="mvclaims">${done.map(c => `<li><span><b>Add ${esc(c.add)}</b>, drop ${esc(c.drop)}${c.note ? `<br><small class="mvnote">${esc(c.note)}</small>` : ""}</span>${mvStatus(c.status)}</li>`).join("")}</ul>`;
+      if (p.kind === "claims" || p.kind === "fa") {
+        const fa = p.kind === "fa", sorted = avail.slice().sort((a, b) => (parseFloat(b.avg) || 0) - (parseFloat(a.avg) || 0));
+        const list = fa ? sorted.filter(x => !x.onWaivers).map(x => mvOpt(x)).join("") + sorted.filter(x => x.onWaivers).map(x => mvOpt(x, true)).join("") : sorted.map(x => mvOpt(x)).join("");
+        h += `<h3 class="pm">${fa ? "Add a free agent" : "Add a claim"}</h3><form id="mvnew" class="lupicks">
+          <label class="luform">Add <select name="add" required><option value="">Choose a player</option>${list}</select></label>
+          <label class="luform">Drop <select name="drop" required><option value="">Choose who to drop</option>${roster.map(n => `<option value="${esc(n)}"${n === MV.drop ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+          ${fa && MV.add && MV.drop ? `<p class="fine">This adds <b>${esc(MV.add)}</b> to your roster now and puts <b>${esc(MV.drop)}</b> on waivers for 24 hours. It can't be undone here.</p>` : ""}
+          <button type="submit"${!MV.add || !MV.drop || MV.busy ? " disabled" : ""}>${fa ? "Add now" : "Save claim"}</button></form>`;
+      }
+      if ((v.waiverOrder || []).length) h += `<h3 class="pm">Waiver order</h3><ol class="mvorder">${v.waiverOrder.map(o => `<li>${esc(o)}</li>`).join("")}</ol>`;
+    }
+    if (MV.msg) h += `<p class="lumsg ${MV.busy ? "wait" : MV.err ? "err" : "ok"}" role="status">${esc(MV.msg)}</p>`;
+    return h + `</section>`;
+  }
+  async function movesCall(body) {
+    MV.busy = true; MV.msg = body.action === "moves_load" ? "Opening…" : "Sending…"; MV.err = false; route();
+    try {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
+      const res = await fetch(C.lineupUrl, { method: "POST", body: JSON.stringify({ ...body, team: MV.team, pin: MV.pin }), headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: ctl.signal });
+      clearTimeout(tm);
+      const r = await res.json();
+      if (r.ok && !r.view) { MV.err = true; MV.msg = "Moves aren't switched on in the league script yet. Try again later."; }
+      else {
+        if (r.view) MV.view = r.view;
+        if (r.ok && (body.action === "moves_claim" || body.action === "moves_add")) { MV.add = ""; MV.drop = ""; }
+        MV.err = !r.ok; MV.msg = r.ok ? r.msg || "" : r.error || "Couldn't reach the moves service.";
+        if (r.ok && body.action === "moves_add") try { pull(true); } catch (x) {}
+      }
+    } catch (e) { MV.err = true; MV.msg = "Couldn't reach the moves service. Check your connection and try again."; }
+    MV.busy = false; route();
+  }
+  document.addEventListener("submit", e => {
+    if (e.target.id === "mvopen") { e.preventDefault(); const f = new FormData(e.target);
+      MV.team = f.get("team"); MV.pin = f.get("pin"); MV.view = null; MV.add = ""; MV.drop = ""; movesCall({ action: "moves_load" }); }
+    if (e.target.id === "mvnew") { e.preventDefault(); if (!MV.view) return;
+      movesCall({ action: MV.view.phase.kind === "fa" ? "moves_add" : "moves_claim", add: MV.add, drop: MV.drop }); }
+  });
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-mvact]"); if (!b || MV.busy || !MV.view) return;
+    const act = b.dataset.mvact, id = b.dataset.mvid;
+    if (act === "up" || act === "down") {
+      const ids = (MV.view.claims || []).filter(c => c.status === "Pending").map(c => c.id), i = ids.indexOf(id), j = act === "up" ? i - 1 : i + 1;
+      if (i < 0 || j < 0 || j >= ids.length) return;
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      movesCall({ action: "moves_reorder", ids });
+    } else movesCall({ action: act, id });
+  });
+  document.addEventListener("change", e => {
+    if (!e.target.closest) return;
+    if (e.target.closest("#mvopen")) { if (e.target.name === "pin") MV.pin = e.target.value; if (e.target.name === "team") MV.team = e.target.value; }
+    if (e.target.dataset && e.target.dataset.mvdrop && e.target.value && !MV.busy) movesCall({ action: "moves_setdrop", id: e.target.dataset.mvdrop, drop: e.target.value });
+    if (e.target.closest("#mvnew")) { if (e.target.name === "add") MV.add = e.target.value; if (e.target.name === "drop") MV.drop = e.target.value; MV.msg = ""; route(); }
+  });
+  document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#mvopen") && e.target.name === "pin") MV.pin = e.target.value; });
+
   // Home: a landing page for any owner. "My team" is remembered on this device only (localStorage).
   const MYKEY = "fgbf-myteam";
   const myTeam = () => { try { const id = localStorage.getItem(MYKEY); return id && team(id) ? id : ""; } catch (e) { return ""; } };
@@ -815,22 +909,22 @@
       const lead = id => (x.status === "final" ? x.winnerTeamId : x.leaderTeamId) === id ? " ld" : "";
       return `<a class="hgame${a.id === me || b.id === me ? " mine" : ""}" href="#${esc(a.id)}"><span class="ht${lead(a.id)}">${crest(a)}<span>${tname(a)}</span><b>${pts(x.home.total)}</b></span><span class="ht${lead(b.id)}">${crest(b)}<span>${tname(b)}</span><b>${pts(x.away.total)}</b></span></a>`; };
     const st = D.teams.map(x => `<a class="hst${x.id === me ? " mine" : ""}" href="#${esc(x.id)}"><span class="hrk">${esc(x.standing)}</span>${crest(x)}<span class="hn">${tname(x)}</span><span class="wl">${record(x.record)}</span></a>`).join("");
-    const links = [["#rosters", "Rosters"], ["#league", "Standings"], ["#recap", "Weekly recap"], ["#stats", "Player stats"], ["#schedule", "Pro schedule"], ["#lineup", "Set lineup"], ["#trades", "Trades"]];
+    const links = [["#rosters", "Rosters"], ["#league", "Standings"], ["#recap", "Weekly recap"], ["#stats", "Player stats"], ["#schedule", "Pro schedule"], ["#lineup", "Set lineup"], ["#trades", "Trades"]].concat(C.movesOn ? [["#moves", "Waivers & pickups"]] : []);
     const rev = (D.trades || []).filter(x => x.status === "Under review");
     return (rev.length ? `<p class="hlock trnote">🤝 ${rev.length} trade${rev.length > 1 ? "s" : ""} under league review. <a href="#trades">See and vote ›</a></p>` : "") + `<section aria-labelledby="hgm"><div class="mhead"><h2 id="hgm">This week</h2><span class="sub">${esc(D.period.label)}</span></div><div class="hgames">${ms.map(row).join("")}</div>
         <p class="fine">Live totals from the sheet; the highlighted side is the sheet's ${ms.some(x => x.status === "final") ? "winner" : "provisional leader"}.</p></section>
       <section aria-labelledby="htx"><div class="mhead"><h2 id="htx">Recent moves</h2><a class="sub" href="#league">All ›</a></div>${txList(3, me)}</section>
       <section aria-labelledby="hstn"><div class="mhead"><h2 id="hstn">Standings</h2><a class="sub" href="#league">Full table ›</a></div><div class="hsts">${st}</div></section>
-      <nav class="hlinks" aria-label="Go to">${links.map(([h, l]) => `<a href="${h}">${l}</a>`).join("")}<a data-waiver href="${esc(C.waiverFormUrl)}" target="_blank" rel="noopener">Waivers ↗</a></nav>`;
+      <nav class="hlinks" aria-label="Go to">${links.map(([h, l]) => `<a href="${h}">${l}</a>`).join("")}${C.movesOn ? "" : waiverLink("Waivers")}</nav>`;
   }
 
   function route() {
     const k = location.hash.slice(1) || "home";
-    const tab = ["home", "league", "recap", "schedule", "rosters", "stats", "lineup", "trades"].includes(k) ? k : "team";
+    const tab = ["home", "league", "recap", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
     document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
     $('.tabs a[data-tab=team]').href = "#" + (tab === "team" && team(k) ? k : myTeam() || D.teams[0].id);
-    $("#view").innerHTML = tab === "home" ? homeView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : teamView(k);
+    $("#view").innerHTML = tab === "home" ? homeView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
   }
 
   // Roster lock countdown: counts to the first match of the next weekend that hasn't started.
