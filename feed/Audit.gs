@@ -18,6 +18,9 @@
 var AUDIT_SINCE = new Date('2026-12-14T00:00:00-05:00');   // first handoff the script runs (Kickoff → Minor 1)
 var CDL_DIVISION = 3;                                        // Breaking Point division_id of CDL teams
 
+// Commissioner says "finish the week": run the stats fill, then the audit for real right now, without waiting for Monday 12:00 a.m. ET.
+function finishWeekNow() { var r = runStats_(false); logStats_(r); writeStatsReport_(r); var a = auditPeriods_(r, false, true); Logger.log(JSON.stringify(a, null, 1)); return a; }
+
 function previewAudit() { var r = runStats_(true); var a = auditPeriods_(r, true, true); Logger.log(JSON.stringify(a, null, 1)); return a; }
 
 // stats = the result of runStats_ for this run (has states/matches per period). force: preview the current period now.
