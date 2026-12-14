@@ -18,6 +18,19 @@
   const stk = x => !x || !x.n ? "" : x.type === "W" ? `<span class="stk up" aria-label="won ${x.n} in a row">▲${x.n}W</span>`
     : x.type === "L" ? `<span class="stk dn" aria-label="lost ${x.n} in a row">▼${x.n}L</span>` : `<span class="stk">${x.n}T</span>`;
   const statusBadge = s => `<span class="status ${s === "final" ? "final" : "prov"}">${s === "final" ? "Final" : "Provisional"}</span>`;
+  // Where the current period is, from Breaking Point match times and the sheet's own status (display only, nothing is scored here):
+  // Upcoming (no pro match started), Live (matches under way or bracket still open), Provisional (all played, awaiting audit), Final.
+  function periodPhase() {
+    if (!D || !D.period) return "prov";
+    if (D.period.status === "final") return "final";
+    const pm = (D.bp || []).filter(m => m.periodId === D.period.id && m.start);
+    if (!pm.length) return "prov";
+    const now = Date.now();
+    if (!pm.some(m => Date.parse(m.start) <= now)) return "up";
+    return pm.some(m => !m.w) ? "live" : "prov";
+  }
+  const PHASE = { up: ["up", "Upcoming"], live: ["live", "Live"], prov: ["prov", "Provisional · awaiting audit"], final: ["final", "Final"] };
+  const phaseBadge = (s, force) => { const ph = force || (s === "final" ? "final" : periodPhase()), x = PHASE[ph] || PHASE.prov; return `<span class="status ${x[0]}">${x[1]}</span>`; };
   const mono = name => esc((name || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 3).toUpperCase());
   // Scoring-tab opponent codes (e.g. HUNT) → pro team, shown as that team's logo.
   const proSlug = n => String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -227,7 +240,7 @@
           <a class="sidelink tn" href="#${esc(x.id)}">${tname(x)}</a>
           <span class="rec">${x.name && x.ownerName ? esc(x.ownerName) + " · " : ""}${record(x.record)}${stk(x.streak) ? " " + stk(x.streak) : ""}</span>
           ${mp != null && m.status !== "final" ? `<span class="mproj">proj ${pts(mp)}</span>` : ""}${w != null && flag(x) ? `<span class="lead">${flag(x)}</span>` : ""}</div>`; };
-      h += `<section class="board sl" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${statusBadge(m.status)}</div>
+      h += `<section class="board sl" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${phaseBadge(m.status)}</div>
         <div class="mhs">${half(t, mine, pa, pb, "l")}<span class="vs">VS</span>${half(opp, theirs, pb, pa, "r")}</div>
         <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : "Live totals, not a result. Win % is an estimate from each side's 4 starters' season averages (the sheet's forecast). Gold scores still have a series to play."}${same ? " Decided on unrounded score." : ""}</p>
         <button type="button" class="sharebtn" data-share="${esc(t.id)}">Share matchup card</button></section>`;
@@ -272,7 +285,7 @@
           <tbody class="bgrp"><tr><th colspan="4">Bench <span class="sub">not counted</span></th></tr>${(lu.bench || []).map(p => row(p, true)).join("")}</tbody></table>`
           : `<p class="empty">Lineup not in the feed yet.</p>`}
       </article>`; };
-    return `<section class="rosters" aria-labelledby="ro"><div class="mhead"><h2 id="ro">Live rosters</h2>${statusBadge(D.period.status)}</div>
+    return `<section class="rosters" aria-labelledby="ro"><div class="mhead"><h2 id="ro">Live rosters</h2>${phaseBadge(D.period.status)}</div>
       <p class="fine top">${esc(D.period.label)} · live team totals count the 4 starters only. Totals and records come from the sheet. <span class="gold">Gold scores</span> still have a series to play.</p>
       <div class="rgrid">${order.map(card).join("")}</div></section>`;
   }
@@ -355,7 +368,7 @@
     let h = `<header class="ph">${proBadge(base.proTeam, base.proTeamLogo)}<div><h2 class="nm ${r}">${esc(base.player)}</h2>
       <p class="meta"><span class="tag ${r}">${esc(base.role || "Role not set")}</span><span>${esc(base.proTeam || "")}</span>${lu ? `<span>${tname(team(lu.teamId))}${benched ? " · bench" : ""}</span>` : ""}</p></div>
       <button type="button" class="x" data-close aria-label="Close">✕</button></header>`;
-    h += `<div class="ptot"><span>${esc(D.period.label)} score</span><b>${pts(lp ? lp.score : null)}</b>${statusBadge(D.period.status)}</div>`;
+    h += `<div class="ptot"><span>${esc(D.period.label)} score</span><b>${pts(lp ? lp.score : null)}</b>${phaseBadge(D.period.status)}</div>`;
     if (benched) h += `<p class="fine top">Bench: this score doesn't count toward the team total.</p>`;
     if (lp && lp.flag) h += `<p class="pflag">${flagTag(lp.flag, true)} <span class="sub">${esc(lp.flag.source)}${lp.flag.date ? ", " + esc(lp.flag.date) : ""}.${benched ? "" : " Still in this lineup; the owner can swap them before the next lock."}</span></p>`;
     if (bd && bd.modes.length) {
@@ -452,7 +465,7 @@
     h += `<section aria-labelledby="mu"><div class="mhead"><h2 id="mu">${esc(D.period.label)} matchups</h2><span class="sub">Live totals</span></div>${D.matchups.filter(m => m.periodId === D.period.id).map(m => {
       const row = s => { const x = team(s.teamId), ld = m.status === "final" ? m.winnerTeamId === x.id : m.leaderTeamId === x.id;
         return `<span class="r${ld ? " ld" : ""}">${crest(x)}${tname(x)}</span><span class="s">${pts(s.total)}</span>`; };
-      return `<a class="mini" href="#${esc(m.home.teamId)}">${row(m.home)}${row(m.away)}<span style="grid-column:1/-1">${statusBadge(m.status)}</span></a>`;
+      return `<a class="mini" href="#${esc(m.home.teamId)}">${row(m.home)}${row(m.away)}<span style="grid-column:1/-1">${phaseBadge(m.status)}</span></a>`;
     }).join("")}</section>`;
     return h;
   }
@@ -946,7 +959,7 @@
     let h = "";
     if (!t) return `<section class="hero" aria-labelledby="hh"><h2 id="hh">Welcome to ${esc(C.leagueName)}</h2><p class="fine top">Pick your team. This device remembers it, so Home opens on your matchup next time.</p>${pick}</section>` + homeLeague(null);
     const m = matchOf(t.id);
-    h += `<section class="board hero" aria-labelledby="hh"><div class="mhead"><h2 id="hh">${tname(t)}</h2>${m ? statusBadge(m.status) : ""}</div>
+    h += `<section class="board hero" aria-labelledby="hh"><div class="mhead"><h2 id="hh">${tname(t)}</h2>${m ? phaseBadge(m.status) : ""}</div>
       <p class="hsub">${t.ownerName ? esc(t.ownerName) + " · " : ""}${record(t.record)}${stk(t.streak) ? " " + stk(t.streak) : ""} · ${ordinal(t.standing)} place${t.waiver ? ` · waiver #${esc(t.waiver)}` : ""}</p>`;
     if (m) {
       const mine = m.home.teamId === t.id ? m.home : m.away, theirs = m.home.teamId === t.id ? m.away : m.home, o = team(theirs.teamId);
@@ -984,7 +997,7 @@
     const links = [["#rosters", "Rosters"], ["#league", "Standings"], ["#recap", "Weekly recap"], ["#stats", "Player stats"], ["#schedule", "Pro schedule"], ["#lineup", "Set lineup"], ["#trades", "Trades"]].concat(C.movesOn ? [["#moves", "Waivers & pickups"]] : []);
     const rev = (D.trades || []).filter(x => x.status === "Under review");
     return (rev.length ? `<p class="hlock trnote">🤝 ${rev.length} trade${rev.length > 1 ? "s" : ""} under league review. <a href="#trades">See and vote ›</a></p>` : "") + `<section aria-labelledby="hgm"><div class="mhead"><h2 id="hgm">This week</h2><span class="sub">${esc(D.period.label)}</span></div><div class="hgames">${ms.map(row).join("")}</div>
-        <p class="fine">Live totals from the sheet; the highlighted side is the sheet's ${ms.some(x => x.status === "final") ? "winner" : "provisional leader"}.</p></section>
+        <p class="fine">Live totals from the sheet; ${periodPhase() === "up" ? "no pro match has started yet, so totals are not scores." : `the highlighted side is the sheet's ${ms.some(x => x.status === "final") ? "winner" : "provisional leader"}.`}</p></section>
       <section aria-labelledby="htx"><div class="mhead"><h2 id="htx">Recent moves</h2><a class="sub" href="#league">All ›</a></div>${txList(3, me)}</section>
       <section aria-labelledby="hstn"><div class="mhead"><h2 id="hstn">Standings</h2><a class="sub" href="#league">Full table ›</a></div><div class="hsts">${st}</div></section>
       <nav class="hlinks" aria-label="Go to">${links.map(([h, l]) => `<a href="${h}">${l}</a>`).join("")}${C.movesOn ? "" : waiverLink("Waivers")}</nav>`;
@@ -1034,7 +1047,19 @@
     const tab = ["home", "league", "recap", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
     navRender(tab, k);
+    sideView();
     $("#view").innerHTML = tab === "home" ? homeView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+  }
+
+  // Desktop sidebar (shown at 1100px and wider, hidden on phones): standings, waiver order, latest moves. Same finished values as the main column.
+  function sideView() {
+    const el = $("#side"); if (!el || !D) return;
+    const me = myTeam();
+    const st = D.teams.map(x => `<a class="hst${x.id === me ? " mine" : ""}" href="#${esc(x.id)}"><span class="hrk">${esc(x.standing)}</span>${crest(x)}<span class="hn">${tname(x)}</span><span class="wl">${record(x.record)}</span></a>`).join("");
+    const wo = D.teams.filter(x => x.waiver).sort((a, b) => Number(a.waiver) - Number(b.waiver));
+    el.innerHTML = `<section aria-labelledby="sdst"><div class="mhead"><h2 id="sdst">Standings</h2><a class="sub" href="#league">Full table ›</a></div><div class="sdlist">${st}</div></section>`
+      + (wo.length ? `<section aria-labelledby="sdwo"><div class="mhead"><h2 id="sdwo">Waiver order</h2><a class="sub" href="#moves">Moves ›</a></div><ol class="sdwo">${wo.map(x => `<li>${crest(x)}<span>${tname(x)}</span></li>`).join("")}</ol></section>` : "")
+      + `<section aria-labelledby="sdtx"><div class="mhead"><h2 id="sdtx">Recent moves</h2><a class="sub" href="#league">All ›</a></div>${txList(5, me)}</section>`;
   }
 
   // Roster lock countdown: counts to the first match of the next weekend that hasn't started.
@@ -1086,7 +1111,7 @@
     lockbar(); if (!lockTimer) lockTimer = setInterval(lockbar, 1000);
     $("#updated").textContent = "Last updated " + etTime(d.updatedAt);
     $("#period").innerHTML = `<span><b>${esc((C.periodNames || {})[d.period.id] || (d.periodNames || {})[d.period.id] || d.period.label || d.period.id)}</b> · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;
-    $("#pstatus").innerHTML = statusBadge(d.period.status);
+    $("#pstatus").innerHTML = phaseBadge(d.period.status);
     $("#note").textContent = d.source;
   }
 
@@ -1099,6 +1124,16 @@
     if (!note) { note = document.createElement("p"); note.className = "snapshot"; note.setAttribute("role", "note"); $(".periodbar").after(note); }
     note.innerHTML = html;
   }
+  // Seasonal look on/off (kept on this device). Off also stops the snow.
+  (function () {
+    const on = () => localStorage.getItem("fgbf-season") !== "off";
+    try { if (!on()) document.body.classList.remove("xmas"); } catch (e) {}
+    document.addEventListener("click", e => { const b = e.target.closest("#seasonbtn"); if (!b) return;
+      try { localStorage.setItem("fgbf-season", on() ? "off" : "on"); } catch (x) {}
+      const c = C.christmas; document.body.classList.toggle("xmas", on() && !!(c && c.on && (!c.until || Date.now() < Date.parse(c.until))));
+      b.setAttribute("aria-pressed", String(on())); b.textContent = on() ? "Seasonal theme: on" : "Seasonal theme: off"; });
+    window.addEventListener("load", () => { const b = $("#seasonbtn"); if (b) { b.setAttribute("aria-pressed", String(on())); b.textContent = on() ? "Seasonal theme: on" : "Seasonal theme: off"; } });
+  })();
   let started = false;
   function show(d) {
     const y = window.scrollY; paint(d);
