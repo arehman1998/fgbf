@@ -36,8 +36,11 @@ function handleMoves(req) {
   var team = String(req.team || '').toLowerCase();
   var bad = checkPin_(team, req.pin);
   if (bad) return { ok: false, error: bad };
+  // Opening the tab only reads: no script lock (the 15-minute stats run and the 5-minute Discord tick hold it for up to a
+  // minute, and waiting on them made opening slow) and no settling (the 5-minute trigger runs claims and clears waivers).
+  if (String(req.action || '') === 'moves_load') return { ok: true, view: movesView_(movesCtx_(new Date(), true), team) };
   var guard = LockService.getScriptLock();
-  guard.waitLock(25000);
+  guard.waitLock(45000);   // the background stats run can hold the lock for about a minute
   try {
     var now = new Date(), act = String(req.action || ''), ctx = movesCtx_(now, act === 'moves_load');   // opening the tab may use a 45 s old lock check
     settleMoves_(ctx);

@@ -63,7 +63,7 @@ function handleLineup(req) {
     if (lock.locked) return { ok: false, error: lock.reason, lock: lock };
     var picks = (req.starters || []).map(function (v) { return String(v || '').trim(); });
     var guard = LockService.getScriptLock();
-    guard.waitLock(20000);
+    guard.waitLock(45000);   // the background stats run can hold the lock for about a minute
     try {
       var view = readLineup(sh);
       var bad = checkPicks(picks, view.eligible);
