@@ -226,6 +226,8 @@ function toFeed(s) {
     amPlayers: amPlayers,
     // Rosters col U (commissioner's Waivers list); null when the feed script doesn't send it yet.
     waivers: s.waivers == null ? null : s.waivers.map(function (n) { return canon(String(n || '').trim()); }).filter(String),
+    // Lineup Submissions: owner → last save time as the sheet shows it ("Sat Dec 12, 3:10 PM ET"). No picks. null = script not updated yet.
+    lineupSaved: s.lineupSaved == null ? null : s.lineupSaved.reduce(function (o, r) { if (r[0] && r[1]) o[teamId(r[0])] = String(r[1]).trim(); return o; }, {}),
     tradeInbox: Object.keys(s.tradeInbox || {}).reduce(function (o, k) { o[teamId(k)] = Number(s.tradeInbox[k]) || 0; return o; }, {}),
     trades: s.trades == null ? null : s.trades.filter(function (r) { return r[0] && r[2] && r[3]; }).map(function (r) {
       var names = function (v) { return String(v || '').split(',').map(function (x) { return canon(x.trim()); }).filter(String); };
