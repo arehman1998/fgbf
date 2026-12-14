@@ -42,13 +42,14 @@ var DEFAULT_STATIC_URL = 'https://arehman1998.github.io/fgbf/data/static.json';
 var MAX_TRIES = 5, TRY_WINDOW = 21600;  // 5 wrong PINs → that team's form pauses for 6 hours (PINs are only 3 digits).
 
 function doPost(e) {
-  var out;
+  var out, t0 = Date.now(), act = '';
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    var act = String(req.action || '');
+    act = String(req.action || '');
     out = act.indexOf('trade') === 0 ? handleTrade(req) : act.indexOf('moves') === 0 ? handleMoves(req) : handleLineup(req);   // trades: Trades.gs, moves: Moves.gs
   }
   catch (err) { out = { ok: false, error: 'Something went wrong. Try again in a minute.' }; console.error(err); }
+  console.log('doPost ' + (act || '?') + ' ' + (Date.now() - t0) + ' ms');   // Executions log: where the time goes
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -57,8 +58,10 @@ function handleLineup(req) {
   var bad = checkPin_(team, req.pin);
   if (bad) return { ok: false, error: bad };
 
+  // Opening the form reads only short-lived copies (no spreadsheet, no script lock): the lock check and this owner's file.
+  if (req.action !== 'save') return { ok: true, lineup: lineupFor_(team), lock: lockState(new Date(), true) };
   var sh = SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup');
-  var lock = lockState(new Date(), req.action !== 'save');   // opening the form may use a 45 s old lock check; saving never does
+  var lock = lockState(new Date());
   if (req.action === 'save') {
     if (lock.locked) return { ok: false, error: lock.reason, lock: lock };
     var picks = (req.starters || []).map(function (v) { return String(v || '').trim(); });
@@ -75,7 +78,9 @@ function handleLineup(req) {
       SpreadsheetApp.flush();
     } finally { guard.releaseLock(); }
     console.log('Lineup saved for ' + team + ': ' + picks.join(', '));
-    return { ok: true, saved: true, lineup: readLineup(sh), lock: lock };
+    var after = readLineup(sh);
+    snapPut_('lu:' + team, after, new Date(Date.now() + LINEUP_KEEP_MS));
+    return { ok: true, saved: true, lineup: after, lock: lock };
   }
   return { ok: true, lineup: readLineup(sh), lock: lock };
 }
@@ -135,13 +140,48 @@ function checkPicks(picks, eligible) {
   return null;
 }
 
-// cached: reuse the last lock check for up to 45 seconds (only for showing a form; every write recomputes it).
+// cached: reuse the last lock check (only for showing a form; every write recomputes it). A copy is good until the
+// next lock or unlock moment, at most 5.5 minutes; the 5-minute Discord tick refreshes it, so opening is rarely cold.
 function lockState(now, cached) {
-  var cache = CacheService.getScriptCache();
-  if (cached) { var hit = cache.get('fgbf:lock'); if (hit) try { var h = JSON.parse(hit); if (h.at && now - new Date(h.at) < 45000 && !(h.until && now >= new Date(h.until))) return h.lock; } catch (e) {} }
+  if (cached) { var hit = snapGet_('fgbf:lock', now); if (hit) return hit; }
   var out = lockStateFresh_(now);
-  try { if (!out.locked || !out.reason || !/Can't confirm/.test(out.reason)) cache.put('fgbf:lock', JSON.stringify({ at: now.toISOString(), lock: out, until: out.locksAt || null }), 60); } catch (e) {}
+  if (!/Can't confirm/.test(out.reason || '')) {
+    var edge = out.unlocksAt || out.locksAt, until = new Date(now.getTime() + (out.locked && !out.unlocksAt ? 45000 : 330000));
+    if (edge && new Date(edge) < until && new Date(edge) > now) until = new Date(edge);
+    snapPut_('fgbf:lock', out, until);
+  }
   return out;
+}
+
+// ── Short-lived copies of sheet reads (CacheService, script only, never sent to anyone but the owner they belong to) ──
+// Opening a tab after the PIN reads these instead of opening spreadsheets (each open costs seconds). Anything that
+// writes drops the copy it changes; the 5-minute Discord tick refreshes them (warmCaches_).
+var LINEUP_KEEP_MS = 20 * 60000;
+function snapGet_(key, now) {
+  try {
+    var hit = CacheService.getScriptCache().get('snap:' + key); if (!hit) return null;
+    var s = JSON.parse(hit);
+    return s && s.until && new Date(s.until) > (now || new Date()) ? s.data : null;
+  } catch (e) { return null; }
+}
+function snapPut_(key, data, until) {
+  try { CacheService.getScriptCache().put('snap:' + key, JSON.stringify({ until: until.toISOString(), data: data }), 1500); } catch (e) {}
+}
+function snapDrop_(key) { try { CacheService.getScriptCache().remove('snap:' + key); } catch (e) {} }
+
+// An owner's Private Lineup file (defaults, picks, eligible roster), cached up to 20 minutes; saves and moves refresh it.
+function lineupFor_(team) {
+  var hit = snapGet_('lu:' + team); if (hit) return hit;
+  var v = readLineup(SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup'));
+  snapPut_('lu:' + team, v, new Date(Date.now() + LINEUP_KEEP_MS));
+  return v;
+}
+
+// Called by the Discord tick (lock held): keep the lock check fresh and warm up to 3 owners' files that have no copy.
+function warmCaches_() {
+  lockState(new Date());
+  var n = 0;
+  Object.keys(LINEUP_FILES).forEach(function (t) { if (n < 3 && !snapGet_('lu:' + t)) { lineupFor_(t); n++; } });
 }
 
 function lockStateFresh_(now) {
@@ -152,7 +192,7 @@ function lockStateFresh_(now) {
     // Periods from Season Setup (Periods.gs); match times from Breaking Point. Throws → fail closed below.
     var w = periodWindows_(seasonPeriods_(), cachedBp_());
     for (var i = 0; i < w.length; i++) {
-      if (now >= w[i].from && now < w[i].to) return { locked: true, reason: 'Lineups are locked while ' + (w[i].name || w[i].periodId) + ' is being played.' };
+      if (now >= w[i].from && now < w[i].to) return { locked: true, unlocksAt: w[i].to.toISOString(), reason: 'Lineups are locked while ' + (w[i].name || w[i].periodId) + ' is being played.' };
     }
     var next = w.filter(function (x) { return x.from > now; })[0];
     return { locked: false, locksAt: next ? Utilities.formatDate(next.from, TZ, "yyyy-MM-dd'T'HH:mm:ssXXX") : null };

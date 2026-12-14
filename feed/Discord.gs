@@ -68,7 +68,11 @@ function discordTick() {
     var props = PropertiesService.getScriptProperties(), now = new Date(), ctx = null;
     var getCtx = function () { return ctx || (ctx = context_()); };
 
-    // 0. Trades: finish 24-hour reviews and expire old offers (Trades.gs). Never stops the pings below.
+    // 0. Keep the short-lived copies the tabs open from warm (Lineups.gs), so opening a tab after the PIN is instant.
+    // First, so the trade and moves steps below reuse the fresh lock check.
+    try { warmCaches_(); } catch (e) { console.error(e); }
+
+    // 0a. Trades: finish 24-hour reviews and expire old offers (Trades.gs). Never stops the pings below.
     try { tradeTick_(); } catch (e) { console.error(e); }
 
     // 0b. Moves: run waiver claims when the claims window closes, clear expired waivers (Moves.gs).
