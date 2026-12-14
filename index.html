@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FGBF Lineup Center</title>
-<link rel="manifest" href="manifest.webmanifest?v=202612141808">
+<link rel="manifest" href="manifest.webmanifest?v=202612141812">
 <meta name="theme-color" content="#000000">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=202612141808">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=202612141808">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=202612141812">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=202612141812">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FGBF">
@@ -15,7 +15,7 @@
 <meta name="claude:search" content="A mobile Lineup Center for an eight-team Call of Duty fantasy league. Pick a team to see its live matchup, starters and bench with role tags and scores, then switch to league standings or the upcoming match schedule in Eastern Time. Dark broadcast scoreboard style with a waiver button at the top.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=202612141808">
+<link rel="stylesheet" href="css/site.css?v=202612141812">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -24,21 +24,26 @@
   <div id="lock" class="lockbar" aria-live="off"></div>
   <a class="waiver" data-waiver href="#moves">Waiver Claims &amp; Pickups</a>
 </div></header>
-<nav class="tabs" aria-label="Sections"><div class="wrap tabrow">
-  <a href="#home" data-tab="home">Home</a><a href="#ilya" data-tab="team">Matchup</a><a href="#rosters" data-tab="rosters">Rosters</a><a href="#league" data-tab="league">League</a><a href="#recap" data-tab="recap">Recap</a><a href="#stats" data-tab="stats">Stats</a><a href="#schedule" data-tab="schedule">Schedule</a><a href="#lineup" data-tab="lineup">Lineup</a><a href="#trades" data-tab="trades">Trades</a><a href="#moves" data-tab="moves">Moves</a>
-</div></nav>
+<nav class="bnav" aria-label="Sections">
+  <a href="#home" data-grp="home"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+  <a href="#ilya" data-grp="team"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="7" height="14" rx="2"/><rect x="14" y="5" width="7" height="14" rx="2"/></svg><span>Matchup</span></a>
+  <a href="#rosters" data-grp="players"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14.3c2 .8 3.5 2.6 3.5 5.7"/></svg><span>Players</span></a>
+  <a href="#league" data-grp="league"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM5 4h3v3a3 3 0 0 1-3-3zM19 4h-3v3a3 3 0 0 0 3-3zM12 13v4M8 20h8"/></svg><span>League</span></a>
+  <a href="#lineup" data-grp="manage"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13m0 0l-3-3m3 3l-3 3M20 16H7m0 0l3-3m-3 3l3 3"/></svg><span>Manage</span></a>
+</nav>
 <main class="wrap">
+  <div id="subtabs"></div>
   <div id="picker"></div>
   <div id="view" aria-live="polite"></div>
   <footer><p>Scores, records and Provisional/Final status come from the league workbook as finished values; nothing is calculated here. The only things you can do here are set your own lineup, make, answer or veto trades, and make waiver claims and free agent pickups, with your PIN. Every move is checked and applied by the league script.</p><p id="note"></p></footer>
 </main>
 <dialog id="pd" class="psheet" aria-label="Player details"></dialog>
-<script src="js/config.js?v=202612141808"></script>
+<script src="js/config.js?v=202612141812"></script>
 <script>(function (c) { c = c && c.christmas; if (c && c.on && (!c.until || Date.now() < Date.parse(c.until))) document.body.classList.add("xmas"); })(window.FGBF_CONFIG);</script>
-<script src="js/feedmap.js?v=202612141808"></script>
-<script src="js/flags.js?v=202612141808"></script>
-<script src="js/adapter.js?v=202612141808"></script>
-<script src="js/app.js?v=202612141808"></script>
+<script src="js/feedmap.js?v=202612141812"></script>
+<script src="js/flags.js?v=202612141812"></script>
+<script src="js/adapter.js?v=202612141812"></script>
+<script src="js/app.js?v=202612141812"></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>
