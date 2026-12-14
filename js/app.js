@@ -420,6 +420,9 @@
   function txList(n, me) {
     const tx = D.transactions; if (tx == null) return `<p class="empty">The transaction feed starts after the feed script update.</p>`;
     if (!tx.length) return `<p class="empty">No moves logged yet.</p>`;
+    return txListOf(tx, n, me);
+  }
+  function txListOf(tx, n, me) {
     return `<ul class="txl">${tx.slice(0, n).map(x => { const t = team(x.teamId);
       return `<li class="${x.teamId === me ? "mine" : ""}">${t ? crest(t) : ""}<span class="txb"><span class="txh"><b>${t ? tname(t) : esc(x.teamId)}</b><span class="txt">${esc(x.type || "Move")}</span><span class="txd">${esc(x.date)}</span></span>
         ${x.added ? `<span class="txa">+ <span data-player="${esc(x.added)}" class="plink">${esc(x.added)}</span></span>` : ""}${x.dropped ? `<span class="txr">− ${esc(x.dropped)}</span>` : ""}${x.note ? `<span class="txn">${esc(x.note)}</span>` : ""}</span></li>`; }).join("")}</ul>`;
@@ -813,6 +816,27 @@
 
   // Moves: waiver claims and free agent pickups (feed/Moves.gs, commissioner approved 2026-12-14). Same PIN as the lineup form.
   // The script decides the phase and checks every move; this only shows what it sends back.
+  // Waiver order at the top of Moves: 1 = first pick. Public (it's a Standings 2.0 column).
+  function waiverStrip() {
+    const ts = D.teams.filter(t => Number(t.waiver) > 0).sort((a, b) => Number(a.waiver) - Number(b.waiver)), me = myTeam();
+    if (ts.length < 2) return "";
+    return `<div class="wvstrip" aria-label="Waiver order"><span class="sub">Waiver order</span><ol>${ts.map(t => `<li class="${t.id === me ? "mine" : ""}" title="${esc(tname(t))}">${crest(t)}<b>${esc(t.waiver)}</b></li>`).join("")}</ol></div>`;
+  }
+  // Latest moves: everything the league logged in Transactions, with type filters (Sleeper-style feed).
+  const MF = { type: "all", mine: false };
+  function movesFeed() {
+    const tx = D.transactions; if (tx == null) return "";
+    const me = myTeam(), types = ["all", ...new Set(tx.map(x => x.type || "Move"))];
+    const chips = types.map(t => `<button type="button" class="mfchip${MF.type === t ? " on" : ""}" data-mftype="${esc(t)}">${t === "all" ? "All" : esc(t)}</button>`).join("") + (me ? `<button type="button" class="mfchip${MF.mine ? " on" : ""}" data-mfmine="1">Mine</button>` : "");
+    const keep = tx.filter(x => (MF.type === "all" || (x.type || "Move") === MF.type) && (!MF.mine || x.teamId === me));
+    const body = !tx.length ? `<p class="empty">No moves logged yet.</p>` : keep.length ? txListOf(keep, 25, me) : `<p class="empty">Nothing matches.</p>`;
+    return `<h3 class="pm">Latest moves</h3><div class="chips">${chips}</div>${body}`;
+  }
+  document.addEventListener("click", e => {
+    const t = e.target.closest && e.target.closest("[data-mftype],[data-mfmine]"); if (!t) return;
+    if (t.dataset.mftype) MF.type = t.dataset.mftype; else MF.mine = !MF.mine;
+    route();
+  });
   const MV = { team: "", pin: "", view: null, msg: "", err: false, busy: false, add: "", drop: "" };
   const mvOpt = (x, dis) => `<option value="${esc(x.name)}"${x.name === MV.add ? " selected" : ""}${dis ? " disabled" : ""}>${esc(x.name)}${x.role ? " · " + esc(x.role) : ""}${x.avg ? " · " + esc(x.avg) : ""}${x.pro ? " · " + esc(x.pro) : ""}${dis ? " (on waivers)" : ""}</option>`;
   const mvStatus = s => `<span class="trs ${s === "Won" ? "approved" : s === "Lost" ? "vetoed" : ""}">${esc(s)}</span>`;
@@ -820,7 +844,8 @@
     $("#picker").innerHTML = "";
     let h = `<section class="lineup" aria-labelledby="mvh"><div class="mhead"><h2 id="mvh">Waiver claims &amp; pickups</h2><span class="sub">with your lineup PIN</span></div>
       <p class="fine top">When a week goes Final (Monday 12:00 a.m. ET) it's <b>waiver claims only for 24 hours</b>: everyone on no roster is on waivers. List the players you want and who you'd drop, ranked. Your claims are private. They run at the end of the window in waiver order, and a team that wins a claim drops to the back of the order. After that it's <b>free agency</b> until the next lock: first come first served, added right away. Rosters are 6 players, so every add needs a drop, and a dropped player sits on waivers for 24 hours. One AM player per roster. Nothing changes while rosters are locked.</p>`;
-    if (!C.lineupUrl) return h + `<p class="empty">Moves aren't switched on yet.</p></section>`;
+    h += waiverStrip();
+    if (!C.lineupUrl) return h + `<p class="empty">Moves aren't switched on yet.</p>${movesFeed()}</section>`;
     if (!MV.team && !MV.view) MV.team = LU.team || TR.team || myTeam();
     if (!MV.pin) MV.pin = (LU.pin && MV.team === LU.team && LU.pin) || (TR.pin && MV.team === TR.team && TR.pin) || "";
     const opts = D.teams.map(t => `<option value="${esc(t.id)}"${t.id === MV.team ? " selected" : ""}>${tname(t)}</option>`).join("");
@@ -855,10 +880,9 @@
           ${fa && MV.add && MV.drop ? `<p class="fine">This adds <b>${esc(MV.add)}</b> to your roster now and puts <b>${esc(MV.drop)}</b> on waivers for 24 hours. It can't be undone here.</p>` : ""}
           <button type="submit"${!MV.add || !MV.drop || MV.busy ? " disabled" : ""}>${fa ? "Add now" : "Save claim"}</button></form>`;
       }
-      if ((v.waiverOrder || []).length) h += `<h3 class="pm">Waiver order</h3><ol class="mvorder">${v.waiverOrder.map(o => `<li>${esc(o)}</li>`).join("")}</ol>`;
     }
     if (MV.msg) h += `<p class="lumsg ${MV.busy ? "wait" : MV.err ? "err" : "ok"}" role="status">${esc(MV.msg)}</p>`;
-    return h + `</section>`;
+    return h + movesFeed() + `</section>`;
   }
   async function movesCall(body) {
     MV.busy = true; MV.msg = body.action === "moves_load" ? "Opening…" : "Sending…"; MV.err = false; route();
