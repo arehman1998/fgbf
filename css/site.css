@@ -732,6 +732,47 @@ body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .anc{margin-left:auto;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
 .anc.up{color:var(--fin)}.anc.dn{color:light-dark(#b42318,#ff8a80)}
 .anst{margin:4px 0 0;font-size:13px;color:var(--mute)}
+
+/* Header: the big button follows the league calendar; a small Waivers link stays when it points elsewhere (2026-12-14). */
+.wvchip{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 12px;border-radius:12px;background:#ffffff14;border:1px solid #ffffff40;color:#fff;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}
+.wvchip[hidden]{display:none}
+.wvchip:hover{background:#ffffff22}
+.topbtns .waiver{min-width:0;text-align:center;line-height:1.15;padding:0 8px}
+body.xmas .waiver[data-kind=live]::before{content:"\1F3AE"}
+body.xmas .waiver[data-kind=results]::before{content:"\1F3C6"}
+body.xmas .waiver[data-kind=lineup]::before{content:"\1F4CB"}
+@media (max-width:400px){.wvchip{padding:0 9px;font-size:13px}.topbtns{gap:6px}.topbtns .waiver{font-size:14.5px;gap:5px;padding:0 6px}}
+
+/* Moves summary card */
+.wvcard{margin:12px 0;padding:14px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);border-left:5px solid var(--mute)}
+.wvcard.open{border-left-color:var(--fin)}.wvcard.fa{border-left-color:var(--ar)}.wvcard.run{border-left-color:var(--prov)}
+.wvstate{display:flex;align-items:center;gap:8px;margin:0 0 10px;font:700 20px/1.1 "Barlow Condensed",Inter,sans-serif;letter-spacing:.02em;text-transform:uppercase}
+.wvdot{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+.wvcard.open .wvdot{background:var(--fin);box-shadow:0 0 0 4px color-mix(in srgb,var(--fin) 25%,transparent)}
+.wvcard.fa .wvdot{background:var(--ar)}.wvcard.run .wvdot{background:var(--prov)}
+.wvfacts{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:0}
+.wvfacts div{min-width:0}
+.wvfacts dt{font:600 12px Inter,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.wvfacts dd{margin:2px 0 0;font:700 15px/1.25 Inter,sans-serif;color:var(--ink)}
+.wvfacts dd .mute{font-weight:500;color:var(--mute);font-size:14px}
+.wvbtns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.wvbtns button{flex:1 1 140px;min-height:46px;border-radius:12px;font:700 15px Inter,sans-serif;cursor:pointer}
+.wvgo{border:0;background:#c2410c;color:#fff}
+.wvmore{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.wvrules{margin:12px 0 0;padding-left:20px;font-size:14px;line-height:1.45;color:var(--ink)}
+.wvrules li{margin:4px 0}
+
+/* First load with no recent saved copy: placeholder blocks instead of old scores. */
+.skel{padding:8px 0}
+.skel .sk{height:18px;margin:12px 0;border-radius:8px;background:linear-gradient(90deg,var(--panel2) 0%,var(--line) 50%,var(--panel2) 100%);background-size:200% 100%;animation:skel 1.2s linear infinite}
+.skel .sk.big{height:120px}.skel .sk.w60{width:60%}.skel .sk.w80{width:80%}
+.skel p{color:var(--mute);font-size:14px;text-align:center}
+@keyframes skel{from{background-position:200% 0}to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skel .sk{animation:none}}
+.snapshot.saved{background:#ffffff12;border-color:#ffffff30;color:#c8d2dd}
+.snapshot.saved b{color:#fff}
+#updated.loading::after,#updated.loading.busy::after{content:"…";opacity:1}
+.lockbar[hidden]{display:none}
 /* My Team dashboard (Home) */
 .mydash h2 .mylbl{display:block;font:700 11px/1.2 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffc857;margin-bottom:2px}
 .mtiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
