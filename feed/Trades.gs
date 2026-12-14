@@ -101,9 +101,16 @@ function acceptTrade_(ctx, team, id) {
   if (busy.length) return { ok: false, error: busy.join(', ') + ' is already in a trade under review. Try again after it ends.' };
   var ends = new Date(ctx.now.getTime() + REVIEW_HOURS * 3600000);
   setTrade_(ctx, t, { status: 'Under review', accepted: iso_(ctx.now), ends: iso_(ends), vetoes: 0 });
+  // Any other open offer with one of these players is off right away (the player is tied up in this trade).
+  var tied = t.give.concat(t.get).map(key_), dropped = [];
+  ctx.rows.forEach(function (o) {
+    if (o.id !== t.id && o.status === 'Proposed' && o.give.concat(o.get).some(function (p) { return tied.indexOf(key_(p)) >= 0; })) {
+      setTrade_(ctx, o, { status: 'Cancelled', note: 'A player in it is now in ' + t.id + '.' }); dropped.push(o.id);
+    }
+  });
   notify_('🤝 **Trade under review** (' + t.id + '): ' + tradeLine_(t) + '.\nThe other 6 owners have until ' + fmtEt_(ends) +
     ' to veto. ' + VETOES_NEEDED + ' vetoes stop it. Vote with your PIN: ' + SITE_URL + '#trades', true);
-  return { ok: true, msg: 'Accepted. The league has 24 hours to review it (until ' + fmtEt_(ends) + ').' };
+  return { ok: true, msg: 'Accepted. The league has 24 hours to review it (until ' + fmtEt_(ends) + ').' + (dropped.length ? ' Other offers with those players were cancelled: ' + dropped.join(', ') + '.' : '') };
 }
 
 function closeOffer_(ctx, team, id, side, status) {
