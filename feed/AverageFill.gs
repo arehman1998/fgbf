@@ -82,8 +82,8 @@ function averageFill_(dryRun, stats) {
     var sh = ss.getSheetByName(p.id); if (!sh) return;
     var lay = statsLayout_(sh);
     var started = 0;
-    for (var s = 0; s <= 6; s++) {
-      var pa = STATS_MAIN_FIRST_PTS + 10 * s, pb = pa + 5;
+    for (var s = 0; s < STATS_MAX_SERIES; s++) {
+      var pa = statsPts_(2 * s), pb = statsPts_(2 * s + 1);
       var any = lay.teams.some(function (t) {
         return ['HP', 'SnD', 'HJ'].some(function (m) {
           var sec = t.sections[m]; if (!sec) return false;
@@ -101,7 +101,7 @@ function averageFill_(dryRun, stats) {
     var needed = started;
     blocks.forEach(function (blk) {
       var tm = teamMatches(blk);
-      tm.forEach(function (m, i) { if (m.team1 && m.team2 && i < 7 && i + 1 > needed) needed = i + 1; });
+      tm.forEach(function (m, i) { if (m.team1 && m.team2 && i < STATS_MAX_SERIES && i + 1 > needed) needed = i + 1; });
     });
     if (!needed) return;
     var cols = (colsFor[p.id] || []).slice();
@@ -114,7 +114,7 @@ function averageFill_(dryRun, stats) {
     blocks.forEach(function (blk) {
       // Label (period name), opponent logo and win/loss colour for each of this team's series, played or scheduled.
       teamMatches(blk).forEach(function (m, i) {
-        if (i > 6 || i >= cols.length || !m.team1 || !m.team2) return;
+        if (i >= STATS_MAX_SERIES || i >= cols.length || !m.team1 || !m.team2) return;
         var col = cols[i], nm = String(blk.team).toLowerCase();
         var mine = String(m.team1.name).toLowerCase() === nm ? 1 : 2, opp = mine === 1 ? m.team2 : m.team1;
         var emptyAt = function (row) { return (vals[row - 1][col - 1] === '' || vals[row - 1][col - 1] == null) && !forms[row - 1][col - 1]; };
@@ -147,7 +147,7 @@ function averageFill_(dryRun, stats) {
       var team = lay.teams[Number(best)], hp = team.sections.HP, sd = team.sections.SnD, hj = team.sections.HJ;
       if (!hp || !sd || !hj) return;
       for (var s = 0; s < Math.min(started, cols.length); s++) {
-        var col = cols[s], pa = STATS_MAIN_FIRST_PTS + 10 * s, pb = pa + 5;
+        var col = cols[s], pa = statsPts_(2 * s), pb = statsPts_(2 * s + 1);
         var empty = function (row) { return (vals[row - 1][col - 1] === '' || vals[row - 1][col - 1] == null) && !forms[row - 1][col - 1]; };
         var logo = lay.forms[hp.header - 1][pa - 2];
         if (logo && empty(blk.header)) {   // the "Avg" row itself holds each series' opponent logo
