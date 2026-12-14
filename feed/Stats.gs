@@ -35,6 +35,22 @@ var STATS_MAX_COLS = 160;
 // Points column of map block k. Blocks 0–14 are the original layout; 15+ sit to the right of the grand-final area.
 function statsPts_(k) { return k < STATS_MAIN_BLOCKS ? STATS_MAIN_FIRST_PTS + 5 * k : STATS_OV_FIRST_PTS + 5 * (k - STATS_MAIN_BLOCKS); }
 
+// Corrections to an already-Final period: a filled K/D/third-stat cell whose value Breaking Point has since changed.
+function statsAlertChanges_(r) {
+  var props = PropertiesService.getScriptProperties(), by = {};
+  r.writes.forEach(function (w) {
+    if (!props.getProperty('finalDone:' + w.tab) || w.formula || w.val === '' || w.old === '' || w.old == null || typeof w.old === 'string' && w.old.charAt(0) === '=') return;
+    if (isNaN(Number(w.old)) || Number(w.old) === 0 || Number(w.old) === Number(w.val)) return;
+    if (/opponent|logo|count|cleared|removed/.test(w.why)) return;
+    (by[w.tab] = by[w.tab] || []).push(w.why + ': ' + w.old + ' → ' + w.val);
+  });
+  Object.keys(by).forEach(function (tab) {
+    var l = by[tab];
+    post_('✏️ **Breaking Point corrected ' + l.length + ' stat' + (l.length === 1 ? '' : 's') + ' in ' + tab + ' after it went Final.** The sheet and site already have the new numbers; results follow the formulas.\n' +
+      l.slice(0, 8).map(function (x) { return '• ' + x; }).join('\n') + (l.length > 8 ? '\n…and ' + (l.length - 8) + ' more' : ''), false);
+  });
+}
+
 function previewStats() { var r = runStats_(true); logStats_(r); return r.writes.length; }
 function refreshStats() {
   var guard = LockService.getScriptLock();
@@ -43,6 +59,8 @@ function refreshStats() {
     // Lineups first (LineupLock.gs): a period that just locked gets its starters before any stats land.
     try { if (typeof lineupLock_ === 'function') lineupLock_(false); } catch (e) { console.error('lineup lock: ' + e); }
     var r = runStats_(false); logStats_(r); writeStatsReport_(r);
+    // A number Breaking Point changed after the week went Final: tell Discord (no ping). The sheet already took the new number.
+    try { statsAlertChanges_(r); } catch (e) { console.error('change alert: ' + e); }
     // average2.0 (AverageFill.gs): add series columns + per-player formulas for series that have started.
     try { if (typeof averageFill_ === 'function') averageFill_(false, r); } catch (e) { console.error('average2.0: ' + e); }
     // Weekly audit (Audit.gs): Final + handoff once a period's window has ended.
