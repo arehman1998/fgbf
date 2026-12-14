@@ -886,3 +886,50 @@ body.xmas .waiver[data-kind=lineup]::before{content:"\1F4CB"}
 .hst.in{box-shadow:inset 3px 0 0 #22c55e}
 .hst .hrk .mv{font-size:9px;margin-left:1px}
 .hst{grid-template-columns:minmax(16px,auto) 22px minmax(0,1fr) auto}
+/* League history (History sub-tab) */
+.jump{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:4px}
+.jump a{flex:none;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px Inter,sans-serif;text-decoration:none;min-height:32px;display:inline-flex;align-items:center}
+#hpast-s,#hrec-s,#hriv-s,#hdr-s{scroll-margin-top:70px}
+ul.champs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.champs li{display:grid;grid-template-columns:52px 1fr;gap:2px 10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px}
+ul.champs .yr{grid-row:span 3;font:700 22px "Barlow Condensed",Inter,sans-serif}
+ul.champs .ch,ul.champs .ru{display:flex;align-items:center;gap:4px 6px;font-weight:600;flex-wrap:wrap}
+ul.champs .ru{font-weight:500;font-size:13px;color:var(--mute)}
+ul.champs .crest{width:22px;height:22px;font-size:9px}
+ul.champs .as{font-size:12px;color:var(--mute)}
+details.pastst,details.dteam{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--panel2)}
+details.pastst summary,details.dteam summary{cursor:pointer;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:32px}
+details.dteam summary .crest{width:24px;height:24px;font-size:9px}
+details .as{font-size:12px;color:var(--mute);font-weight:500}
+.rpick{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:4px 0 10px;padding-bottom:2px}
+.rpick button{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;padding:4px 10px 4px 4px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:36px}
+.rpick button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#fff}
+.rpick .crest{width:26px;height:26px;font-size:9px}
+ul.rivals{list-style:none;margin:0;padding:0}
+ul.rivals li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line)}
+ul.rivals li:first-child{border-top:0}
+.rvt{display:flex;align-items:center;gap:8px;font-weight:600;min-width:0}
+.rvt .crest{width:26px;height:26px;font-size:9px}
+.rvr{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.rvr b{font:700 20px "Barlow Condensed",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.rvr b.up{color:var(--fin)}.rvr b.dn{color:light-dark(#b42318,#ff8a80)}
+.rvr .as,.rvl{font-size:12px;color:var(--mute)}
+.rvl{grid-column:1/-1;font-variant-numeric:tabular-nums}
+table.dt{width:100%;margin-top:6px}
+table.dt th,table.dt td{padding-left:3px;padding-right:3px}
+table.dt td{font-size:13.5px}
+table.dt td .plink{font-weight:600}
+table.dt .pro{width:24px;height:24px}
+table.dt .tag{margin-left:6px}
+table.dt .pk{white-space:nowrap;font-size:12px;color:var(--mute)}
+table.dt td.up{color:var(--fin);font-weight:700}table.dt td.dn{color:light-dark(#b42318,#ff8a80);font-weight:700}
+table.dt .now{display:block;font-size:11.5px;color:var(--mute)}
+li.aw .tag{font-size:10.5px}
+table.dt td .plink{display:flex}
+table.dt .tag{display:inline-block;margin:3px 0 0;white-space:nowrap}
+ul.poff{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+ul.poff li{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13.5px}
+ul.poff .crest{width:20px;height:20px;font-size:8px}
+ul.poff b{margin-left:auto;font-variant-numeric:tabular-nums}
+ul.poff .v{color:var(--mute);font-size:12px}
+details.pastst tr.in td{background:light-dark(#eef8f0,#13261a)}

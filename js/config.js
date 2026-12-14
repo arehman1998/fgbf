@@ -9,6 +9,11 @@ window.FGBF_CONFIG = {
   snapshotUrl: "data/sample.json",
   // Things the workbook doesn't hold: crest colours, exact match times, period dates.
   staticUrl: "data/static.json",
+  // Past seasons (champions, final standings, all-time records, lifetime head-to-head): typed from what the commissioner gives.
+  historyUrl: "data/history.json",
+  // Owner names used on the Draft tab that differ from the league's owner names (lowercase → team id).
+  // "Han" holds Roho's slot: every pick in that column (Mercules, Abezy, Drazah, Envoy, Owake, Gwinn) is on Roho's roster.
+  draftOwners: { han: "roho" },
   // How often an open page checks the feed for new scores (seconds). The page also checks whenever it comes back to the
   // screen. The feed answers at once with its kept copy and re-reads the sheet when that copy is over a minute old.
   refreshSeconds: 60,
