@@ -27,6 +27,7 @@ var SITE_URL = 'https://arehman1998.github.io/fgbf/';
 var REMIND_MINUTES = 60;          // ping this long before the lock
 var CHECK_EVERY_MINUTES = 30;     // how often the series-left check opens the workbook
 var WAIVER_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdEJeuL7N28hD7y1DkRXkGt2NRun-xk6cdEVprTL2dB3OFyYg/viewform';
+var HEADS_UP = false;             // "no series left" heads-up: off for now (commissioner, 2026-12-14)
 var FA_PING_HOURS = 12;           // free-agency ping is sent within this many hours after claims close
 
 // ── Run these from the editor ──────────────────────────────────────────────
@@ -77,7 +78,7 @@ function discordTick() {
       var lines = ['⏰ **Rosters lock in about 1 hour**: ' + periodName_(getCtx(), l.periodId) + ', ' + fmt_(l.at) + '.',
                    'First match: ' + (l.first || 'TBD') + '.',
                    'Set your 4 starters: ' + SITE_URL + '#lineup'];
-      var dead = deadStarters_(getCtx());
+      var dead = HEADS_UP ? deadStarters_(getCtx()) : null;
       if (dead && dead.length) {
         lines.push('', '⚠️ Starters with no series left this period:');
         dead.forEach(function (d) { lines.push('• ' + d.owner + ': ' + d.player + ' (' + d.pro + ')'); });
@@ -95,7 +96,7 @@ function discordTick() {
     var last = Number(props.getProperty('dc:lastCheck') || 0);
     if (now.getTime() - last >= CHECK_EVERY_MINUTES * 60000) {
       props.setProperty('dc:lastCheck', String(now.getTime()));
-      var dead2 = deadStarters_(getCtx()) || [];
+      var dead2 = HEADS_UP ? (deadStarters_(getCtx()) || []) : [];
       var fresh = dead2.filter(function (d) { return !props.getProperty('dc:out:' + d.periodId + ':' + d.owner + ':' + d.player); });
       if (fresh.length) {
         // Short: one line per owner, and only those owners are pinged (commissioner, 2026-12-14).
