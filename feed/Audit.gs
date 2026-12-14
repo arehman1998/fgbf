@@ -9,7 +9,8 @@
  *   2. Auto-sub: a starter who played no maps in the period is swapped for the owner's higher-scoring bench
  *      player who did play (name + score link in the scoring tab), and the owner is told on Discord.
  *      If no bench player played, the starter stays and scores 0.
- *   3. Marks the week Final in Standings 2.0 (column S of the week's first row), sets the period's Season Setup
+ *   3. Marks the week Final in Standings 2.0 (column S of the week's first row), re-orders the League table by its
+ *      Rank column (Standings.gs), sets the period's Season Setup
  *      status to Complete and the next period's to Active, and points Lineup Center at the next tab.
  *   4. Posts the week's results to Discord, plus roster warnings (more than one AM, or none).
  * Corrections after Final still flow in through the stats fill, and records follow (sheet formulas).
@@ -125,6 +126,7 @@ function auditPeriod_(periods, w, stats, dryRun) {
   st2.getRange(first, 19).setValue('Final');
   auditHandoff_(ss, periods, pid);
   SpreadsheetApp.flush();
+  try { r.league = rankLeague_(ss); } catch (e) { console.error(e); }   // Standings.gs: League table in Rank order
   r.results = st2.getRange(first, 13, r.results.length, 8).getDisplayValues()
     .map(function (x) { return { owner: x[2], opp: x[3], pts: x[4], against: x[5], result: x[7] }; });
   return r;
