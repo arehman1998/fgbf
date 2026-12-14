@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FGBF Lineup Center</title>
-<link rel="manifest" href="manifest.webmanifest?v=202612142130">
+<link rel="manifest" href="manifest.webmanifest?v=202612142200">
 <meta name="theme-color" content="#000000">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=202612142130">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=202612142130">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=202612142200">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=202612142200">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FGBF">
@@ -15,14 +15,14 @@
 <meta name="claude:search" content="A mobile Lineup Center for an eight-team Call of Duty fantasy league. Pick a team to see its live matchup, starters and bench with role tags and scores, then switch to league standings or the upcoming match schedule in Eastern Time. Dark broadcast scoreboard style with a waiver button at the top.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=202612142130">
+<link rel="stylesheet" href="css/site.css?v=202612142200">
 </head>
 <body>
 <header class="top"><div class="wrap">
   <div class="brand"><h1 id="league">FGBF 2027</h1><span id="updated" role="button" tabindex="0" title="Tap to refresh">Loading…</span></div>
   <div class="periodbar"><span id="period"></span><span id="pstatus"></span></div>
-  <div id="lock" class="lockbar" aria-live="off"></div>
-  <div class="topbtns"><a class="waiver" data-waiver href="#moves">Waiver Claims &amp; Pickups</a><a id="discord" class="dcbtn" href="#" target="_blank" rel="noopener" hidden aria-label="League Discord (opens Discord)"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.8 15.8 0 0 0-5.8 0l-.5-1a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7zM8.7 14.7c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1zm6.6 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1z"/></svg><span>Discord</span></a></div>
+  <div id="lock" class="lockbar" aria-live="off" hidden></div>
+  <div class="topbtns"><a id="cta" class="waiver" href="#moves">Waiver Claims &amp; Pickups</a><a id="wvlink" class="wvchip" data-waiver href="#moves" hidden>Waivers</a><a id="discord" class="dcbtn" href="#" target="_blank" rel="noopener" hidden aria-label="League Discord (opens Discord)"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.8 15.8 0 0 0-5.8 0l-.5-1a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7zM8.7 14.7c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1zm6.6 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1z"/></svg><span>Discord</span></a></div>
 </div></header>
 <nav class="bnav" aria-label="Sections">
   <a href="#home" data-grp="home"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
@@ -39,12 +39,12 @@
   <footer><p>Scores, records and Provisional/Final status come from the league workbook as finished values; nothing is calculated here. The only things you can do here are set your own lineup, make, answer or veto trades, and make waiver claims and free agent pickups, with your PIN. Every move is checked and applied by the league script.</p><p id="note"></p><p><button type="button" id="seasonbtn" class="linkbtn">Seasonal theme</button></p></footer>
 </main>
 <dialog id="pd" class="psheet" aria-label="Player details"></dialog>
-<script src="js/config.js?v=202612142130"></script>
+<script src="js/config.js?v=202612142200"></script>
 <script>(function (c) { c = c && c.christmas; if (c && c.on && (!c.until || Date.now() < Date.parse(c.until))) document.body.classList.add("xmas"); })(window.FGBF_CONFIG);</script>
-<script src="js/feedmap.js?v=202612142130"></script>
-<script src="js/flags.js?v=202612142130"></script>
-<script src="js/adapter.js?v=202612142130"></script>
-<script src="js/app.js?v=202612142130"></script>
+<script src="js/feedmap.js?v=202612142200"></script>
+<script src="js/flags.js?v=202612142200"></script>
+<script src="js/adapter.js?v=202612142200"></script>
+<script src="js/app.js?v=202612142200"></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>
