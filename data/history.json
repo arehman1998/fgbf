@@ -1,0 +1,11 @@
+{
+ "_note": "Past FGBF seasons, typed from what the commissioner gives. Nothing here is calculated by the site. Leave a list empty until the commissioner supplies it.",
+ "_format": {
+  "seasons": "{ year, champion: owner, runnerUp: owner, standings: [{ owner, finish, w, l, t, pf, pa }], note }",
+  "records": "{ label, value, owner, season, week, note }: all-time records from past seasons, as the commissioner states them",
+  "h2h": "{ a: owner, b: owner, aWins, bWins, ties, through: year }: lifetime head-to-head BEFORE this season"
+ },
+ "seasons": [],
+ "records": [],
+ "h2h": []
+}

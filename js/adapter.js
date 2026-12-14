@@ -124,6 +124,8 @@ window.FGBF_ADAPTER = (() => {
       if (d) { d.transfers = feed && feed.raw && Array.isArray(feed.raw.transfers) ? feed.raw.transfers : (st.transfers || []);
                d.playerStatus = (feed && feed.raw && feed.raw.playerStatus) || []; }
       if (d) liveSeriesLeft(d);
+      // Draft board: from the feed once Code.gs sends it, else the copy in static.json (same raw rows).
+      if (d && window.FGBF_DRAFT) d.draft = window.FGBF_DRAFT(feed && feed.raw && Array.isArray(feed.raw.draft) && feed.raw.draft.length ? feed.raw.draft : st.draft);
       const errs = validate(d);
       if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
       d = merge(d, st);
@@ -138,7 +140,7 @@ window.FGBF_ADAPTER = (() => {
       teams: d.teams.slice(), // keep Standings 2.0 order
       matchups: d.matchups || [], lineups: d.lineups || [],
       periodNames: d.periodNames || {}, proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || [], transactions: d.transactions || null,
-      trades: d.trades || null, tradeInbox: d.tradeInbox || {}, amPlayers: d.amPlayers || null, waivers: d.waivers || null, periods, transfers: d.transfers || [], playerStatus: d.playerStatus || []
+      draft: d.draft || null, trades: d.trades || null, tradeInbox: d.tradeInbox || {}, amPlayers: d.amPlayers || null, waivers: d.waivers || null, periods, transfers: d.transfers || [], playerStatus: d.playerStatus || []
     };
   }
   return { load };
