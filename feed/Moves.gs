@@ -38,12 +38,13 @@ function handleMoves(req) {
   if (bad) return { ok: false, error: bad };
   // Opening the tab only reads: no script lock (the 15-minute stats run and the 5-minute Discord tick hold it for up to a
   // minute, and waiting on them made opening slow) and no settling (the 5-minute trigger runs claims and clears waivers).
-  if (String(req.action || '') === 'moves_load') return { ok: true, view: movesView_(movesCtx_(new Date(), true), team) };
+  if (String(req.action || '') === 'moves_load') return { ok: true, view: movesView_(movesCtxCached_(new Date()), team) };
   var guard = LockService.getScriptLock();
   guard.waitLock(45000);   // the background stats run can hold the lock for about a minute
   try {
-    var now = new Date(), act = String(req.action || ''), ctx = movesCtx_(now, act === 'moves_load');   // opening the tab may use a 45 s old lock check
+    var now = new Date(), act = String(req.action || ''), ctx = movesCtx_(now);
     settleMoves_(ctx);
+    snapDrop_('moves:snap');   // any write changes what the tab shows; the next open rebuilds it
     var out;
     if (act === 'moves_claim') out = enterClaim_(ctx, team, req);
     else if (act === 'moves_cancel') out = cancelClaim_(ctx, team, req.id);
@@ -52,10 +53,10 @@ function handleMoves(req) {
     else if (act === 'moves_setdrop') out = setDrop_(ctx, team, req.id, req.drop);
     else out = { ok: true };
     SpreadsheetApp.flush();
-    var fresh = act !== 'moves_load';   // a read changes nothing, so reuse what was just read; after a write read it again
-    if (!out.ok) { out.view = movesView_(fresh ? movesCtx_(now) : ctx, team); return out; }
+    snapDrop_('moves:snap');
+    if (!out.ok) { out.view = movesView_(movesCtx_(now), team); return out; }
     if (out.changed) CacheService.getScriptCache().remove('raw:n');   // public feed rebuilds on its next read
-    out.view = movesView_(fresh ? movesCtx_(now) : ctx, team);
+    out.view = movesView_(movesCtx_(now), team);
     return out;
   } finally { guard.releaseLock(); }
 }
@@ -64,7 +65,32 @@ function handleMoves(req) {
 function movesTick_() {
   var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
   if (!ss.getSheetByName(CLAIMS_TAB)) return;
-  settleMoves_(movesCtx_(new Date()));
+  var now = new Date(), ctx = movesCtx_(now, true);   // the tick just refreshed the lock check
+  settleMoves_(ctx);
+  movesSnapPut_(ctx, now);   // what the Moves tab opens from
+}
+
+// Opening the Moves tab: phase, rosters, waivers, claims, player list and waiver order from a copy (rebuilt after any
+// move or claim, and by the 5-minute tick). It's good until the next phase change, at most 5.5 minutes. Claims in it
+// stay private: movesView_ only returns the asking owner's.
+function movesSnapPut_(ctx, now) {
+  var p = ctx.phase, k = p.kind;
+  if (k === 'unknown') return;   // failed closed: never keep it
+  var until = new Date(now.getTime() + (k === 'running' || (k === 'locked' && !p.changeAt) ? 60000 : 330000));
+  [p.changeAt, p.claimsFrom, p.claimsTo, p.lockAt].forEach(function (d) { d = d && new Date(d); if (d && d > now && d < until) until = d; });
+  snapPut_('moves:snap', { rows: ctx.rows, phase: p, rosters: ctx.rosters, waivers: ctx.waivers,
+    pool: k === 'claims' || k === 'fa' ? ctx.pool : [], order: waiverOrder_(ctx.ss) }, until);
+}
+function movesCtxCached_(now) {
+  var s = snapGet_('moves:snap', now);
+  if (!s) {
+    var c = movesCtx_(now, true); movesSnapPut_(c, now);
+    s = { rows: c.rows, phase: c.phase, rosters: c.rosters, waivers: c.waivers, pool: (c.phase.kind === 'claims' || c.phase.kind === 'fa') ? c.pool : [], order: waiverOrder_(c.ss) };
+  }
+  s.rows.forEach(function (r) { r.entered = when_(r.entered); r.processed = when_(r.processed); r.until = when_(r.until); });   // dates were stored as text
+  ['claimsFrom', 'claimsTo', 'lockAt', 'changeAt'].forEach(function (k) { if (s.phase[k]) s.phase[k] = when_(s.phase[k]); });
+  s.now = now;
+  return s;
 }
 
 // Run from the editor: shows the phase, the waiver order and what the claim run would do, without writing.
@@ -91,7 +117,7 @@ function formClaimsDone() {
 function movesPhase_(now, cached) {
   try {
     var lock = lockState(now, cached);   // Lineups.gs: Lineup Center 🔒 banner or a period being played. Fails closed.
-    if (lock.locked) return { kind: 'locked', reason: lock.reason.replace(/^Lineups are locked/, 'Rosters are locked') };
+    if (lock.locked) return { kind: 'locked', changeAt: lock.unlocksAt || null, reason: lock.reason.replace(/^Lineups are locked/, 'Rosters are locked') };
     var periods = seasonPeriods_(), w = periodWindows_(periods, cachedBp_());
     var prev = w.filter(function (x) { return x.to <= now; }).pop(), next = w.filter(function (x) { return x.from > now; })[0];
     var lockAt = next ? next.from : null;
@@ -320,6 +346,7 @@ function applyMove_(ctx, team, add, drop, type) {
   try {
     var sh = SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup'), v = sh.getRange('B7:D12').getDisplayValues();
     v.forEach(function (r, ri) { r.forEach(function (x, ci) { if (x && key_(x) === key_(drop)) sh.getRange(7 + ri, 2 + ci).setValue(add); }); });
+    snapDrop_('lu:' + team);   // the Lineup and Trades tabs re-read this owner's file
   } catch (e) { console.error(e); notify_('⚠️ Moves: could not update ' + owner + "'s Private Lineup (" + drop + ' → ' + add + '). Fix it by hand.', false); }
   // Saved lineup (Lineup Submissions): same swap in the owner's row.
   var subs = ctx.ss.getSheetByName(SUBMISSIONS_TAB);
@@ -446,7 +473,7 @@ function movesSwaps_(ss, owner) {
 
 function movesView_(ctx, team) {
   var p = ctx.phase, ts = function (d) { return d ? iso_(d) : null; };
-  var order = waiverOrder_(ctx.ss);
+  var order = ctx.order || waiverOrder_(ctx.ss);
   var mine = ctx.rows.filter(function (c) { return c.team === team && c.period === p.periodId && c.id.charAt(0) === 'W' && c.status !== 'Cancelled'; })
     .sort(function (a, b) { return (a.status === 'Pending' ? 0 : 1) - (b.status === 'Pending' ? 0 : 1) || a.rank - b.rank; })
     .map(function (c) { return { id: c.id, rank: c.rank, add: c.add, drop: c.drop, status: c.status, note: c.note || null }; });

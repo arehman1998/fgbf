@@ -42,14 +42,11 @@ function handleTrade(req) {
 
   // Opening the tab only reads: no script lock (the 15-minute stats run and the 5-minute Discord tick hold it for up to a
   // minute, and waiting on them made opening slow) and no settling (the 5-minute trigger does that).
-  if (String(req.action || '') === 'trade_load') {
-    var rctx = tradeCtx_(new Date(), true);
-    return { ok: true, view: tradeView_(rctx, team) };
-  }
+  if (String(req.action || '') === 'trade_load') return { ok: true, view: tradeView_(tradeCtxCached_(new Date()), team) };
   var guard = LockService.getScriptLock();
   guard.waitLock(45000);   // the background stats run can hold the lock for about a minute
   try {
-    var now = new Date(), act = String(req.action || ''), ctx = tradeCtx_(now, act === 'trade_load');   // opening the tab may use a 45 s old lock check
+    var now = new Date(), act = String(req.action || ''), ctx = tradeCtx_(now);
     settleTrades_(ctx);
     var out;
     if (act === 'trade_propose') out = proposeTrade_(ctx, team, req);
@@ -59,9 +56,10 @@ function handleTrade(req) {
     else if (act === 'trade_veto') out = vetoTrade_(ctx, team, req.id);
     else out = { ok: true };
     SpreadsheetApp.flush();
+    snapDrop_('trade:snap');   // the next open rebuilds it
     if (!out.ok) return out;
-    if (act !== 'trade_load') CacheService.getScriptCache().remove('raw:n');   // public feed shows the change on its next read
-    out.view = tradeView_(act === 'trade_load' ? ctx : tradeCtx_(now), team);   // a read changes nothing, so reuse what was just read
+    CacheService.getScriptCache().remove('raw:n');   // public feed shows the change on its next read
+    out.view = tradeView_(tradeCtx_(now), team);
     return out;
   } finally { guard.releaseLock(); }
 }
@@ -157,7 +155,26 @@ function settleTrades_(ctx) {
 function tradeTick_() {
   var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
   if (!ss.getSheetByName(TRADES_TAB)) return;
-  settleTrades_(tradeCtx_(new Date()));
+  var now = new Date(), ctx = tradeCtx_(now, true);   // the tick just refreshed the lock check
+  settleTrades_(ctx);
+  tradeSnapPut_(ctx, now);   // what the Trades tab opens from
+}
+
+// Opening the Trades tab: the trade rows, window and eliminated teams from a copy (rebuilt after any trade action, and by
+// the 5-minute tick), the owner's roster from the cached Private Lineup.
+function tradeSnapPut_(ctx, now) {
+  var w = ctx.window || {}, until = new Date(now.getTime() + (w.known ? 330000 : 30000));
+  [w.lockAt, w.cutoff].forEach(function (d) { if (d && d > now && d < until) until = d; });
+  snapPut_('trade:snap', { rows: ctx.rows, window: w, elim: ctx.elim }, until);
+}
+function tradeCtxCached_(now) {
+  var s = snapGet_('trade:snap', now);
+  if (!s) { var c = tradeCtx_(now, true); tradeSnapPut_(c, now); s = { rows: c.rows, window: c.window, elim: c.elim }; }
+  s.rows.forEach(function (t) { t.proposed = when_(t.proposed); t.ends = when_(t.ends); });   // dates were stored as text
+  ['lockAt', 'cutoff'].forEach(function (k) { if (s.window[k]) s.window[k] = when_(s.window[k]); });
+  s.now = now;
+  s.rosterOf = function (team) { return lineupFor_(team).eligible; };
+  return s;
 }
 
 // ── What the owner sees after their PIN ────────────────────────────────────
@@ -194,7 +211,7 @@ function tradeCtx_(now, cached) {
   var rosters = {};
   var ctx = { now: now, ss: ss, tab: tab, rows: rows, window: tradeWindow_(now, cached), elim: eliminated_(ss),
     rosterOf: function (team) {
-      if (!rosters[team]) rosters[team] = readLineup(SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup')).eligible;
+      if (!rosters[team]) rosters[team] = readLineup(SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup')).eligible;   // writes always read the file itself
       return rosters[team];
     } };
   return ctx;
