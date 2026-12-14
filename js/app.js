@@ -959,12 +959,22 @@
       <nav class="hlinks" aria-label="Go to">${links.map(([h, l]) => `<a href="${h}">${l}</a>`).join("")}${C.movesOn ? "" : waiverLink("Waivers")}</nav>`;
   }
 
+  // Red number on the Trades tab: open offers sent to my team (from the PIN view when it is open, else the feed's count).
+  function tradeBadge() {
+    const a = $('.tabs a[data-tab=trades]'); if (!a) return;
+    const me = myTeam(), n = !me ? 0 : TR.view && TR.team === me ? (TR.view.offers || []).filter(x => x.to === me && !x.saving).length : (D.tradeInbox || {})[me] || 0;
+    let b = a.querySelector(".tbadge");
+    if (!n) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("span"); b.className = "tbadge"; a.appendChild(b); }
+    b.textContent = n > 9 ? "9+" : n; a.setAttribute("aria-label", `Trades, ${n} offer${n > 1 ? "s" : ""} waiting`);
+  }
   function route() {
     const k = location.hash.slice(1) || "home";
     const tab = ["home", "league", "recap", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
     document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
     $('.tabs a[data-tab=team]').href = "#" + (tab === "team" && team(k) ? k : myTeam() || D.teams[0].id);
+    tradeBadge();
     $("#view").innerHTML = tab === "home" ? homeView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
   }
 

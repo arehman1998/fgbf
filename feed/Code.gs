@@ -72,6 +72,8 @@ function buildRaw() {
   // Only the block tag rows' formulas (they name the pro team / opponent); nothing else.
   var avgForms = avgVals.map(function (r, i) { return String(r[2] || '').trim().toLowerCase() === 'avg' ? allForms[i] : []; });
 
+  var tradeRows = read('Trade Proposals', 2, 1, 299, 12);
+
   return {
     schema: 2,
     raw: {
@@ -91,8 +93,10 @@ function buildRaw() {
       bp: feedBp_(),
       transactions: read('Transactions', 2, 1, 299, 6),
       // Trades (approved 2026-12-11): only rows the whole league may see. Offers not yet accepted stay private.
-      trades: read('Trade Proposals', 2, 1, 299, 12).filter(function (r) { return TRADE_PUBLIC.indexOf(String(r[6] || '').trim()) >= 0; })
+      trades: tradeRows.filter(function (r) { return TRADE_PUBLIC.indexOf(String(r[6] || '').trim()) >= 0; })
         .map(function (r) { return [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10]]; }),
+      // Only a number per owner (open offers sent to them), for the red badge on the Trades tab. No players, no senders.
+      tradeInbox: tradeRows.reduce(function (o, r) { if (String(r[6] || '').trim() === 'Proposed' && r[3]) o[String(r[3]).trim()] = (o[String(r[3]).trim()] || 0) + 1; return o; }, {}),
       // Pro roster news (Roster.gs): Breaking Point transfers since TRANSFERS_SINCE, and the commissioner's optional
       // "Player Status" tab (Player | Status | Note | Updated). The site flags rostered players from these.
       transfers: cachedTransfers_(),
