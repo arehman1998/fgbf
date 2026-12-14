@@ -40,8 +40,14 @@ function handleTrade(req) {
   var bad = checkPin_(team, req.pin);
   if (bad) return { ok: false, error: bad };
 
+  // Opening the tab only reads: no script lock (the 15-minute stats run and the 5-minute Discord tick hold it for up to a
+  // minute, and waiting on them made opening slow) and no settling (the 5-minute trigger does that).
+  if (String(req.action || '') === 'trade_load') {
+    var rctx = tradeCtx_(new Date(), true);
+    return { ok: true, view: tradeView_(rctx, team) };
+  }
   var guard = LockService.getScriptLock();
-  guard.waitLock(20000);
+  guard.waitLock(45000);   // the background stats run can hold the lock for about a minute
   try {
     var now = new Date(), act = String(req.action || ''), ctx = tradeCtx_(now, act === 'trade_load');   // opening the tab may use a 45 s old lock check
     settleTrades_(ctx);
