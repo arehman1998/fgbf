@@ -595,3 +595,5 @@ body.xmas::after{top:-300px;height:calc(100vh + 300px);opacity:.6;background-siz
 @keyframes xs1{to{transform:translateY(400px)}}
 @keyframes xs2{to{transform:translateY(300px)}}
 @media (prefers-reduced-motion:reduce){body.xmas::before,body.xmas::after{display:none}body.xmas header.top::before,body.xmas header.top::after{animation:none;opacity:1}}
+
+.tabs a{position:relative}.tbadge{position:absolute;top:2px;right:calc(50% - 26px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#e5253d;color:#fff;font-size:11px;font-weight:700;line-height:17px;text-align:center;box-shadow:0 0 0 2px #0a0e14}
