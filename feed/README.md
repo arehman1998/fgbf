@@ -112,6 +112,13 @@ Statuses: Proposed (private to the two owners, never in the feed) → Declined /
 
 Install: add `Trades.gs` to the Apps Script project, paste the new `Lineups.gs`, `Code.gs` and `Discord.gs`, Save, then Deploy → Manage deployments → pencil → New version (same /exec URL). No new properties or triggers.
 
+## Trade analyzer (`Trades.gs` + `Code.gs`, Dec 14, 2026)
+
+`GET <feed>/exec?trade=1&a=<team>&b=<team>&give=Name,Name&get=Name,Name` returns each team's best 4 of 6 by the
+sheet's 2.0 Avg before and after the trade (commissioner chose this method). Read-only and public: it uses the feed's
+kept copy of Lineup Center (already public), never PINs, offers, claims or Private Lineups, and writes nothing. The site
+shows the numbers as an estimate, never a score.
+
 ## Moves: waiver claims and free agents (`Moves.gs`, Dec 14, 2026)
 
 Replaces the Google waiver form (commissioner approved, 2026-12-14). Full design and rules: [MOVES.md](MOVES.md).
