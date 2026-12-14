@@ -130,7 +130,7 @@
       <span class="tag ${r}">${esc(p.role || "No role")}</span>${typeof p.avg === "number" ? `<span class="proj">proj ${pts(p.avg)}</span>` : `<span class="proj"></span>`}${oppStrip(p)}</div>`;
   }
   // Roster-news tag: "Benched", "Dropped", … with the full reason on hover and in the player sheet.
-  const FLAGWORD = { benched: "Benched", dropped: "Dropped", sub: "Sub", moved: "Moved", dnq: "Didn't qualify" };
+  const FLAGWORD = { benched: "Benched", dropped: "Dropped", sub: "Sub", moved: "Moved", dnq: "Didn't qualify", elim: "Knocked out" };
   const flagTag = (f, long) => !f ? "" : `<span class="ptag ${esc(f.kind)}" title="${esc(f.label)} · ${esc(f.source)}${f.date ? ", " + esc(f.date) : ""}">⚠ ${esc(long ? f.label : FLAGWORD[f.kind] || "Out")}</span>`;
   const pairs = (a, b, bench) => { const n = Math.max(a.length, b.length); let h = "";
     for (let i = 0; i < n; i++) h += `<div class="prow">${pcell(a[i], bench, "l")}${pcell(b[i], bench, "r")}</div>`;
@@ -175,6 +175,20 @@
       <p class="sitmsg">${outs.length ? outs.map((o, i) => `Suggested swap: start <b>${esc(ins[i])}</b> instead of <b>${esc(o)}</b>`).join(" · ") : "Your four starters are already the best by season average."}</p>
       <ol class="sitl">${[...all].sort((a, b) => (bl.includes(lc(b.name)) - bl.includes(lc(a.name))) || ((b.avg ?? -1) - (a.avg ?? -1))).map(li).join("")}</ol>
       <p class="fine">A suggestion, not a rule: best 4 season averages among players whose team plays this event. Matchups, form and roles aren't weighed.</p></div>`;
+  }
+
+  // Lineup warnings (2026-12-14): starters who may not score this event (benched, dropped, sub, out, didn't qualify, knocked
+  // out), with the best unflagged bench player by season average as a suggested swap. Labels only: the sheet's lineup is
+  // official and nothing here moves a player. "Moved" (traded to another pro team) still plays, so it isn't a warning.
+  const hurt = n => { const f = flagOfName(n); return f && f.kind !== "moved" ? f : null; };
+  function lineupWarn(starters, bench, where) {
+    const bad = starters.filter(hurt); if (!bad.length) return "";
+    const subs = bench.filter(n => !hurt(n)).map(sitInfo).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
+    const locked = D.period.locked && !(D.period.lockAt && Date.parse(D.period.lockAt) > Date.now());
+    const li = (n, i) => { const f = hurt(n), sub = subs[i];
+      return `<li><b>${esc(n)}</b> ${flagTag(f, true)}${sub ? ` <span class="sub">→ bench option: <b>${esc(sub.name)}</b>${sub.avg != null ? ` (${pts(sub.avg)} avg)` : ""}</span>` : ""}</li>`; };
+    return `<section class="newsbox luwarn" aria-labelledby="lw-${where}"><h2 id="lw-${where}">⚠ ${bad.length} starter${bad.length > 1 ? "s" : ""} may not score</h2><ul>${bad.map(li).join("")}</ul>
+      <p class="fine">${locked ? "Rosters are locked. If a flagged starter plays no maps, the league's auto-sub rule applies." : where === "form" ? "Swap them in your picks below before the lock, or keep them if you know better." : `<a href="#lineup">Swap them before the lock ›</a>`} Flags come from Breaking Point and the commissioner's Player Status tab.</p></section>`;
   }
 
   // Share card: a 1200×675 PNG of the matchup (good for Discord), drawn on a canvas from what's on screen.
@@ -247,6 +261,7 @@
     }
     if (opp) h += h2hView(t, opp);
     const olu = luOf(opp);
+    if (lu) h += lineupWarn(lu.starters.map(p => p.player), (lu.bench || []).map(p => p.player), "team");
     h += `<section aria-labelledby="sh"><div class="mhead"><h2 id="sh">Starters</h2>${D.period.locked ? `<span class="status lock" style="color:var(--mute)">Locked</span>` : ""}</div>`;
     if (lu || olu) {
       h += `<div class="pgrid">${pairs(lu ? lu.starters : [], olu ? olu.starters : [])}</div>`;
@@ -764,12 +779,14 @@
         : `<p class="lumsg open">Open for changes${lk.locksAt ? ` until ${etTime(lk.locksAt)}` : ""}.</p>`;
       const current = L.defaults, pending = current.map((x, i) => L.changes[i] || x);
       const hasPending = L.changes.some(Boolean) && pending.join("|") !== current.join("|");
+      if (lk.locked) h += lineupWarn(current, L.eligible.filter(p => !current.includes(p)), "form");
       h += block("Current starters", "bench below, not counted", current);
       if (hasPending) h += block("Your pending change", "starts at the next lock unless the commissioner overrides it", pending)
         + `<p class="fine">${esc(L.savedNote || "This change was entered in your lineup sheet, not on this site.")}</p>`;
       if (!lk.locked) {
         const dup = LU.picks.filter((p, i) => p && LU.picks.indexOf(p) !== i);
         const bench = L.eligible.filter(p => !LU.picks.includes(p));
+        h += lineupWarn(LU.picks.filter(Boolean), bench, "form");
         h += `<form id="lusave" class="lupicks"><h3>Change for the next lock</h3>${[0, 1, 2, 3].map(i => {
             const cur = LU.picks[i], r = roleCls(roleOf(canonName(cur)));
             return `<label class="luslot"><span class="sl">Starter ${i + 1}</span>
@@ -858,6 +875,43 @@
     return `<article class="trade${a.id === myTeam() || b.id === myTeam() ? " mine" : ""}"><div class="mhead"><h3>${esc(x.id)}</h3>${trStatus(x.status)}</div>
       <div class="trsides">${side(a, x.give)}${side(b, x.get)}</div><p class="fine trf">${foot}</p>${x.note && !["Approved", "Vetoed"].includes(x.status) ? `<p class="fine">${esc(x.note)}</p>` : ""}${extra || ""}</article>`;
   }
+  // Trade analyzer (commissioner chose the method, 2026-12-14): the league script (feed/Trades.gs analyzeTrade_) works out
+  // each team's best 4 of 6 by the sheet's 2.0 Avg before and after, from its kept copy of Lineup Center. The site only
+  // shows the finished numbers it sends back. An estimate for comparing rosters, never a score or a result.
+  const AN = {}; let anTimer;
+  const anKey = (a, b, give, get) => [a, b, [...give].sort().join(","), [...get].sort().join(",")].join("|");
+  async function analyze(a, b, give, get) {
+    const k = anKey(a, b, give, get); if (!C.feedUrl || (AN[k] && (AN[k].busy || AN[k].res))) return;
+    AN[k] = { busy: true }; route();
+    const q = new URLSearchParams({ trade: "1", a, b, give: give.join(","), get: get.join(",") });
+    try {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 45000);
+      const r = await (await fetch(C.feedUrl + (C.feedUrl.includes("?") ? "&" : "?") + q, { signal: ctl.signal })).json();
+      clearTimeout(tm);
+      AN[k] = r && r.ok && Array.isArray(r.sides) ? { res: r } : { err: (r && r.error) || "The analyzer isn't switched on in the league script yet." };
+    } catch (e) { AN[k] = { err: "Couldn't reach the analyzer. Check your connection and try again." }; }
+    route();
+  }
+  function anBox(a, b, give, get, auto) {
+    if (!C.feedUrl || !give.length || give.length !== get.length) return "";
+    const k = anKey(a, b, give, get), st = AN[k], data = esc(JSON.stringify([a, b, give, get]));
+    if (!st && auto) { clearTimeout(anTimer); anTimer = setTimeout(() => analyze(a, b, give, get), 600); }
+    if (!st && !auto) return `<div class="anbox"><button type="button" class="trb ghost" data-an="${data}">📊 Analyze this trade</button></div>`;
+    if (!st || st.busy) return `<div class="anbox"><p class="fine">📊 Working out lineup strength…</p></div>`;
+    if (st.err) return `<div class="anbox"><p class="lumsg err">${esc(st.err)}</p><button type="button" class="trb ghost" data-an="${data}" data-anretry="1">Try again</button></div>`;
+    const r = st.res, warn = [...give, ...get].map(n => [n, hurt(n)]).filter(x => x[1]);
+    const row = sd => { const t = team(sd.team); if (!t) return "";
+      const c = sd.change > 0.004 ? "up" : sd.change < -0.004 ? "dn" : "";
+      return `<div class="anrow"><div class="anhead">${crest(t)}<b>${tname(t)}</b><span class="anc ${c}">${sd.change > 0.004 ? "+" : ""}${pts(sd.change)}</span></div>
+        <p class="anv">${pts(sd.before.total)} now → <b>${pts(sd.after.total)}</b> after</p>
+        <p class="anst">Best 4 after: ${sd.after.starters.map(x => `${esc(x.name)} <span class="sub">${pts(x.avg)}</span>`).join(", ")}</p></div>`; };
+    return `<div class="anbox"><h4>📊 Lineup strength <span class="sub">estimate, not a score</span></h4>${r.sides.map(row).join("")}
+      ${warn.length ? `<p class="fine">${warn.map(([n, f]) => `<b>${esc(n)}</b> ${flagTag(f)}`).join(" · ")}</p>` : ""}
+      ${(r.noAvg || []).length ? `<p class="fine">No 2.0 Avg yet, counted as 0: ${r.noAvg.map(esc).join(", ")}.</p>` : ""}
+      <p class="fine">Best 4 of each 6-man roster by the sheet's 2.0 Avg, worked out by the league script. Roles, matchups, form and who plays this event aren't weighed.</p></div>`;
+  }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-an]"); if (!b) return;
+    const [a, x, give, get] = JSON.parse(b.dataset.an); if (b.dataset.anretry) delete AN[anKey(a, x, give, get)]; analyze(a, x, give, get); });
   function tradesView() {
     $("#picker").innerHTML = "";
     const all = D.trades;
@@ -866,7 +920,7 @@
     if (all == null) h += `<p class="empty">Trades show here after the feed script update.</p>`;
     else {
       const rev = all.filter(x => x.status === "Under review"), done = all.filter(x => x.status !== "Under review");
-      h += `<h3 class="pm">Under review</h3>${rev.length ? rev.map(x => tradeCard(x)).join("") : `<p class="empty">No trades under review.</p>`}
+      h += `<h3 class="pm">Under review</h3>${rev.length ? rev.map(x => tradeCard(x, anBox(x.from, x.to, x.give, x.get))).join("") : `<p class="empty">No trades under review.</p>`}
         <h3 class="pm">Recent trades</h3>${done.length ? done.slice(0, 15).map(x => tradeCard(x)).join("") : `<p class="empty">No trades yet.</p>`}`;
     }
     h += `</section>`;
@@ -888,8 +942,8 @@
         : `<p class="lumsg lockd">🔒 ${esc(w.reason || "Trading is closed right now.")}</p>`;
       const inbox = v.offers.filter(x => x.to === me), sent = v.offers.filter(x => x.from === me);
       const btn = (act, id, label, cls) => `<button type="button" class="trb ${cls || ""}" data-tract="${act}" data-trid="${esc(id)}"${TR.busy ? " disabled" : ""}>${label}</button>`;
-      if (inbox.length) h += `<h3 class="pm">Offers to you</h3>` + inbox.map(x => tradeCard(x, `<div class="trbtns">${w.canAccept ? btn("trade_accept", x.id, "Accept") : ""}${btn("trade_decline", x.id, "Decline", "ghost")}</div>`)).join("");
-      if (sent.length) h += `<h3 class="pm">Your offers</h3>` + sent.map(x => tradeCard(x, `<div class="trbtns">${btn("trade_cancel", x.id, "Cancel offer", "ghost")}</div>`)).join("");
+      if (inbox.length) h += `<h3 class="pm">Offers to you</h3>` + inbox.map(x => tradeCard(x, anBox(x.from, x.to, x.give, x.get) + `<div class="trbtns">${w.canAccept ? btn("trade_accept", x.id, "Accept") : ""}${btn("trade_decline", x.id, "Decline", "ghost")}</div>`)).join("");
+      if (sent.length) h += `<h3 class="pm">Your offers</h3>` + sent.map(x => tradeCard(x, (x.saving ? "" : anBox(x.from, x.to, x.give, x.get)) + `<div class="trbtns">${btn("trade_cancel", x.id, "Cancel offer", "ghost")}</div>`)).join("");
       const revs = v.reviews || [];
       if (revs.length) h += `<h3 class="pm">Vote on trades</h3>` + revs.map(x => tradeCard(x, `<div class="trbtns">${x.mine ? `<span class="fine">Your trade. You can't veto it.</span>`
         : x.voted ? `<span class="fine">You vetoed this trade.</span>` : btn("trade_veto", x.id, "Veto this trade", "warn")}</div>`)).join("");
@@ -905,6 +959,7 @@
           <label class="luform">Trade with <select name="to"><option value="">Choose a team</option>${others.map(t => `<option value="${esc(t.id)}"${t.id === TR.to ? " selected" : ""}>${tname(t)}</option>`).join("")}</select></label>
           <div class="trsides"><div><h4>You send</h4>${box(mine, "give")}</div>${TR.to ? `<div><h4>You get</h4>${theirs.length ? box(theirs, "get") : `<p class="empty">Roster not in the feed yet.</p>`}</div>` : ""}</div>
           ${TR.give.length || TR.get.length ? `<p class="fine">${TR.give.length} for ${TR.get.length}${TR.give.length !== TR.get.length ? ": both sides need the same number of players." : amBad ? ": an AM player can only be traded for another AM player." : ""}</p>` : ""}
+          ${even ? anBox(me, TR.to, TR.give, TR.get, true) : ""}
           <button type="submit"${!TR.to || !even || TR.busy ? " disabled" : ""}>Send offer</button></form>`;
       } else if (elim.includes(me)) h += `<p class="lumsg lockd">Your team is out of playoff contention, so it can't trade.</p>`;
     }
@@ -979,10 +1034,46 @@
   const MV = { team: "", pin: "", view: null, msg: "", err: false, busy: false, add: "", drop: "" };
   const mvOpt = (x, dis) => `<option value="${esc(x.name)}"${x.name === MV.add ? " selected" : ""}${dis ? " disabled" : ""}>${esc(x.name)}${x.role ? " · " + esc(x.role) : ""}${x.avg ? " · " + esc(x.avg) : ""}${x.pro ? " · " + esc(x.pro) : ""}${dis ? " (on waivers)" : ""}</option>`;
   const mvStatus = s => `<span class="trs ${s === "Won" ? "approved" : s === "Lost" ? "vetoed" : ""}">${esc(s)}</span>`;
+  // Summary card at the top of Moves (2026-12-14 review): state, when claims clear, my waiver spot, the roster rules, two
+  // buttons. The long explanation sits behind "View full rules". The script's phase wins once the owner has opened with a PIN.
+  const RULES = `<ul class="wvrules">
+      <li>When a week goes Final (Monday 12:00 a.m. ET) it's <b>waiver claims only for 24 hours</b>. Everyone on no roster is on waivers.</li>
+      <li>List the players you want and who you'd drop, ranked. Your claims are private.</li>
+      <li>Claims run at the end of the window in waiver order. A team that wins a claim drops to the back of the order.</li>
+      <li>After that it's <b>free agency</b> until the next lock: first come, first served, added right away.</li>
+      <li>Rosters are 6 players (4 starters, 2 bench), so every add needs a drop. A dropped player sits on waivers for 24 hours.</li>
+      <li>One AM (Pro-Am) player per roster.</li>
+      <li>Nothing changes while rosters are locked.</li></ul>`;
+  function waiverCard() {
+    const sp = MV.view && MV.view.phase, w = waiverPhase() || {}, kind = sp ? sp.kind : w.kind;
+    const until = sp ? sp.claimsTo : w.until && new Date(w.until).toISOString(), lock = sp ? sp.lockAt : w.lock;
+    const me = MV.view ? MV.team : myTeam(), t = me && team(me);
+    const spot = MV.view && MV.view.waiverSpot ? MV.view.waiverSpot : t && t.waiver;
+    const S = { claims: ["open", "Waivers open"], fa: ["fa", "Free agency open"], running: ["run", "Processing claims"], form: ["run", "Processing claims"] }[kind] || ["shut", "Rosters locked"];
+    const fact = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+    const when = kind === "claims" && until ? fact("Claims clear", esc(etFull(until)))
+      : kind === "fa" ? fact("Next lock", lock ? esc(etFull(lock)) : "Time TBA")
+      : kind === "running" || kind === "form" ? fact("Free agency", "Opens in a few minutes")
+      : fact("Waivers open", "Mon 12:00 AM ET, once the week is Final");
+    const go = kind === "claims" ? "Submit claim" : kind === "fa" ? "Add a free agent" : "";
+    return `<div class="wvcard ${S[0]}"><p class="wvstate"><span class="wvdot" aria-hidden="true"></span>${S[1]}</p>
+      <dl class="wvfacts">${when}${fact(t ? "Your priority" : "Priority", spot ? `#${esc(spot)}` : `<span class="mute">Open with your PIN</span>`)}${fact("AM players", "Max 1")}${fact("Roster size", "6 (4 + 2 bench)")}</dl>
+      <div class="wvbtns">${go ? `<button type="button" class="wvgo" data-mvgo>${go}</button>` : ""}<button type="button" class="wvmore" data-mvrules aria-expanded="${!!MV.rules}" aria-controls="wvrules">${MV.rules ? "Hide full rules" : "View full rules"}</button></div>
+      <div id="wvrules"${MV.rules ? "" : " hidden"}>${RULES}</div></div>`;
+  }
+  document.addEventListener("click", e => {
+    if (!e.target.closest) return;
+    if (e.target.closest("[data-mvrules]")) { MV.rules = !MV.rules; route(); return; }
+    if (e.target.closest("[data-mvgo]")) {
+      const el = MV.view ? document.querySelector("#mvnew select[name=add]") : document.querySelector("#mvopen " + (MV.team ? "input[name=pin]" : "select[name=team]"));
+      const box = (el && el.closest("form")) || el;
+      if (box) { box.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => el.focus({ preventScroll: true }), 350); }
+    }
+  });
   function movesView() {
     $("#picker").innerHTML = "";
-    let h = `<section class="lineup" aria-labelledby="mvh"><div class="mhead"><h2 id="mvh">Waiver claims &amp; pickups</h2><span class="sub">with your lineup PIN</span></div>
-      <p class="fine top">When a week goes Final (Monday 12:00 a.m. ET) it's <b>waiver claims only for 24 hours</b>: everyone on no roster is on waivers. List the players you want and who you'd drop, ranked. Your claims are private. They run at the end of the window in waiver order, and a team that wins a claim drops to the back of the order. After that it's <b>free agency</b> until the next lock: first come first served, added right away. Rosters are 6 players, so every add needs a drop, and a dropped player sits on waivers for 24 hours. One AM player per roster. Nothing changes while rosters are locked.</p>`;
+    let h = `<section class="lineup" aria-labelledby="mvh"><div class="mhead"><h2 id="mvh">Waiver claims &amp; pickups</h2><span class="sub">with your lineup PIN</span></div>`;
+    h += waiverCard();
     h += waiverStrip();
     if (!C.lineupUrl) return h + `<p class="empty">Moves aren't switched on yet.</p>${movesFeed()}</section>`;
     if (!MV.team && !MV.view) MV.team = LU.team || TR.team || myTeam();
@@ -996,9 +1087,8 @@
     const v = MV.view;
     if (v) {
       const p = v.phase || {}, roster = v.roster || [], avail = v.available || [];
-      if (p.kind === "claims") h += `<p class="lumsg open">📝 <b>Waiver claims are open</b> until <b>${etFull(p.claimsTo)}</b>. You're <b>#${esc(v.waiverSpot || "?")}</b> in the waiver order.</p>`;
-      else if (p.kind === "fa") h += `<p class="lumsg open">✅ <b>Free agency is open</b>${p.lockAt ? ` until the <b>${etFull(p.lockAt)}</b> lock` : ""}. Adds happen right away.</p>`;
-      else h += `<p class="lumsg lockd">${p.kind === "form" || p.kind === "running" ? "⏳" : "🔒"} ${esc(p.reason || "Moves are closed right now.")}${p.kind === "form" ? ` <a href="${esc(C.waiverFormUrl)}" target="_blank" rel="noopener">Waiver form ↗</a>` : ""}</p>`;
+      // The card above already says the phase, the deadline and the waiver spot; only a closed reason needs a line here.
+      if (p.kind !== "claims" && p.kind !== "fa") h += `<p class="lumsg lockd">${p.kind === "form" || p.kind === "running" ? "⏳" : "🔒"} ${esc(p.reason || "Moves are closed right now.")}${p.kind === "form" ? ` <a href="${esc(C.waiverFormUrl)}" target="_blank" rel="noopener">Waiver form ↗</a>` : ""}</p>`;
       const rosterList = `<ul class="trpick">${roster.map(n => { const r = roleOf(canonName(n)), c = roleCls(r); return `<li><span class="nm ${c}">${esc(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span>${amTag(n)}</li>`; }).join("")}</ul>`;
       h += `<h3 class="pm">Your roster</h3>${roster.length ? rosterList : `<p class="empty">Roster not found.</p>`}`;
       const claims = v.claims || [], pend = claims.filter(c => c.status === "Pending"), done = claims.filter(c => c.status !== "Pending");
@@ -1146,7 +1236,7 @@
         : lockedNow ? `<p class="mycd">🔒 ${esc(D.period.label)} rosters are locked.</p>` : np && np.start ? `<p class="mycd">${esc(np.label)} locks at its first match, ${esc(md(np.start))}, time TBA.</p>` : ""}
       <ul class="mystat">${saved}${st.length ? `<li>${st.length} starters${D.bp && D.bp.length ? ` · ${left} with series left this period` : ""}${flagged ? ` · <span class="warn">⚠ ${flagged} flagged</span>` : ""}</li>` : ""}</ul>
       ${st.length ? `<ul class="myfour">${st.map(p => { const r = roleCls(p.role); return `<li><span class="nm ${r}">${esc(p.player)}</span> <span class="tag ${r}">${esc(p.role || "Role not set")}</span>${p.flag ? " " + flagTag(p.flag) : ""}</li>`; }).join("")}</ul>` : ""}</div>`;
-    return h + `${homeAlerts()}${phaseLine()}</section>`;
+    return h + `${homeAlerts()}${(n => n ? `<p class="hlock alert"><a href="#alerts">🔔 ${n} new alert${n > 1 ? "s" : ""} ›</a></p>` : "")(unreadCount())}${phaseLine()}</section>`;
   }
   // Red-dot reminders spelled out on Home: a lock within 48 hours you haven't checked, or a claim still missing its drop.
   function homeAlerts() {
@@ -1154,6 +1244,72 @@
     if (needsDrop()) h += `<p class="hlock alert"><span class="rdot" aria-hidden="true"></span> A waiver claim still needs a drop. <a href="#moves">Pick one ›</a></p>`;
     if (dotOn("lineup", keys) && at) h += `<p class="hlock alert"><span class="rdot" aria-hidden="true"></span> Lineups lock in under 48 hours and you haven't opened your lineup yet. <a href="#lineup">Check your starters ›</a></p>`;
     return h;
+  }
+  // Alerts center (2026-12-14): trade offers, waiver status and lineup alerts for "my team" in one list. Built on this device
+  // from the public feed plus whatever the owner opened with their PIN in this tab (offers, claims); nothing is sent anywhere,
+  // no push service. Read/unread is remembered on this device only (localStorage), by a key per alert.
+  const READKEY = "fgbf-alerts-read";
+  const readSet = () => { try { return JSON.parse(localStorage.getItem(READKEY) || "[]"); } catch (e) { return []; } };
+  const markRead = keys => { try { const a = readSet(); keys.forEach(k => { if (!a.includes(k)) a.push(k); }); localStorage.setItem(READKEY, JSON.stringify(a.slice(-300))); } catch (e) {} };
+  function alertItems() {
+    const me = myTeam(); if (!me || !D) return [];
+    const out = [], add = (key, cat, urgent, html, href) => out.push({ key, cat, urgent, html, href });
+    const tn = id => { const t = team(id); return t ? tname(t) : esc(id); };
+    const list = a => a.map(n => `<b>${esc(n)}</b>`).join(", ");
+    // Trades
+    if (TR.view && TR.team === me) (TR.view.offers || []).filter(x => x.to === me && !x.saving).forEach(x =>
+      add("tro:" + x.id, "trade", true, `${tn(x.from)} offers ${list(x.give)} for your ${list(x.get)}.`, "#trades"));
+    else { const n = tradeCount(); if (n) add("trin:" + n, "trade", true, `${n} trade offer${n > 1 ? "s are" : " is"} waiting for you. Open Trades with your PIN to answer.`, "#trades"); }
+    (D.trades || []).forEach(x => {
+      const mine = x.from === me || x.to === me, other = x.from === me ? x.to : x.from;
+      if (mine) {
+        const said = { "Under review": `is under league review${x.ends ? " until " + etFull(x.ends) : ""} (${x.vetoes || 0} of ${VETOES} vetoes)`, Approved: "was approved. The commissioner moves the players next.", Vetoed: "was vetoed by the league.", Processed: "is done. The players have moved." }[x.status];
+        if (said) add("my:" + x.id + ":" + x.status, "trade", x.status === "Vetoed", `Your trade ${esc(x.id)} with ${tn(other)} ${said}`, "#trades");
+      } else if (x.status === "Under review" && !(x.ends && Date.parse(x.ends) <= Date.now())) {
+        const voted = TR.view && TR.team === me && (TR.view.reviews || []).some(r => r.id === x.id && r.voted);
+        if (!voted) add("rev:" + x.id, "trade", false, `${tn(x.from)} and ${tn(x.to)} traded (${esc(x.id)}). League review ends ${x.ends ? etFull(x.ends) : "soon"}; you can veto.`, "#trades");
+      }
+    });
+    // Waivers and pickups
+    const w = waiverPhase();
+    if (needsDrop()) add("nd:" + (MV.view.claims || []).filter(c => c.status === "Pending" && !c.drop).map(c => c.id).join(","), "waiver", true, "A waiver claim still needs a drop, or it's skipped.", "#moves");
+    if (w && w.kind === "claims") add("mv:" + w.until, "waiver", false, `Waiver claims are open until <b>${etFull(new Date(w.until).toISOString())}</b>. Claims run in waiver order${me && team(me).waiver ? `; you're #${esc(team(me).waiver)}` : ""}.`, "#moves");
+    if (w && w.kind === "fa") add("fa:" + (w.lock || ""), "waiver", false, `Free agency is open${w.lock ? ` until the <b>${etFull(w.lock)}</b> lock` : ""}. Add unclaimed players right away.`, "#moves");
+    if (MV.view && MV.team === me) (MV.view.claims || []).filter(c => c.status === "Won" || c.status === "Lost").forEach(c =>
+      add("cl:" + c.id + ":" + c.status, "waiver", false, `Claim ${c.status === "Won" ? "won" : "lost"}: add <b>${esc(c.add)}</b>${c.drop ? `, drop ${esc(c.drop)}` : ""}.${c.note ? ` <span class="sub">${esc(c.note)}</span>` : ""}`, "#moves"));
+    (D.transactions || []).filter(x => x.teamId === me).slice(0, 4).forEach(x =>
+      add("tx:" + [x.date, x.type, x.added, x.dropped].join("|"), "waiver", false, `${esc(x.type || "Move")} logged ${esc(x.date)}: ${x.added ? `+ <b>${esc(x.added)}</b>` : ""}${x.added && x.dropped ? ", " : ""}${x.dropped ? `− ${esc(x.dropped)}` : ""}.`, "#moves"));
+    // Lineup
+    const keys = dotKeys(), at = curLockAt();
+    if (dotOn("lineup", keys) && at) add("lu:" + at, "lineup", true, `Lineups lock <b>${etFull(at)}</b> and you haven't opened your lineup yet.`, "#lineup");
+    const lu = D.lineups.find(l => l.teamId === me && l.periodId === D.period.id);
+    if (lu) {
+      lu.starters.filter(p => hurt(p.player)).forEach(p => add("fl:" + D.period.id + ":" + p.player + ":" + p.flag.kind, "lineup", true, `Starter <b>${esc(p.player)}</b>: ${esc(p.flag.label)}.`, "#lineup"));
+      (lu.bench || []).filter(p => p.flag).forEach(p => add("fb:" + D.period.id + ":" + p.player + ":" + p.flag.kind, "lineup", false, `Bench <b>${esc(p.player)}</b>: ${esc(p.flag.label)}.`, "#rosters"));
+      lu.starters.filter(p => p.flag && p.flag.kind === "moved").forEach(p => add("fm:" + D.period.id + ":" + p.player, "lineup", false, `Starter <b>${esc(p.player)}</b>: ${esc(p.flag.label)}. Still plays.`, "#lineup"));
+    }
+    return out;
+  }
+  const unreadCount = () => { const r = readSet(); return alertItems().filter(x => !r.includes(x.key)).length; };
+  function alertsView() {
+    $("#picker").innerHTML = "";
+    const me = myTeam();
+    if (!me) return `<section aria-labelledby="alh"><h2 id="alh">Alerts</h2><p class="empty">Pick your team on <a href="#home">Home</a> to see your trade offers, waiver status and lineup alerts here.</p></section>`;
+    const items = alertItems(), r = readSet();
+    const CATS = [["trade", "Trades"], ["waiver", "Waivers & pickups"], ["lineup", "Lineup"]];
+    let h = `<section aria-labelledby="alh"><div class="mhead"><h2 id="alh">Alerts</h2><span class="sub">${tname(team(me))}</span></div>
+      <p class="fine top">Kept on this phone only, from the league feed and anything you opened with your PIN here. No notifications are sent. Open Trades or Moves with your PIN to see every offer and claim.</p>`;
+    CATS.forEach(([c, label]) => { const xs = items.filter(x => x.cat === c).sort((a, b) => b.urgent - a.urgent);
+      h += `<h3 class="pm">${label}</h3>` + (xs.length ? `<ul class="alist">${xs.map(x => `<li class="${x.urgent ? "urg" : ""}${r.includes(x.key) ? "" : " new"}"><a href="${x.href}">${r.includes(x.key) ? "" : `<span class="rdot" aria-label="new"></span>`}<span>${x.html}</span><span class="go" aria-hidden="true">›</span></a></li>`).join("")}</ul>` : `<p class="empty">Nothing right now.</p>`); });
+    markRead(items.map(x => x.key));
+    setTimeout(bellRender, 0);
+    return h + `</section>`;
+  }
+  function bellRender() {
+    const b = $("#bell"); if (!b || !D) return;
+    const n = document.body.dataset.view === "alerts" ? 0 : unreadCount(), x = b.querySelector(".tbadge"); if (x) x.remove();
+    if (n) b.insertAdjacentHTML("beforeend", badge(n));
+    b.setAttribute("aria-label", n ? `Alerts, ${n} new` : "Alerts");
   }
   const ordinal = n => { n = Number(n); if (!n) return "—"; const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
   function homeLeague(me) {
@@ -1189,7 +1345,7 @@
   const rdot = on => on ? `<span class="rdot" aria-label="new"></span>` : "";
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
   // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
-  const GROUPS = { home: "home", team: "team", rosters: "players", stats: "players", schedule: "players", league: "league", recap: "league", history: "league", lineup: "manage", trades: "manage", moves: "manage" };
+  const GROUPS = { home: "home", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", league: "league", recap: "league", history: "league", lineup: "manage", trades: "manage", moves: "manage" };
   const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["recap", "Recap"], ["history", "History"]],
                  manage: [["lineup", "Lineup"], ["trades", "Trades"], ["moves", "Moves"]] };
   const lastSub = {};
@@ -1212,11 +1368,12 @@
   }
   function route() {
     const k = location.hash.slice(1) || "home";
-    const tab = ["home", "league", "recap", "history", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    const tab = ["home", "alerts", "league", "recap", "history", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
     navRender(tab, k);
     sideView();
-    $("#view").innerHTML = tab === "home" ? homeView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    bellRender();
+    $("#view").innerHTML = tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
   }
 
   // Desktop sidebar (shown at 1100px and wider, hidden on phones): standings, waiver order, latest moves. Same finished values as the main column.
@@ -1230,6 +1387,31 @@
       + `<section aria-labelledby="sdtx"><div class="mhead"><h2 id="sdtx">Recent moves</h2><a class="sub" href="#league">All ›</a></div>${txList(5, me)}</section>`;
   }
 
+  // Header button follows the league calendar (2026-12-14 review). Waiver claims open → Submit Waiver Claims; free agency →
+  // Browse Free Agents, then Set My Lineup in the last 48 hours before the lock; matches underway → View Live Matchup; the
+  // week's matches done (awaiting audit or Final, before claims open) → View Weekly Results. Discord stays put, and a small
+  // "Waivers" link keeps the waiver action one tap away on every page whenever the big button points somewhere else.
+  function ctaNow() {
+    const w = waiverPhase(); if (!w) return null;
+    const me = myTeam() || (D.teams[0] && D.teams[0].id), at = curLockAt(), left = at ? Date.parse(at) - Date.now() : Infinity;
+    if (w.kind === "claims") return ["Submit Waiver Claims", "#moves"];
+    if (w.kind === "fa") return left > 0 && left < 1728e5 ? ["Set My Lineup", "#lineup"] : ["Browse Free Agents", "#moves"];
+    // Locked: matches still to finish → live matchup; all played (awaiting audit) or Final → results. With no Breaking Point
+    // times for the period, the period's last date decides.
+    const ph = periodPhase(), hasBp = (D.bp || []).some(m => m.periodId === D.period.id);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: C.timeZone }).format(new Date());
+    const live = ph === "live" || ph === "up" || (ph === "prov" && !hasBp && !!D.period.end && today <= D.period.end);
+    return live ? ["View Live Matchup", "#" + me] : ["View Weekly Results", "#recap"];
+  }
+  let ctaLast = "";
+  function cta() {
+    const a = $("#cta"), wl = $("#wvlink"); if (!a || !D) return;
+    const c = ctaNow() || ["Waiver Claims & Pickups", "#moves"], k = c.join("|");
+    if (k === ctaLast) return; ctaLast = k;
+    a.textContent = c[0]; a.href = c[1];
+    a.dataset.kind = c[1] === "#moves" ? "moves" : c[1] === "#lineup" ? "lineup" : c[1] === "#recap" ? "results" : "live";
+    if (wl) wl.hidden = c[1] === "#moves";
+  }
   // Roster lock countdown: counts to the first match of the next weekend that hasn't started.
   // Lock times come from the feed (period/nextPeriod lockAt, Breaking Point times in ET); nothing is guessed.
   let lockTimer;
@@ -1249,6 +1431,7 @@
       h += `<span class="lk"><span class="lbl">${esc(np.label)} locks at its first match</span> <span class="when">${esc(md(np.start))}, time TBA</span></span>`;
     }
     el.innerHTML = h; el.hidden = !h;
+    cta();
     document.querySelectorAll("[data-cd]").forEach(x => { x.textContent = cdText(x.dataset.cd); });
   }
   function paint(d) {
@@ -1270,15 +1453,19 @@
     const pname = (C.periodNames || {})[d.period.id] || (d.periodNames || {})[d.period.id] || d.period.label || d.period.id;
     const dnqOf = pro => posted && pro && !inPeriod.has(String(pro).toLowerCase())
       ? { kind: "dnq", label: (pro + " didn't qualify for " + pname), date: "", source: "Breaking Point schedule" } : null;
+    // Knocked out (2026-12-14): the pro team lost a Breaking Point series with no next match, so it plays no more this event.
+    // Points already scored still count; this only says no more are coming. Not shown once the period is Final.
+    const outOf = (p, pro) => p.proOut && d.period.status !== "final" && !(p.seriesLeft > 0)
+      ? { kind: "elim", label: (pro + " is out of " + pname + ", no series left"), date: "", source: "Breaking Point results" } : null;
     const fix = p => { const player = canon(p.player), st = byName.get(player.toLowerCase()) || {}, proTeam = p.proTeam || st.proTeam || null;
-      return { ...p, player, proTeam, proTeamLogo: p.proTeamLogo || st.proTeamLogo || null, role: p.role || st.role || null, flag: flagOf(player, p.player, proTeam) || dnqOf(proTeam) }; };
+      return { ...p, player, proTeam, proTeamLogo: p.proTeamLogo || st.proTeamLogo || null, role: p.role || st.role || null, flag: flagOf(player, p.player, proTeam) || dnqOf(proTeam) || outOf(p, proTeam) }; };
     const bd = {}; Object.entries(d.breakdown || {}).forEach(([k, v]) => { bd[canon(k).toLowerCase()] = v; });
     D = { ...d, breakdown: bd, teams: d.teams.map(t => ({ ...t, ...(names[t.id] || {}) })),
       stats: (d.stats || []).map(p => ({ ...p, player: canon(p.player) })),
       lineups: d.lineups.map(l => ({ ...l, starters: l.starters.map(fix), bench: (l.bench || []).map(fix) })) };
     const dc = $("#discord"); if (dc) { dc.hidden = !C.discordUrl; if (C.discordUrl) dc.href = C.discordUrl; }
     lockbar(); if (!lockTimer) lockTimer = setInterval(lockbar, 1000);
-    $("#updated").textContent = "Last updated " + etTime(d.updatedAt);
+    $("#updated").textContent = "Last updated " + etTime(d.updatedAt); $("#updated").classList.remove("loading");
     $("#period").innerHTML = `<span><b>${esc((C.periodNames || {})[d.period.id] || (d.periodNames || {})[d.period.id] || d.period.label || d.period.id)}</b> · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;
     $("#pstatus").innerHTML = phaseBadge(d.period.status);
     $("#note").textContent = d.source;
@@ -1288,9 +1475,10 @@
   // then swap in the live feed when it answers. The feed can take a while; the page never waits on it.
   const KEY = "fgbf-last-live";
   let note;
-  function setNote(html) {
+  function setNote(html, cls) {
     if (!html) { if (note) note.remove(); note = null; return; }
-    if (!note) { note = document.createElement("p"); note.className = "snapshot"; note.setAttribute("role", "note"); $(".periodbar").after(note); }
+    if (!note) { note = document.createElement("p"); note.setAttribute("role", "note"); $(".periodbar").after(note); }
+    note.className = "snapshot" + (cls ? " " + cls : "");
     note.innerHTML = html;
   }
   // Seasonal look on/off (kept on this device). Off also stops the snow.
@@ -1355,23 +1543,44 @@
     } catch (err) {
       if (inflight !== me || me.ctl.signal.aborted) return;
       console.warn("Live feed failed", err);
-      if (D && !got) setNote(`<b>Scores temporarily unavailable.</b> Showing scores as of ${esc(etTime(D.updatedAt))}. Retrying automatically. <span class="why">(${esc(err.message || err)})</span>`);
+      if (!D) showFallback("Scores temporarily unavailable.");
+      else if (!got) setNote(`<b>Scores temporarily unavailable.</b> Showing scores as of ${esc(etTime(D.updatedAt))}. Retrying automatically. <span class="why">(${esc(err.message || err)})</span>`);
     } finally { if (inflight === me) { inflight = null; setBusy(false); } }
   }
 
+  // No flash of old scores (2026-12-14 review). A copy this browser saved in the last few hours is drawn at once, labelled
+  // "Saved copy" until the live feed answers. With no recent copy, the page shows a loading placeholder and waits for the
+  // feed; the older copy (or the bundled snapshot) is drawn only if the feed fails or is still silent after 15 seconds.
+  const SAVED_OK_MS = 3 * 3600e3;
+  const savedNote = d => `<b>Saved copy</b> from ${esc(etTime(d.updatedAt))}. Checking for newer scores…`;
+  let fallback = null;
+  function showFallback(why) {
+    if (D || !fallback) return;
+    fallback.then(d => { if (D || !d) return; lastJson = JSON.stringify({ ...d, builtAt: null }); show(d);
+      setNote(`<b>${why}</b> Showing the saved copy from ${esc(etTime(d.updatedAt))}, not live. Retrying automatically.`); })
+      .catch(() => { if (!D) $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>Please check back shortly.</p></section>`; });
+  }
   function start() {
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
-    const first = cached && cached.teams ? Promise.resolve(cached) : window.FGBF_ADAPTER.load({ ...C, feedUrl: "" });
-    first.then(d => {
-      if (lastJson) return; // the live feed already answered
-      lastJson = JSON.stringify({ ...d, builtAt: null }); show(d);
-      if (!C.feedUrl) setNote(`<b>Snapshot, not live.</b> Scores are frozen as of ${esc(etTime(d.updatedAt))}.`);
-      else setNote(`Checking for newer scores…`);
-    }).catch(err => {
-      console.warn(err);
-      if (!D) $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>Please check back shortly.</p></section>`;
-    });
+    if (cached && !cached.teams) cached = null;
+    const age = cached ? Date.now() - Date.parse(cached.builtAt || cached.updatedAt) : Infinity;
+    fallback = cached ? Promise.resolve(cached) : window.FGBF_ADAPTER.load({ ...C, feedUrl: "" });
+    if (!C.feedUrl || age < SAVED_OK_MS) {
+      fallback.then(d => {
+        if (lastJson) return; // the live feed already answered
+        lastJson = JSON.stringify({ ...d, builtAt: null }); show(d);
+        if (!C.feedUrl) setNote(`<b>Snapshot, not live.</b> Scores are frozen as of ${esc(etTime(d.updatedAt))}.`);
+        else setNote(savedNote(d), "saved");
+      }).catch(err => {
+        console.warn(err);
+        if (!D) $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>Please check back shortly.</p></section>`;
+      });
+    } else {
+      $("#updated").textContent = "Loading latest scores"; $("#updated").classList.add("loading");
+      $("#view").innerHTML = `<section class="skel" aria-busy="true" aria-label="Loading latest scores"><div class="sk w60"></div><div class="sk big"></div><div class="sk w80"></div><div class="sk big"></div><p>Loading the latest scores…</p></section>`;
+      setTimeout(() => showFallback("Live scores are slow to load."), 15000);
+    }
     if (!C.feedUrl) return;
     pull(true);
     setInterval(() => pull(false), Math.max(30, C.refreshSeconds || 60) * 1000);

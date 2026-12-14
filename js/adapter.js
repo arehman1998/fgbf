@@ -18,8 +18,10 @@ window.FGBF_ADAPTER = (() => {
       if (open) return open;
       return bp.some(m => !m.w && (!m.t1 || !m.t2)) ? 1 : 0;                   // alive, next opponent not set yet
     };
+    const isOut = pro => mine(pro).some(m => m.w && m.w !== (m.t1 === pro ? 1 : 2) && !m.lnx);
     d.lineups.forEach(l => [...(l.starters || []), ...(l.bench || [])].forEach(p => {
       const n = p.proTeam ? left(p.proTeam) : null; if (n != null) p.seriesLeft = n;
+      if (p.proTeam && isOut(p.proTeam)) p.proOut = true;   // pro team knocked out of this event (Breaking Point result)
     }));
   }
 
