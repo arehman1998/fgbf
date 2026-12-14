@@ -48,7 +48,7 @@ function handleTrade(req) {
   var guard = LockService.getUserLock();
   guard.waitLock(45000);
   try {
-    var now = new Date(), act = String(req.action || ''), ctx = tradeCtx_(now);
+    var now = new Date(), act = String(req.action || ''), ctx = tradeCtx_(now, true, act !== 'trade_accept');
     settleTrades_(ctx);
     var out;
     if (act === 'trade_propose') out = proposeTrade_(ctx, team, req);
@@ -207,7 +207,9 @@ function tradeView_(ctx, team) {
 
 // ── Data ───────────────────────────────────────────────────────────────────
 
-function tradeCtx_(now, cached) {
+// fast = a send/decline/veto: use the short-lived copies of the lock check, the eliminated list and each owner's roster
+// (rebuilt by every move, so they stay right) instead of re-reading three spreadsheets. Accepting and the tick read the files.
+function tradeCtx_(now, cached, fast) {
   var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
   var tab = ss.getSheetByName(TRADES_TAB);
   if (!tab) { tab = ss.insertSheet(TRADES_TAB); tab.getRange(1, 1, 1, TRADES_HEAD.length).setValues([TRADES_HEAD]); }
@@ -219,9 +221,9 @@ function tradeCtx_(now, cached) {
       ends: when_(r[8]), vetoes: Number(r[9]) || 0, note: String(r[10] || '').trim() };
   }).filter(function (t) { return t.id; });
   var rosters = {};
-  var ctx = { now: now, ss: ss, tab: tab, rows: rows, window: tradeWindow_(now, cached), elim: eliminated_(ss),
+  var ctx = { now: now, ss: ss, tab: tab, rows: rows, window: tradeWindow_(now, cached), elim: elimFast_(ss, fast),
     rosterOf: function (team) {
-      if (!rosters[team]) rosters[team] = readLineup(SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup')).eligible;   // writes always read the file itself
+      if (!rosters[team]) rosters[team] = fast ? lineupFor_(team).eligible : readLineup(SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup')).eligible;
       return rosters[team];
     } };
   return ctx;
@@ -244,6 +246,11 @@ function tradeWindow_(now, cached) {
     console.error(e);
     return { known: false, open: false, canAccept: false, reason: "Can't confirm the lock time right now, so trading is paused. Try again shortly." };
   }
+}
+
+function elimFast_(ss, fast) {
+  if (fast) { var s = snapGet_('trade:snap'); if (s && s.elim) return s.elim; }
+  return eliminated_(ss);
 }
 
 // Owners marked eliminated in Standings 2.0 "Playoff status" (found by header). {teamId: true}
