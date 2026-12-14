@@ -43,9 +43,9 @@ function handleTrade(req) {
   var guard = LockService.getScriptLock();
   guard.waitLock(20000);
   try {
-    var now = new Date(), ctx = tradeCtx_(now);
+    var now = new Date(), act = String(req.action || ''), ctx = tradeCtx_(now, act === 'trade_load');   // opening the tab may use a 45 s old lock check
     settleTrades_(ctx);
-    var act = String(req.action || ''), out;
+    var out;
     if (act === 'trade_propose') out = proposeTrade_(ctx, team, req);
     else if (act === 'trade_accept') out = acceptTrade_(ctx, team, req.id);
     else if (act === 'trade_decline') out = closeOffer_(ctx, team, req.id, 'to', 'Declined');
@@ -55,7 +55,7 @@ function handleTrade(req) {
     SpreadsheetApp.flush();
     if (!out.ok) return out;
     if (act !== 'trade_load') CacheService.getScriptCache().remove('raw:n');   // public feed shows the change on its next read
-    out.view = tradeView_(tradeCtx_(now), team);
+    out.view = tradeView_(act === 'trade_load' ? ctx : tradeCtx_(now), team);   // a read changes nothing, so reuse what was just read
     return out;
   } finally { guard.releaseLock(); }
 }
@@ -174,7 +174,7 @@ function tradeView_(ctx, team) {
 
 // ── Data ───────────────────────────────────────────────────────────────────
 
-function tradeCtx_(now) {
+function tradeCtx_(now, cached) {
   var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
   var tab = ss.getSheetByName(TRADES_TAB);
   if (!tab) { tab = ss.insertSheet(TRADES_TAB); tab.getRange(1, 1, 1, TRADES_HEAD.length).setValues([TRADES_HEAD]); }
@@ -186,7 +186,7 @@ function tradeCtx_(now) {
       ends: when_(r[8]), vetoes: Number(r[9]) || 0, note: String(r[10] || '').trim() };
   }).filter(function (t) { return t.id; });
   var rosters = {};
-  var ctx = { now: now, ss: ss, tab: tab, rows: rows, window: tradeWindow_(now), elim: eliminated_(ss),
+  var ctx = { now: now, ss: ss, tab: tab, rows: rows, window: tradeWindow_(now, cached), elim: eliminated_(ss),
     rosterOf: function (team) {
       if (!rosters[team]) rosters[team] = readLineup(SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup')).eligible;
       return rosters[team];
@@ -195,12 +195,12 @@ function tradeCtx_(now) {
 }
 
 // Trading window from the lineup lock and Season Setup periods. Fails closed.
-function tradeWindow_(now) {
+function tradeWindow_(now, cached) {
   try {
     var windows = periodWindows_(seasonPeriods_(), cachedBp_());
     var po = windows.filter(function (w) { return w.periodId === PLAYOFF_PERIOD; })[0];
     if (po && now >= po.from) return { known: true, open: false, canAccept: false, reason: 'Trading is closed for the playoffs.' };
-    var lock = lockState(now);
+    var lock = lockState(now, cached);
     if (lock.locked) return { known: true, open: false, canAccept: false, reason: 'Trades are closed while rosters are locked. ' + (lock.reason || '') };
     var next = windows.filter(function (w) { return w.from > now; })[0];
     var cutoff = next ? new Date(next.from.getTime() - REVIEW_HOURS * 3600000) : null;

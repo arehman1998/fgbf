@@ -39,9 +39,9 @@ function handleMoves(req) {
   var guard = LockService.getScriptLock();
   guard.waitLock(25000);
   try {
-    var now = new Date(), ctx = movesCtx_(now);
+    var now = new Date(), act = String(req.action || ''), ctx = movesCtx_(now, act === 'moves_load');   // opening the tab may use a 45 s old lock check
     settleMoves_(ctx);
-    var act = String(req.action || ''), out;
+    var out;
     if (act === 'moves_claim') out = enterClaim_(ctx, team, req);
     else if (act === 'moves_cancel') out = cancelClaim_(ctx, team, req.id);
     else if (act === 'moves_reorder') out = reorderClaims_(ctx, team, req.ids);
@@ -49,9 +49,10 @@ function handleMoves(req) {
     else if (act === 'moves_setdrop') out = setDrop_(ctx, team, req.id, req.drop);
     else out = { ok: true };
     SpreadsheetApp.flush();
-    if (!out.ok) { out.view = movesView_(movesCtx_(now), team); return out; }
+    var fresh = act !== 'moves_load';   // a read changes nothing, so reuse what was just read; after a write read it again
+    if (!out.ok) { out.view = movesView_(fresh ? movesCtx_(now) : ctx, team); return out; }
     if (out.changed) CacheService.getScriptCache().remove('raw:n');   // public feed rebuilds on its next read
-    out.view = movesView_(movesCtx_(now), team);
+    out.view = movesView_(fresh ? movesCtx_(now) : ctx, team);
     return out;
   } finally { guard.releaseLock(); }
 }
@@ -84,9 +85,9 @@ function formClaimsDone() {
 
 // ── Phase ─────────────────────────────────────────────────────────────────
 
-function movesPhase_(now) {
+function movesPhase_(now, cached) {
   try {
-    var lock = lockState(now);   // Lineups.gs: Lineup Center 🔒 banner or a period being played. Fails closed.
+    var lock = lockState(now, cached);   // Lineups.gs: Lineup Center 🔒 banner or a period being played. Fails closed.
     if (lock.locked) return { kind: 'locked', reason: lock.reason.replace(/^Lineups are locked/, 'Rosters are locked') };
     var periods = seasonPeriods_(), w = periodWindows_(periods, cachedBp_());
     var prev = w.filter(function (x) { return x.to <= now; }).pop(), next = w.filter(function (x) { return x.from > now; })[0];
@@ -339,7 +340,7 @@ function simulateApply_(ctx, team, add, drop) {
 
 // ── Data ──────────────────────────────────────────────────────────────────
 
-function movesCtx_(now) {
+function movesCtx_(now, cached) {
   var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
   var tab = ss.getSheetByName(CLAIMS_TAB);
   if (!tab) { tab = ss.insertSheet(CLAIMS_TAB); tab.getRange(1, 1, 1, CLAIMS_HEAD.length).setValues([CLAIMS_HEAD]).setFontWeight('bold'); tab.setFrozenRows(1); tab.hideSheet(); }   // hidden: view-only owners can't open it
@@ -350,13 +351,19 @@ function movesCtx_(now) {
       period: String(r[3]).trim(), rank: Number(r[4]) || 0, add: String(r[5]).trim(), drop: String(r[6]).trim(),
       status: String(r[7]).trim(), note: String(r[8] || '').trim(), processed: when_(r[9]), until: when_(r[10]) };
   }).filter(function (c) { return c.id; });
-  var pool = [];
-  var fa = ss.getSheetByName('Free Agents & Waivers');
-  if (fa) fa.getRange(5, 2, Math.max(1, fa.getLastRow() - 4), 5).getDisplayValues().forEach(function (r) {
-    if (String(r[0]).trim()) pool.push({ name: String(r[0]).trim(), pro: r[1], role: r[2], avg: r[3], status: String(r[4]).trim() });
-  });
-  return { now: now, ss: ss, tab: tab, rows: rows, phase: movesPhase_(now), rosters: readRosters_(ss, 'Rosters 2.0'),
-           waivers: readList_(ss, 21), pool: pool };
+  var poolCache = null;   // the Free Agents & Waivers tab is slow (formulas): read it only when a move or the list needs it
+  var ctx = { now: now, ss: ss, tab: tab, rows: rows, phase: movesPhase_(now, cached), rosters: readRosters_(ss, 'Rosters 2.0'),
+           waivers: readList_(ss, 21) };
+  Object.defineProperty(ctx, 'pool', { get: function () {
+    if (poolCache) return poolCache;
+    poolCache = [];
+    var fa = ss.getSheetByName('Free Agents & Waivers');
+    if (fa) fa.getRange(5, 2, Math.max(1, fa.getLastRow() - 4), 5).getDisplayValues().forEach(function (r) {
+      if (String(r[0]).trim()) poolCache.push({ name: String(r[0]).trim(), pro: r[1], role: r[2], avg: r[3], status: String(r[4]).trim() });
+    });
+    return poolCache;
+  } });
+  return ctx;
 }
 
 // {teamId: [{name, row, col}]} from a roster tab: owner name as a header in B/F/J/N, 6 players under it.
@@ -447,7 +454,7 @@ function movesView_(ctx, team) {
     claims: mine,
     waiverSpot: order.indexOf(team) + 1 || null,
     waiverOrder: order.map(function (t) { return OWNER_NAMES[t]; }),
-    available: ctx.pool.filter(function (x) { return !rosteredBy_(ctx, x.name); }).map(function (x) {
+    available: (p.kind === 'claims' || p.kind === 'fa' ? ctx.pool : []).filter(function (x) { return !rosteredBy_(ctx, x.name); }).map(function (x) {
       return { name: x.name, pro: x.pro, role: x.role, avg: x.avg, onWaivers: p.kind !== 'fa' || onWaivers_(ctx, x.name) || /waiver/i.test(x.status) };
     })
   };
