@@ -63,13 +63,20 @@
   const team = id => D.teams.find(t => t.id === id);
   const matchOf = id => D.matchups.find(x => x.periodId === D.period.id && (x.home.teamId === id || x.away.teamId === id));
 
-  // Projections use the sheet's own Matchup forecast method: the sum of the 4 starters' season averages,
-  // and a win estimate of 1 / (1 + e^(-(mine - theirs) / 35)), kept between 5% and 95%. Estimates, not results.
-  const projOf = id => { const l = D.lineups.find(x => x.teamId === id && x.periodId === D.period.id);
-    const a = l ? l.starters.map(p => p.avg) : []; return a.length === 4 && a.every(v => typeof v === "number" && v > 0) ? a.reduce((x, y) => x + y, 0) : null; };
-  const winEst = (a, b) => Math.max(0.05, Math.min(0.95, 1 / (1 + Math.exp(-(a - b) / 35))));
-  const projLine = (a, b, an, bn) => a == null || b == null ? "" : `<div class="projrow"><span>Projected <b>${pts(a)}</b> – <b>${pts(b)}</b></span>
-    <span class="wc"><span class="wcbar"><span style="width:${(winEst(a, b) * 100).toFixed(0)}%"></span></span><span>${an} ${(winEst(a, b) * 100).toFixed(0)}% · ${bn} ${(winEst(b, a) * 100).toFixed(0)}%</span></span></div>`;
+  // Estimates (projections, win chance, margin, power rankings, playoff odds) are worked out by the Apps Script feed
+  // (feed/Estimates.gs) and only shown here. The site does no forecasting math. Estimates, never results.
+  const EST = () => (D && D.estimates) || null;
+  // This period's projection for a team: { proj, oppProj, win (0–1), margin, frozen }, or null.
+  const estMatch = id => { const e = EST(); if (!e || e.periodId !== D.period.id) return null;
+    const m = (e.matchups || []).find(x => x.home.teamId === id || x.away.teamId === id); if (!m || m.home.win == null || m.away.win == null) return null;
+    const home = m.home.teamId === id, me = home ? m.home : m.away, op = home ? m.away : m.home;
+    return { proj: me.proj, oppProj: op.proj, win: me.win, margin: home ? m.margin : -m.margin, frozen: m.frozen }; };
+  const pct0 = w => Math.round(w * 100);
+  const estTag = `<span class="esttag">Estimate</span>`;
+  // "ClaudAR by 35.10" from the feed's projected margin.
+  const marginText = (e, t, o) => e.margin === 0 ? "Even" : `${e.margin > 0 ? tname(t) : tname(o)} by ${pts(Math.abs(e.margin))}`;
+  const projLine = (e, t, o) => !e ? "" : `<div class="projrow est">${estTag}<span>Projected <b>${pts(e.proj)}</b> – <b>${pts(e.oppProj)}</b> · ${marginText(e, t, o)}</span>
+    <span class="wc"><span class="wcbar"><span style="width:${pct0(e.win)}%"></span></span><span>${tname(t)} ${pct0(e.win)}% · ${tname(o)} ${100 - pct0(e.win)}%</span></span></div>`;
   let schedWeek = {};
   document.addEventListener("click", e => { const b = e.target.closest("[data-sweek]"); if (b) { schedWeek[b.dataset.team] = Number(b.dataset.sweek); route(); } });
   function seasonView(t) {
@@ -88,8 +95,8 @@
     let det = `<div class="wkdet"><div class="mhead"><h3>Week ${sel.week} · ${esc(periodName(sel.periodId))}</h3>${played ? statusBadge(sel.status) : `<span class="status prov">Upcoming</span>`}</div>
       <div class="sides">${[[t, sel.points], [o, sel.against]].map(([x, v]) => x ? `<div class="side"><a class="sidelink" href="#${esc(x.id)}">${crest(x)}<span class="tn">${tname(x)}</span></a><span class="tot">${played ? pts(v) : "—"}</span></div>` : "").join('<span class="vs">VS</span>')}</div>`;
     if (played) det += `<p class="fine">${sel.status === "final" ? (sel.result === "W" ? `${tname(t)} won` : sel.result === "L" ? `${tname(t)} lost` : sel.result === "T" ? "Tie" : "") + " · from Standings 2.0." : "Live, provisional totals."}</p>`;
-    if (!played || sel.week === cur) { const a = projOf(t.id), b = o ? projOf(o.id) : null;
-      det += projLine(a, b, tname(t), o ? tname(o) : "") + `<p class="fine">Projection uses each team's current 4 starters' season averages (the sheet's Matchup forecast method). An estimate, not a result.</p>`; }
+    const se = sel.week === cur && sel.status !== "final" && o ? estMatch(t.id) : null;
+    if (se) det += projLine(se, t, o) + `<p class="fine">Projection: each side's 4 starters' season averages (the sheet's Matchup forecast), worked out by the feed${se.frozen ? " and frozen at lock" : ""}. An estimate, not a result.</p>`;
     return `<section aria-labelledby="ssh"><div class="mhead"><h2 id="ssh">Season schedule</h2><span class="sub">Tap a week</span></div>${det}</div><div class="wklist">${rows}</div></section>`;
   }
 
@@ -244,8 +251,9 @@
       const mine = m.home.teamId === t.id ? m.home : m.away, theirs = m.home.teamId === t.id ? m.away : m.home; opp = team(theirs.teamId);
       const same = typeof mine.total === "number" && typeof theirs.total === "number" && mine.total.toFixed(2) === theirs.total.toFixed(2) && m.status === "final" && m.winnerTeamId;
       const flag = x => m.status === "final" ? (m.winnerTeamId === x.id ? "Winner" : "") : (m.leaderTeamId === x.id ? "Leading" : "");
-      const pa = projOf(t.id), pb = projOf(opp.id), live = m.status !== "final" && pa != null && pb != null;
-      const half = (x, s, mp, op, side) => { const w = live ? Math.round(winEst(mp, op) * 100) : null;
+      const ea = m.status !== "final" ? estMatch(t.id) : null, eb = m.status !== "final" ? estMatch(opp.id) : null, live = !!(ea && eb);
+      const pa = ea && ea.proj, pb = eb && eb.proj;
+      const half = (x, s, mp, op, side) => { const w = live ? pct0((x.id === t.id ? ea : eb).win) : null;
         return `<div class="mh ${side}">
           <div class="mhtop"><a class="sidelink" href="#${esc(x.id)}" aria-label="Open ${tname(x)}">${crest(x)}</a>
             <div class="mhw">${w != null ? `<span class="wp">${w}% <small>win</small></span>` : `<span class="lead">${flag(x)}</span>`}</div></div>
@@ -256,7 +264,8 @@
           ${mp != null && m.status !== "final" ? `<span class="mproj">proj ${pts(mp)}</span>` : ""}${w != null && flag(x) ? `<span class="lead">${flag(x)}</span>` : ""}</div>`; };
       h += `<section class="board sl" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${phaseBadge(m.status)}</div>
         <div class="mhs">${half(t, mine, pa, pb, "l")}<span class="vs">VS</span>${half(opp, theirs, pb, pa, "r")}</div>
-        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : "Live totals, not a result. Win % is an estimate from each side's 4 starters' season averages (the sheet's forecast). Gold scores still have a series to play."}${same ? " Decided on unrounded score." : ""}</p>
+        ${live ? `<p class="estline">${estTag} Projected: ${marginText(ea, t, opp)}${ea.frozen ? " · set at lock" : ""}</p>` : ""}
+        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : `Live totals, not a result.${live ? " Win % and “proj” are estimates from each side's 4 starters' season averages (the sheet's Matchup forecast)." : ""} Gold scores still have a series to play.`}${same ? " Decided on unrounded score." : ""}</p>
         <button type="button" class="sharebtn" data-share="${esc(t.id)}">Share matchup card</button></section>`;
     }
     if (opp) h += h2hView(t, opp);
@@ -609,20 +618,42 @@
       <p class="fine">Seeds follow Standings 2.0. Status and clinch number are sheet columns: the clinch number is how many of your wins plus losses by the team you need to stay ahead of it takes to lock a top-4 spot.</p></section>`;
   }
 
+  // Power rankings and playoff odds: finished numbers from the feed (feed/Estimates.gs), redone once a week after it goes
+  // Final. Kept in their own dashed "Estimate" section so they never read as official standings.
+  function estimatesView() {
+    const e = EST(); if (!e || !e.power || !e.odds) return "";
+    const me = myTeam(), wk = e.power.week ? `after week ${e.power.week}` : "before week 1";
+    const pr = e.power.rows.map(r => { const t = team(r.teamId); if (!t) return "";
+      const bits = [r.roster != null ? `Roster ${pts(r.roster)}` : "", r.form != null ? `Form ${pts(r.form)}` : "", r.swing != null ? `Swing ±${r.swing.toFixed(1)}` : ""].filter(Boolean).join(" · ");
+      return `<li class="${t.id === me ? "mine" : ""}"><span class="sd">${r.rank}</span>${crest(t)}<span class="pn">${tname(t)}<span class="sub">${bits}</span></span><span class="pmv">${moveTag(r.move)}</span></li>`; }).join("");
+    const pctTxt = o => o.official ? o.official : o.pct >= 99.95 ? ">99.9%" : o.pct > 0 && o.pct < 0.05 ? "<0.1%" : `${o.pct.toFixed(1)}%`;
+    const od = e.odds.rows.map(o => { const t = team(o.teamId); if (!t) return "";
+      const ch = o.change == null || Math.abs(o.change) < 0.05 ? "" : `<span class="mv ${o.change > 0 ? "up" : "dn"}">${o.change > 0 ? "▲" : "▼"}${Math.abs(o.change).toFixed(1)}</span>`;
+      return `<li class="${t.id === me ? "mine" : ""}">${crest(t)}<span class="pn">${tname(t)}<span class="sub">proj. ${o.projW.toFixed(1)}–${o.projL.toFixed(1)}</span></span>
+        <span class="obar" aria-hidden="true"><span style="width:${Math.max(0, Math.min(100, o.pct))}%"></span></span><span class="opct"><b>${pctTxt(o)}</b>${ch}</span></li>`; }).join("");
+    return `<section class="estbox" aria-labelledby="esth"><div class="mhead"><h2 id="esth">Power rankings</h2>${estTag}</div>
+      <p class="fine top">How strong each team looks ${wk}. Not the official table. <b>Roster</b> = the 4 best season averages on the roster (50%). <b>Form</b> = average weekly total over the last 3 Final weeks (35%). <b>Swing</b> = how much weekly totals move, lower is steadier (15%, from week 3). Arrows show the change since last week.</p>
+      <ol class="pol pr">${pr}</ol>
+      <div class="mhead odh"><h2 id="oddh">Playoff odds</h2>${estTag}</div>
+      <ol class="pol odds" aria-labelledby="oddh">${od}</ol>
+      <p class="fine">The rest of the regular season (to week 19) played ${Number(e.odds.sims || 0).toLocaleString("en-US")} times from today's official records. Scores are drawn around each roster's strength on the sheet's 35-point win curve, and the top 4 by record, then points for, make it. “Clinched” and “Eliminated” come from Standings 2.0. Both lists are redone each week once it's Final, by the league's feed script.</p></section>`;
+  }
+
   function leagueView() {
     $("#picker").innerHTML = "";
     const dash = v => v == null ? "—" : v;
     let h = `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
-      <table class="stand"><thead><tr><th class="rk">Rank</th><th>Team</th><th class="num wv">Waiver</th><th class="num">PF</th><th class="num">PA</th></tr></thead><tbody>${D.teams.map(t =>
-      `<tr${t.id === myTeam() ? ' class="mine"' : ""}><td class="rk"><b>${esc(t.standing)}</b>${moveTag(t.move)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}<span class="tinfo"><span class="tnm">${tname(t)}</span>${t.name && t.ownerName ? `<span class="oname">${esc(t.ownerName)}</span>` : ""}<span class="wl">${record(t.record)}${stk(t.streak) ? ` · ${stk(t.streak)}` : ""}</span></span></a></td>
+      <table class="stand"><thead><tr><th class="rk">Rank</th><th>Team</th><th class="num wv">Waiver</th><th class="num">PF</th><th class="num">PA</th></tr></thead><tbody>${D.teams.map((t, i) =>
+      `${i === 4 ? `<tr class="cutrow"><td colspan="5"><span>Playoff line · top 4 make it</span></td></tr>` : ""}<tr class="${[t.id === myTeam() ? "mine" : "", i < 4 ? "in" : ""].filter(Boolean).join(" ")}"><td class="rk"><b>${esc(t.standing)}</b>${moveTag(t.move)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}<span class="tinfo"><span class="tnm">${tname(t)}</span>${t.name && t.ownerName ? `<span class="oname">${esc(t.ownerName)}</span>` : ""}<span class="wl">${record(t.record)}${stk(t.streak) ? ` · ${stk(t.streak)}` : ""}</span></span></a></td>
         <td class="num wv">${dash(t.waiver)}</td><td class="num">${t.pf == null ? "—" : pts(t.pf)}</td><td class="num">${t.pa == null ? "—" : pts(t.pa)}</td></tr>`).join("")}</tbody></table>
-      <p class="fine">Rank, arrows, streak, waiver order and points for/against come straight from Standings 2.0.</p></section>
-      ${playoffView()}
+      <p class="fine">Rank, arrows (change since last week), streak, waiver order and points for/against come straight from Standings 2.0. The top 4 make the playoffs.</p></section>
+      ${playoffView()}${estimatesView()}
       <section aria-labelledby="txh"><div class="mhead"><h2 id="txh">Transactions</h2><span class="sub">adds, drops, waivers</span></div>${txList(30, myTeam())}</section>`;
     h += `<section aria-labelledby="mu"><div class="mhead"><h2 id="mu">${esc(D.period.label)} matchups</h2><span class="sub">Live totals</span></div>${D.matchups.filter(m => m.periodId === D.period.id).map(m => {
       const row = s => { const x = team(s.teamId), ld = m.status === "final" ? m.winnerTeamId === x.id : m.leaderTeamId === x.id;
         return `<span class="r${ld ? " ld" : ""}">${crest(x)}${tname(x)}</span><span class="s">${pts(s.total)}</span>`; };
-      return `<a class="mini" href="#${esc(m.home.teamId)}">${row(m.home)}${row(m.away)}<span style="grid-column:1/-1">${phaseBadge(m.status)}</span></a>`;
+      const e = m.status !== "final" ? estMatch(m.home.teamId) : null;
+      return `<a class="mini" href="#${esc(m.home.teamId)}">${row(m.home)}${row(m.away)}<span style="grid-column:1/-1">${phaseBadge(m.status)}${e ? ` <span class="estin">est. ${marginText(e, team(m.home.teamId), team(m.away.teamId))} · ${pct0(e.win)}–${100 - pct0(e.win)}%</span>` : ""}</span></a>`;
     }).join("")}</section>`;
     return h;
   }
@@ -1228,11 +1259,11 @@
       ${tile("#trades", "Trade offers", offers ? `<span class="tbadge big">${offers}</span>` : "0", offers ? `waiting on you` : review ? `${review} under review` : "none open")}</div>`;
     if (m) {
       const mine = m.home.teamId === t.id ? m.home : m.away, theirs = m.home.teamId === t.id ? m.away : m.home, o = team(theirs.teamId);
-      const pa = projOf(t.id), pb = projOf(o.id), w = m.status !== "final" && pa != null && pb != null ? Math.round(winEst(pa, pb) * 100) : null;
+      const he = m.status !== "final" ? estMatch(t.id) : null, w = he ? pct0(he.win) : null;
       const flag = m.status === "final" ? (m.winnerTeamId === t.id ? "Won" : m.winnerTeamId ? "Lost" : m.tie ? "Tie" : "") : (m.leaderTeamId === t.id ? "Leading" : m.leaderTeamId ? "Trailing" : "");
       const same = m.status === "final" && m.winnerTeamId && pts(mine.total) === pts(theirs.total);
       h += `<h3 class="mysub">This week's matchup</h3><a class="hmatch" href="#${esc(t.id)}"><span class="hs">${crest(t)}<b>${pts(mine.total)}</b></span><span class="hv">${esc(D.period.label)}<br><span class="lead">${flag}</span></span><span class="hs r"><b>${pts(theirs.total)}</b>${crest(o)}</span></a>
-        <p class="hsub c">vs ${tname(o)}${w != null ? ` · ${w}% win estimate` : ""}${same ? " · decided on unrounded score" : ""} · <a href="#${esc(t.id)}">Open matchup ›</a></p>`;
+        <p class="hsub c">vs ${tname(o)}${w != null ? ` · <span class="estin">est. ${w}% to win · proj. ${marginText(he, t, o)}</span>` : ""}${same ? " · decided on unrounded score" : ""} · <a href="#${esc(t.id)}">Open matchup ›</a></p>`;
     }
     // Lineup status: lock countdown, whether a change is saved for the next lock (time only), and the current four.
     const lu = D.lineups.find(l => l.teamId === t.id && l.periodId === D.period.id);
@@ -1333,7 +1364,7 @@
     const row = x => { const a = team(x.home.teamId), b = team(x.away.teamId); if (!a || !b) return "";
       const lead = id => (x.status === "final" ? x.winnerTeamId : x.leaderTeamId) === id ? " ld" : "";
       return `<a class="hgame${a.id === me || b.id === me ? " mine" : ""}" href="#${esc(a.id)}"><span class="ht${lead(a.id)}">${crest(a)}<span>${tname(a)}</span><b>${pts(x.home.total)}</b></span><span class="ht${lead(b.id)}">${crest(b)}<span>${tname(b)}</span><b>${pts(x.away.total)}</b></span></a>`; };
-    const st = D.teams.map(x => `<a class="hst${x.id === me ? " mine" : ""}" href="#${esc(x.id)}"><span class="hrk">${esc(x.standing)}</span>${crest(x)}<span class="hn">${tname(x)}</span><span class="wl">${record(x.record)}</span></a>`).join("");
+    const st = D.teams.map((x, i) => `${i === 4 ? `<span class="hcut" aria-hidden="true"><span>Playoff line · top 4</span></span>` : ""}<a class="hst${x.id === me ? " mine" : ""}${i < 4 ? " in" : ""}" href="#${esc(x.id)}"><span class="hrk">${esc(x.standing)}${x.move ? moveTag(x.move) : ""}</span>${crest(x)}<span class="hn">${tname(x)}</span><span class="wl">${record(x.record)}</span></a>`).join("");
     const links = [["#rosters", "Rosters"], ["#league", "Standings"], ["#recap", "Weekly recap"], ["#stats", "Player stats"], ["#compare", "Compare players"], ["#schedule", "Pro schedule"], ["#lineup", "Set lineup"], ["#trades", "Trades"]].concat(C.movesOn ? [["#moves", "Waivers & pickups"]] : []);
     const rev = (D.trades || []).filter(x => x.status === "Under review");
     return (rev.length ? `<p class="hlock trnote">🤝 ${rev.length} trade${rev.length > 1 ? "s" : ""} under league review. <a href="#trades">See and vote ›</a></p>` : "") + `<section aria-labelledby="hgm"><div class="mhead"><h2 id="hgm">This week</h2><span class="sub">${esc(D.period.label)}</span></div><div class="hgames">${ms.map(row).join("")}</div>
@@ -1396,7 +1427,7 @@
   function sideView() {
     const el = $("#side"); if (!el || !D) return;
     const me = myTeam();
-    const st = D.teams.map(x => `<a class="hst${x.id === me ? " mine" : ""}" href="#${esc(x.id)}"><span class="hrk">${esc(x.standing)}</span>${crest(x)}<span class="hn">${tname(x)}</span><span class="wl">${record(x.record)}</span></a>`).join("");
+    const st = D.teams.map((x, i) => `${i === 4 ? `<span class="hcut" aria-hidden="true"><span>Playoff line · top 4</span></span>` : ""}<a class="hst${x.id === me ? " mine" : ""}${i < 4 ? " in" : ""}" href="#${esc(x.id)}"><span class="hrk">${esc(x.standing)}${x.move ? moveTag(x.move) : ""}</span>${crest(x)}<span class="hn">${tname(x)}</span><span class="wl">${record(x.record)}</span></a>`).join("");
     const wo = D.teams.filter(x => x.waiver).sort((a, b) => Number(a.waiver) - Number(b.waiver));
     el.innerHTML = `<section aria-labelledby="sdst"><div class="mhead"><h2 id="sdst">Standings</h2><a class="sub" href="#league">Full table ›</a></div><div class="sdlist">${st}</div></section>`
       + (wo.length ? `<section aria-labelledby="sdwo"><div class="mhead"><h2 id="sdwo">Waiver order</h2><a class="sub" href="#moves">Moves ›</a></div><ol class="sdwo">${wo.map(x => `<li>${crest(x)}<span>${tname(x)}</span></li>`).join("")}</ol></section>` : "")
