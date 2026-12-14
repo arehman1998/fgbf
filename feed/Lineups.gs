@@ -58,7 +58,7 @@ function handleLineup(req) {
   if (bad) return { ok: false, error: bad };
 
   var sh = SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup');
-  var lock = lockState(new Date());
+  var lock = lockState(new Date(), req.action !== 'save');   // opening the form may use a 45 s old lock check; saving never does
   if (req.action === 'save') {
     if (lock.locked) return { ok: false, error: lock.reason, lock: lock };
     var picks = (req.starters || []).map(function (v) { return String(v || '').trim(); });
@@ -135,7 +135,16 @@ function checkPicks(picks, eligible) {
   return null;
 }
 
-function lockState(now) {
+// cached: reuse the last lock check for up to 45 seconds (only for showing a form; every write recomputes it).
+function lockState(now, cached) {
+  var cache = CacheService.getScriptCache();
+  if (cached) { var hit = cache.get('fgbf:lock'); if (hit) try { var h = JSON.parse(hit); if (h.at && now - new Date(h.at) < 45000 && !(h.until && now >= new Date(h.until))) return h.lock; } catch (e) {} }
+  var out = lockStateFresh_(now);
+  try { if (!out.locked || !out.reason || !/Can't confirm/.test(out.reason)) cache.put('fgbf:lock', JSON.stringify({ at: now.toISOString(), lock: out, until: out.locksAt || null }), 60); } catch (e) {}
+  return out;
+}
+
+function lockStateFresh_(now) {
   try {
     var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
     var banner = String(SpreadsheetApp.openById(id).getRange("'Lineup Center'!A5").getDisplayValue() || '');
