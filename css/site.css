@@ -877,7 +877,8 @@ body.xmas .waiver[data-kind=lineup]::before{content:"\1F4CB"}
 .opct{display:grid;justify-items:end;line-height:1.1}.opct b{font:700 16px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}.opct .mv{margin:0;font-size:10px}
 .estbox .sub{margin-left:0;font-size:11.5px}
 /* Playoff line under 4th place */
-.stand tr.in td.rk{box-shadow:inset 3px 0 0 #22c55e}
+.stand tr.in td.rk{position:relative;padding-left:12px}.stand tr.in td.rk::before{content:"";position:absolute;left:2px;top:9px;bottom:9px;width:4px;border-radius:99px;background:#22c55e}
+.stand td.rk{padding-left:12px}
 .stand tr.cutrow td{padding:0;border-bottom:0;height:16px;text-align:center;font:700 10.5px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);background:linear-gradient(var(--mute),var(--mute)) center/100% 1.5px no-repeat}
 .stand tr.cutrow td span{background:var(--panel);padding:0 8px}
 .hcut{grid-column:1/-1;display:block;text-align:center;font:700 10px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);background:linear-gradient(var(--mute),var(--mute)) center/100% 1px no-repeat;margin:2px 0}
