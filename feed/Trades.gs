@@ -344,3 +344,67 @@ function fmtEt_(d) { return Utilities.formatDate(d, 'America/New_York', "EEE MMM
 
 // Discord (Discord.gs post_). Never blocks a trade: a missing webhook or a Discord error is only logged.
 function notify_(text, ping) { try { post_(text, ping); } catch (e) { console.error(e); } }
+
+// ── Trade analyzer (commissioner chose the method, 2026-12-14) ─────────────────────────────────────────────────────────
+// Public and read-only: GET <feed>/exec?trade=1&a=<team>&b=<team>&give=Name,Name&get=Name,Name (Code.gs doGet routes it).
+// Lineup strength = the best 4 of a team's 6 rostered players by the sheet's own "2.0 Avg" (Lineup Center, the number the
+// site shows as "proj"). No role limits, like the league's lineup rule. Players without an average count 0 and are listed.
+// The answer is an estimate for comparing rosters, never a score, record or result. It reads only the feed's kept copy of
+// Lineup Center (already public), never the workbook itself unless no copy exists, and writes nothing.
+function analyzeTrade_(p) {
+  var a = String(p.a || '').toLowerCase(), b = String(p.b || '').toLowerCase();
+  if (!OWNER_NAMES[a] || !OWNER_NAMES[b] || a === b) return { ok: false, error: 'Pick two different teams.' };
+  var give = splitNames_(p.give).slice(0, 6), get = splitNames_(p.get).slice(0, 6);
+  var rosters = analyzerRosters_();
+  if (!rosters || !rosters[a] || !rosters[b]) return { ok: false, error: 'Rosters are not in the feed right now. Try again in a minute.' };
+  var has = function (list, n) { return list.some(function (x) { return key_(x.name) === key_(n); }); };
+  var missA = give.filter(function (n) { return !has(rosters[a], n); }), missB = get.filter(function (n) { return !has(rosters[b], n); });
+  if (missA.length || missB.length) return { ok: false, error: 'Not on that roster: ' + missA.concat(missB).join(', ') + '.' };
+  var avgOf = {}; Object.keys(rosters).forEach(function (t) { rosters[t].forEach(function (x) { avgOf[key_(x.name)] = x; }); });
+  var swap = function (list, out, inn) {
+    var outK = out.map(key_);
+    return list.filter(function (x) { return outK.indexOf(key_(x.name)) < 0; }).concat(inn.map(function (n) { return avgOf[key_(n)]; }));
+  };
+  var side = function (team, before, after) {
+    var s0 = best4_(before), s1 = best4_(after);
+    return { team: team, before: s0, after: s1, change: r2_(s1.total - s0.total) };
+  };
+  return { ok: true, method: 'Best 4 of 6 by the sheet\'s 2.0 Avg (estimate, not a score)',
+    give: give, get: get,
+    sides: [side(a, rosters[a], swap(rosters[a], give, get)), side(b, rosters[b], swap(rosters[b], get, give))],
+    noAvg: Object.keys(avgOf).filter(function (k) { return avgOf[k].avg == null; }).map(function (k) { return avgOf[k].name; })
+      .filter(function (n) { return give.concat(get).some(function (x) { return key_(x) === key_(n); }); }) };
+}
+function best4_(list) {
+  var sorted = list.slice().sort(function (x, y) { return (y.avg == null ? -1 : y.avg) - (x.avg == null ? -1 : x.avg); });
+  var top = sorted.slice(0, 4);
+  return { total: r2_(top.reduce(function (s, x) { return s + (x.avg || 0); }, 0)),
+    starters: top.map(function (x) { return { name: x.name, avg: x.avg }; }),
+    bench: sorted.slice(4).map(function (x) { return { name: x.name, avg: x.avg }; }) };
+}
+function r2_(n) { return Math.round(n * 100) / 100; }
+// Team → [{ name, avg }] from the feed's kept copy of Lineup Center (same blocks js/feedmap.js reads: header row with the
+// owner in A/G and "(W–L)" in C/I, then 2 rows, then 6 players: name in D/J, 2.0 Avg in C/I). Kept 10 minutes on its own,
+// because a trade or lineup save clears the feed copy.
+function analyzerRosters_() {
+  var cache = CacheService.getScriptCache(), hit = cache.get('ana:rosters');
+  var body = readCache(cache);
+  if (!body && hit) try { return JSON.parse(hit); } catch (e) {}
+  if (!body) body = warmFeed_(cache);
+  if (!body) return null;
+  var rows = ((JSON.parse(body).raw || {}).lineupSheet) || [], ids = {}, out = {};
+  Object.keys(OWNER_NAMES).forEach(function (k) { ids[OWNER_NAMES[k].toLowerCase()] = k; });
+  for (var i = 0; i < rows.length; i++) [0, 6].forEach(function (c) {
+    var r = rows[i] || [], id = ids[String(r[c] || '').trim().toLowerCase()];
+    if (!id || !/\(\s*\d+\s*[–-]\s*\d+/.test(r[c + 2] || '')) return;
+    var list = [];
+    for (var j = i + 3; j < i + 9 && j < rows.length; j++) {
+      var name = String((rows[j] || [])[c + 3] || '').trim(); if (!name) continue;
+      var v = Number(String((rows[j] || [])[c + 2] || '').replace(/[^\d.\-]/g, ''));
+      list.push({ name: TRADE_ALIASES[name.toLowerCase()] || name, avg: String((rows[j] || [])[c + 2] || '').trim() !== '' && isFinite(v) ? v : null });
+    }
+    out[id] = list;
+  });
+  try { cache.put('ana:rosters', JSON.stringify(out), 600); } catch (e) {}
+  return out;
+}
