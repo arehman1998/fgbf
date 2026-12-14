@@ -11,8 +11,8 @@
  * Center J:K (pro teams), FGBF Status, average2.0 (approved 2026-12-09; its
  * tag-row formulas only, to name pro teams), Season Setup A29:A44 (pro team
  * names only), Season Setup A2:H24 (period name, event id, dates, tab, status), the current scoring tab
- * (named in Lineup Center A2), Transactions, the optional Player Status tab (commissioner's roster notes), and
- * Draft rows 26–32 (owner header + picks by round; added 2026-12-14 for the draft recap).
+ * (named in Lineup Center A2), Transactions, Lineup Submissions A and F (owner + save time, never the picks), the optional Player Status tab
+ * (commissioner's roster notes), and Draft rows 26–32 (owner header + picks by round; added 2026-12-14 for the draft recap).
  * Never read: Commissioner Waivers, Private Lineups, Roster Log, Copy of
  * average2.0, owner emails, waiver responses, Commissioner Desk.
  *
@@ -98,6 +98,9 @@ function buildRaw() {
         .map(function (r) { return [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10]]; }),
       // Only a number per owner (open offers sent to them), for the red badge on the Trades tab. No players, no senders.
       tradeInbox: tradeRows.reduce(function (o, r) { if (String(r[6] || '').trim() === 'Proposed' && r[3]) o[String(r[3]).trim()] = (o[String(r[3]).trim()] || 0) + 1; return o; }, {}),
+      // Lineup save times (approved for the My Team dashboard, 2026-12-14): Lineup Submissions col A owner and col F "Saved (ET)"
+      // only. The starter picks in cols B:E stay private and are never read here.
+      lineupSaved: read('Lineup Submissions', 2, 1, 20, 6).filter(function (r) { return r[0] && r[5]; }).map(function (r) { return [r[0], r[5]]; }),
       // Pro roster news (Roster.gs): Breaking Point transfers since TRANSFERS_SINCE, and the commissioner's optional
       // "Player Status" tab (Player | Status | Note | Updated). The site flags rostered players from these.
       transfers: cachedTransfers_(),
