@@ -983,22 +983,31 @@
       <nav class="hlinks" aria-label="Go to">${links.map(([h, l]) => `<a href="${h}">${l}</a>`).join("")}${C.movesOn ? "" : waiverLink("Waivers")}</nav>`;
   }
 
-  // Red number on the Trades tab: open offers sent to my team (from the PIN view when it is open, else the feed's count).
-  function tradeBadge() {
-    const a = $('.tabs a[data-tab=trades]'); if (!a) return;
-    const me = myTeam(), n = !me ? 0 : TR.view && TR.team === me ? (TR.view.offers || []).filter(x => x.to === me && !x.saving).length : (D.tradeInbox || {})[me] || 0;
-    let b = a.querySelector(".tbadge");
-    if (!n) { if (b) b.remove(); return; }
-    if (!b) { b = document.createElement("span"); b.className = "tbadge"; a.appendChild(b); }
-    b.textContent = n > 9 ? "9+" : n; a.setAttribute("aria-label", `Trades, ${n} offer${n > 1 ? "s" : ""} waiting`);
+  // Red number: open offers sent to my team (from the PIN view when it is open, else the feed's count).
+  const tradeCount = () => { const me = myTeam(); return !me ? 0 : TR.view && TR.team === me ? (TR.view.offers || []).filter(x => x.to === me && !x.saving).length : (D.tradeInbox || {})[me] || 0; };
+  const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
+  // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
+  const GROUPS = { home: "home", team: "team", rosters: "players", stats: "players", schedule: "players", league: "league", recap: "league", lineup: "manage", trades: "manage", moves: "manage" };
+  const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["recap", "Recap"]],
+                 manage: [["lineup", "Lineup"], ["trades", "Trades"], ["moves", "Moves"]] };
+  const lastSub = {};
+  function navRender(tab, k) {
+    const grp = GROUPS[tab]; if (SUBS[grp]) lastSub[grp] = tab;
+    document.querySelectorAll(".bnav a").forEach(a => {
+      const g = a.dataset.grp, on = g === grp;
+      a.setAttribute("aria-current", on ? "page" : "false");
+      if (g === "team") a.href = "#" + (tab === "team" && team(k) ? k : myTeam() || D.teams[0].id);
+      else if (SUBS[g]) a.href = "#" + (lastSub[g] || SUBS[g][0][0]);
+      const n = g === "manage" ? tradeCount() : 0, b = a.querySelector(".tbadge");
+      if (b) b.remove(); if (n) { a.insertAdjacentHTML("beforeend", badge(n)); a.setAttribute("aria-label", `Manage, ${n} trade offer${n > 1 ? "s" : ""} waiting`); } else a.removeAttribute("aria-label");
+    });
+    $("#subtabs").innerHTML = SUBS[grp] ? `<nav class="subtabs" aria-label="${esc(grp)} sections">${SUBS[grp].map(([id, label]) => `<a href="#${id}"${id === tab ? ' aria-current="page"' : ""}>${label}${id === "trades" ? badge(tradeCount()) : ""}</a>`).join("")}</nav>` : "";
   }
   function route() {
     const k = location.hash.slice(1) || "home";
     const tab = ["home", "league", "recap", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
-    document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
-    $('.tabs a[data-tab=team]').href = "#" + (tab === "team" && team(k) ? k : myTeam() || D.teams[0].id);
-    tradeBadge();
+    navRender(tab, k);
     $("#view").innerHTML = tab === "home" ? homeView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
   }
 
