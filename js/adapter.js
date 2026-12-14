@@ -4,6 +4,25 @@ window.FGBF_ADAPTER = (() => {
   const ROLES = ["AR/Flex", "SMG", null]; // null = role not set in the sheet (shown as such, never guessed)
   const STATUS = ["provisional", "final"];
   const slug = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  // Gold score = the player's pro team still has a series to play. The FGBF Status slate is typed by hand and never
+  // drops a match once it's played or a team is out, so recount from Breaking Point itself (live results).
+  function liveSeriesLeft(d) {
+    const bp = (d.bp || []).filter(m => m.periodId === d.period.id);
+    if (!bp.length || !d.lineups) return;
+    const mine = pro => bp.filter(m => m.t1 === pro || m.t2 === pro);
+    const left = pro => {
+      const ms = mine(pro); if (!ms.length) return null;                       // not in Breaking Point: keep the slate count
+      const out = ms.some(m => m.w && m.w !== (m.t1 === pro ? 1 : 2) && !m.lnx);  // lost with no loser-bracket match = eliminated
+      if (out) return 0;
+      const open = ms.filter(m => !m.w).length;
+      if (open) return open;
+      return bp.some(m => !m.w && (!m.t1 || !m.t2)) ? 1 : 0;                   // alive, next opponent not set yet
+    };
+    d.lineups.forEach(l => [...(l.starters || []), ...(l.bench || [])].forEach(p => {
+      const n = p.proTeam ? left(p.proTeam) : null; if (n != null) p.seriesLeft = n;
+    }));
+  }
+
 
   function validate(d) {
     const errs = [];
@@ -103,6 +122,7 @@ window.FGBF_ADAPTER = (() => {
       // Pro roster news: Breaking Point transfers (feed, else the copy in static.json) + the optional Player Status tab.
       if (d) { d.transfers = feed && feed.raw && Array.isArray(feed.raw.transfers) ? feed.raw.transfers : (st.transfers || []);
                d.playerStatus = (feed && feed.raw && feed.raw.playerStatus) || []; }
+      if (d) liveSeriesLeft(d);
       const errs = validate(d);
       if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
       d = merge(d, st);
