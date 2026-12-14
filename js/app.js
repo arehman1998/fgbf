@@ -130,7 +130,7 @@
       <span class="tag ${r}">${esc(p.role || "No role")}</span>${typeof p.avg === "number" ? `<span class="proj">proj ${pts(p.avg)}</span>` : `<span class="proj"></span>`}${oppStrip(p)}</div>`;
   }
   // Roster-news tag: "Benched", "Dropped", … with the full reason on hover and in the player sheet.
-  const FLAGWORD = { benched: "Benched", dropped: "Dropped", sub: "Sub", moved: "Moved", dnq: "Didn't qualify" };
+  const FLAGWORD = { benched: "Benched", dropped: "Dropped", sub: "Sub", moved: "Moved", dnq: "Didn't qualify", elim: "Knocked out" };
   const flagTag = (f, long) => !f ? "" : `<span class="ptag ${esc(f.kind)}" title="${esc(f.label)} · ${esc(f.source)}${f.date ? ", " + esc(f.date) : ""}">⚠ ${esc(long ? f.label : FLAGWORD[f.kind] || "Out")}</span>`;
   const pairs = (a, b, bench) => { const n = Math.max(a.length, b.length); let h = "";
     for (let i = 0; i < n; i++) h += `<div class="prow">${pcell(a[i], bench, "l")}${pcell(b[i], bench, "r")}</div>`;
@@ -175,6 +175,20 @@
       <p class="sitmsg">${outs.length ? outs.map((o, i) => `Suggested swap: start <b>${esc(ins[i])}</b> instead of <b>${esc(o)}</b>`).join(" · ") : "Your four starters are already the best by season average."}</p>
       <ol class="sitl">${[...all].sort((a, b) => (bl.includes(lc(b.name)) - bl.includes(lc(a.name))) || ((b.avg ?? -1) - (a.avg ?? -1))).map(li).join("")}</ol>
       <p class="fine">A suggestion, not a rule: best 4 season averages among players whose team plays this event. Matchups, form and roles aren't weighed.</p></div>`;
+  }
+
+  // Lineup warnings (2026-12-14): starters who may not score this event (benched, dropped, sub, out, didn't qualify, knocked
+  // out), with the best unflagged bench player by season average as a suggested swap. Labels only: the sheet's lineup is
+  // official and nothing here moves a player. "Moved" (traded to another pro team) still plays, so it isn't a warning.
+  const hurt = n => { const f = flagOfName(n); return f && f.kind !== "moved" ? f : null; };
+  function lineupWarn(starters, bench, where) {
+    const bad = starters.filter(hurt); if (!bad.length) return "";
+    const subs = bench.filter(n => !hurt(n)).map(sitInfo).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
+    const locked = D.period.locked && !(D.period.lockAt && Date.parse(D.period.lockAt) > Date.now());
+    const li = (n, i) => { const f = hurt(n), sub = subs[i];
+      return `<li><b>${esc(n)}</b> ${flagTag(f, true)}${sub ? ` <span class="sub">→ bench option: <b>${esc(sub.name)}</b>${sub.avg != null ? ` (${pts(sub.avg)} avg)` : ""}</span>` : ""}</li>`; };
+    return `<section class="newsbox luwarn" aria-labelledby="lw-${where}"><h2 id="lw-${where}">⚠ ${bad.length} starter${bad.length > 1 ? "s" : ""} may not score</h2><ul>${bad.map(li).join("")}</ul>
+      <p class="fine">${locked ? "Rosters are locked. If a flagged starter plays no maps, the league's auto-sub rule applies." : where === "form" ? "Swap them in your picks below before the lock, or keep them if you know better." : `<a href="#lineup">Swap them before the lock ›</a>`} Flags come from Breaking Point and the commissioner's Player Status tab.</p></section>`;
   }
 
   // Share card: a 1200×675 PNG of the matchup (good for Discord), drawn on a canvas from what's on screen.
@@ -247,6 +261,7 @@
     }
     if (opp) h += h2hView(t, opp);
     const olu = luOf(opp);
+    if (lu) h += lineupWarn(lu.starters.map(p => p.player), (lu.bench || []).map(p => p.player), "team");
     h += `<section aria-labelledby="sh"><div class="mhead"><h2 id="sh">Starters</h2>${D.period.locked ? `<span class="status lock" style="color:var(--mute)">Locked</span>` : ""}</div>`;
     if (lu || olu) {
       h += `<div class="pgrid">${pairs(lu ? lu.starters : [], olu ? olu.starters : [])}</div>`;
@@ -638,12 +653,14 @@
         : `<p class="lumsg open">Open for changes${lk.locksAt ? ` until ${etTime(lk.locksAt)}` : ""}.</p>`;
       const current = L.defaults, pending = current.map((x, i) => L.changes[i] || x);
       const hasPending = L.changes.some(Boolean) && pending.join("|") !== current.join("|");
+      if (lk.locked) h += lineupWarn(current, L.eligible.filter(p => !current.includes(p)), "form");
       h += block("Current starters", "bench below, not counted", current);
       if (hasPending) h += block("Your pending change", "starts at the next lock unless the commissioner overrides it", pending)
         + `<p class="fine">${esc(L.savedNote || "This change was entered in your lineup sheet, not on this site.")}</p>`;
       if (!lk.locked) {
         const dup = LU.picks.filter((p, i) => p && LU.picks.indexOf(p) !== i);
         const bench = L.eligible.filter(p => !LU.picks.includes(p));
+        h += lineupWarn(LU.picks.filter(Boolean), bench, "form");
         h += `<form id="lusave" class="lupicks"><h3>Change for the next lock</h3>${[0, 1, 2, 3].map(i => {
             const cur = LU.picks[i], r = roleCls(roleOf(canonName(cur)));
             return `<label class="luslot"><span class="sl">Starter ${i + 1}</span>
@@ -732,6 +749,43 @@
     return `<article class="trade${a.id === myTeam() || b.id === myTeam() ? " mine" : ""}"><div class="mhead"><h3>${esc(x.id)}</h3>${trStatus(x.status)}</div>
       <div class="trsides">${side(a, x.give)}${side(b, x.get)}</div><p class="fine trf">${foot}</p>${x.note && !["Approved", "Vetoed"].includes(x.status) ? `<p class="fine">${esc(x.note)}</p>` : ""}${extra || ""}</article>`;
   }
+  // Trade analyzer (commissioner chose the method, 2026-12-14): the league script (feed/Trades.gs analyzeTrade_) works out
+  // each team's best 4 of 6 by the sheet's 2.0 Avg before and after, from its kept copy of Lineup Center. The site only
+  // shows the finished numbers it sends back. An estimate for comparing rosters, never a score or a result.
+  const AN = {}; let anTimer;
+  const anKey = (a, b, give, get) => [a, b, [...give].sort().join(","), [...get].sort().join(",")].join("|");
+  async function analyze(a, b, give, get) {
+    const k = anKey(a, b, give, get); if (!C.feedUrl || (AN[k] && (AN[k].busy || AN[k].res))) return;
+    AN[k] = { busy: true }; route();
+    const q = new URLSearchParams({ trade: "1", a, b, give: give.join(","), get: get.join(",") });
+    try {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 45000);
+      const r = await (await fetch(C.feedUrl + (C.feedUrl.includes("?") ? "&" : "?") + q, { signal: ctl.signal })).json();
+      clearTimeout(tm);
+      AN[k] = r && r.ok && Array.isArray(r.sides) ? { res: r } : { err: (r && r.error) || "The analyzer isn't switched on in the league script yet." };
+    } catch (e) { AN[k] = { err: "Couldn't reach the analyzer. Check your connection and try again." }; }
+    route();
+  }
+  function anBox(a, b, give, get, auto) {
+    if (!C.feedUrl || !give.length || give.length !== get.length) return "";
+    const k = anKey(a, b, give, get), st = AN[k], data = esc(JSON.stringify([a, b, give, get]));
+    if (!st && auto) { clearTimeout(anTimer); anTimer = setTimeout(() => analyze(a, b, give, get), 600); }
+    if (!st && !auto) return `<div class="anbox"><button type="button" class="trb ghost" data-an="${data}">📊 Analyze this trade</button></div>`;
+    if (!st || st.busy) return `<div class="anbox"><p class="fine">📊 Working out lineup strength…</p></div>`;
+    if (st.err) return `<div class="anbox"><p class="lumsg err">${esc(st.err)}</p><button type="button" class="trb ghost" data-an="${data}" data-anretry="1">Try again</button></div>`;
+    const r = st.res, warn = [...give, ...get].map(n => [n, hurt(n)]).filter(x => x[1]);
+    const row = sd => { const t = team(sd.team); if (!t) return "";
+      const c = sd.change > 0.004 ? "up" : sd.change < -0.004 ? "dn" : "";
+      return `<div class="anrow"><div class="anhead">${crest(t)}<b>${tname(t)}</b><span class="anc ${c}">${sd.change > 0.004 ? "+" : ""}${pts(sd.change)}</span></div>
+        <p class="anv">${pts(sd.before.total)} now → <b>${pts(sd.after.total)}</b> after</p>
+        <p class="anst">Best 4 after: ${sd.after.starters.map(x => `${esc(x.name)} <span class="sub">${pts(x.avg)}</span>`).join(", ")}</p></div>`; };
+    return `<div class="anbox"><h4>📊 Lineup strength <span class="sub">estimate, not a score</span></h4>${r.sides.map(row).join("")}
+      ${warn.length ? `<p class="fine">${warn.map(([n, f]) => `<b>${esc(n)}</b> ${flagTag(f)}`).join(" · ")}</p>` : ""}
+      ${(r.noAvg || []).length ? `<p class="fine">No 2.0 Avg yet, counted as 0: ${r.noAvg.map(esc).join(", ")}.</p>` : ""}
+      <p class="fine">Best 4 of each 6-man roster by the sheet's 2.0 Avg, worked out by the league script. Roles, matchups, form and who plays this event aren't weighed.</p></div>`;
+  }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-an]"); if (!b) return;
+    const [a, x, give, get] = JSON.parse(b.dataset.an); if (b.dataset.anretry) delete AN[anKey(a, x, give, get)]; analyze(a, x, give, get); });
   function tradesView() {
     $("#picker").innerHTML = "";
     const all = D.trades;
@@ -740,7 +794,7 @@
     if (all == null) h += `<p class="empty">Trades show here after the feed script update.</p>`;
     else {
       const rev = all.filter(x => x.status === "Under review"), done = all.filter(x => x.status !== "Under review");
-      h += `<h3 class="pm">Under review</h3>${rev.length ? rev.map(x => tradeCard(x)).join("") : `<p class="empty">No trades under review.</p>`}
+      h += `<h3 class="pm">Under review</h3>${rev.length ? rev.map(x => tradeCard(x, anBox(x.from, x.to, x.give, x.get))).join("") : `<p class="empty">No trades under review.</p>`}
         <h3 class="pm">Recent trades</h3>${done.length ? done.slice(0, 15).map(x => tradeCard(x)).join("") : `<p class="empty">No trades yet.</p>`}`;
     }
     h += `</section>`;
@@ -762,8 +816,8 @@
         : `<p class="lumsg lockd">🔒 ${esc(w.reason || "Trading is closed right now.")}</p>`;
       const inbox = v.offers.filter(x => x.to === me), sent = v.offers.filter(x => x.from === me);
       const btn = (act, id, label, cls) => `<button type="button" class="trb ${cls || ""}" data-tract="${act}" data-trid="${esc(id)}"${TR.busy ? " disabled" : ""}>${label}</button>`;
-      if (inbox.length) h += `<h3 class="pm">Offers to you</h3>` + inbox.map(x => tradeCard(x, `<div class="trbtns">${w.canAccept ? btn("trade_accept", x.id, "Accept") : ""}${btn("trade_decline", x.id, "Decline", "ghost")}</div>`)).join("");
-      if (sent.length) h += `<h3 class="pm">Your offers</h3>` + sent.map(x => tradeCard(x, `<div class="trbtns">${btn("trade_cancel", x.id, "Cancel offer", "ghost")}</div>`)).join("");
+      if (inbox.length) h += `<h3 class="pm">Offers to you</h3>` + inbox.map(x => tradeCard(x, anBox(x.from, x.to, x.give, x.get) + `<div class="trbtns">${w.canAccept ? btn("trade_accept", x.id, "Accept") : ""}${btn("trade_decline", x.id, "Decline", "ghost")}</div>`)).join("");
+      if (sent.length) h += `<h3 class="pm">Your offers</h3>` + sent.map(x => tradeCard(x, (x.saving ? "" : anBox(x.from, x.to, x.give, x.get)) + `<div class="trbtns">${btn("trade_cancel", x.id, "Cancel offer", "ghost")}</div>`)).join("");
       const revs = v.reviews || [];
       if (revs.length) h += `<h3 class="pm">Vote on trades</h3>` + revs.map(x => tradeCard(x, `<div class="trbtns">${x.mine ? `<span class="fine">Your trade. You can't veto it.</span>`
         : x.voted ? `<span class="fine">You vetoed this trade.</span>` : btn("trade_veto", x.id, "Veto this trade", "warn")}</div>`)).join("");
@@ -779,6 +833,7 @@
           <label class="luform">Trade with <select name="to"><option value="">Choose a team</option>${others.map(t => `<option value="${esc(t.id)}"${t.id === TR.to ? " selected" : ""}>${tname(t)}</option>`).join("")}</select></label>
           <div class="trsides"><div><h4>You send</h4>${box(mine, "give")}</div>${TR.to ? `<div><h4>You get</h4>${theirs.length ? box(theirs, "get") : `<p class="empty">Roster not in the feed yet.</p>`}</div>` : ""}</div>
           ${TR.give.length || TR.get.length ? `<p class="fine">${TR.give.length} for ${TR.get.length}${TR.give.length !== TR.get.length ? ": both sides need the same number of players." : amBad ? ": an AM player can only be traded for another AM player." : ""}</p>` : ""}
+          ${even ? anBox(me, TR.to, TR.give, TR.get, true) : ""}
           <button type="submit"${!TR.to || !even || TR.busy ? " disabled" : ""}>Send offer</button></form>`;
       } else if (elim.includes(me)) h += `<p class="lumsg lockd">Your team is out of playoff contention, so it can't trade.</p>`;
     }
@@ -969,7 +1024,7 @@
         <p class="hsub c">vs ${tname(o)}${w != null ? ` · ${w}% win estimate` : ""} · <a href="#${esc(t.id)}">Open matchup ›</a></p>`;
     }
     const np = D.nextPeriod, lockAt = D.period.lockAt && Date.parse(D.period.lockAt) > Date.now() ? D.period.lockAt : np && np.lockAt;
-    h += `<p class="hlock">${D.period.locked && !(D.period.lockAt && Date.parse(D.period.lockAt) > Date.now()) ? `🔒 ${esc(D.period.label)} rosters are locked.` : ""}${lockAt ? ` Next lock <b>${etFull(lockAt)}</b>.` : ""} <a href="#lineup">Set your lineup ›</a></p>${homeAlerts()}${phaseLine()}</section>`;
+    h += `<p class="hlock">${D.period.locked && !(D.period.lockAt && Date.parse(D.period.lockAt) > Date.now()) ? `🔒 ${esc(D.period.label)} rosters are locked.` : ""}${lockAt ? ` Next lock <b>${etFull(lockAt)}</b>.` : ""} <a href="#lineup">Set your lineup ›</a></p>${homeAlerts()}${(n => n ? `<p class="hlock alert"><a href="#alerts">🔔 ${n} new alert${n > 1 ? "s" : ""} ›</a></p>` : "")(unreadCount())}${phaseLine()}</section>`;
     // Your best starter this period, from the sheet's live scores.
     const lu = D.lineups.find(l => l.teamId === t.id && l.periodId === D.period.id);
     const news = lu ? [...lu.starters.map(p => ({ p, st: true })), ...(lu.bench || []).map(p => ({ p, st: false }))].filter(x => x.p.flag) : [];
@@ -986,6 +1041,72 @@
     if (needsDrop()) h += `<p class="hlock alert"><span class="rdot" aria-hidden="true"></span> A waiver claim still needs a drop. <a href="#moves">Pick one ›</a></p>`;
     if (dotOn("lineup", keys) && at) h += `<p class="hlock alert"><span class="rdot" aria-hidden="true"></span> Lineups lock in under 48 hours and you haven't opened your lineup yet. <a href="#lineup">Check your starters ›</a></p>`;
     return h;
+  }
+  // Alerts center (2026-12-14): trade offers, waiver status and lineup alerts for "my team" in one list. Built on this device
+  // from the public feed plus whatever the owner opened with their PIN in this tab (offers, claims); nothing is sent anywhere,
+  // no push service. Read/unread is remembered on this device only (localStorage), by a key per alert.
+  const READKEY = "fgbf-alerts-read";
+  const readSet = () => { try { return JSON.parse(localStorage.getItem(READKEY) || "[]"); } catch (e) { return []; } };
+  const markRead = keys => { try { const a = readSet(); keys.forEach(k => { if (!a.includes(k)) a.push(k); }); localStorage.setItem(READKEY, JSON.stringify(a.slice(-300))); } catch (e) {} };
+  function alertItems() {
+    const me = myTeam(); if (!me || !D) return [];
+    const out = [], add = (key, cat, urgent, html, href) => out.push({ key, cat, urgent, html, href });
+    const tn = id => { const t = team(id); return t ? tname(t) : esc(id); };
+    const list = a => a.map(n => `<b>${esc(n)}</b>`).join(", ");
+    // Trades
+    if (TR.view && TR.team === me) (TR.view.offers || []).filter(x => x.to === me && !x.saving).forEach(x =>
+      add("tro:" + x.id, "trade", true, `${tn(x.from)} offers ${list(x.give)} for your ${list(x.get)}.`, "#trades"));
+    else { const n = tradeCount(); if (n) add("trin:" + n, "trade", true, `${n} trade offer${n > 1 ? "s are" : " is"} waiting for you. Open Trades with your PIN to answer.`, "#trades"); }
+    (D.trades || []).forEach(x => {
+      const mine = x.from === me || x.to === me, other = x.from === me ? x.to : x.from;
+      if (mine) {
+        const said = { "Under review": `is under league review${x.ends ? " until " + etFull(x.ends) : ""} (${x.vetoes || 0} of ${VETOES} vetoes)`, Approved: "was approved. The commissioner moves the players next.", Vetoed: "was vetoed by the league.", Processed: "is done. The players have moved." }[x.status];
+        if (said) add("my:" + x.id + ":" + x.status, "trade", x.status === "Vetoed", `Your trade ${esc(x.id)} with ${tn(other)} ${said}`, "#trades");
+      } else if (x.status === "Under review" && !(x.ends && Date.parse(x.ends) <= Date.now())) {
+        const voted = TR.view && TR.team === me && (TR.view.reviews || []).some(r => r.id === x.id && r.voted);
+        if (!voted) add("rev:" + x.id, "trade", false, `${tn(x.from)} and ${tn(x.to)} traded (${esc(x.id)}). League review ends ${x.ends ? etFull(x.ends) : "soon"}; you can veto.`, "#trades");
+      }
+    });
+    // Waivers and pickups
+    const w = waiverPhase();
+    if (needsDrop()) add("nd:" + (MV.view.claims || []).filter(c => c.status === "Pending" && !c.drop).map(c => c.id).join(","), "waiver", true, "A waiver claim still needs a drop, or it's skipped.", "#moves");
+    if (w && w.kind === "claims") add("mv:" + w.until, "waiver", false, `Waiver claims are open until <b>${etFull(new Date(w.until).toISOString())}</b>. Claims run in waiver order${me && team(me).waiver ? `; you're #${esc(team(me).waiver)}` : ""}.`, "#moves");
+    if (w && w.kind === "fa") add("fa:" + (w.lock || ""), "waiver", false, `Free agency is open${w.lock ? ` until the <b>${etFull(w.lock)}</b> lock` : ""}. Add unclaimed players right away.`, "#moves");
+    if (MV.view && MV.team === me) (MV.view.claims || []).filter(c => c.status === "Won" || c.status === "Lost").forEach(c =>
+      add("cl:" + c.id + ":" + c.status, "waiver", false, `Claim ${c.status === "Won" ? "won" : "lost"}: add <b>${esc(c.add)}</b>${c.drop ? `, drop ${esc(c.drop)}` : ""}.${c.note ? ` <span class="sub">${esc(c.note)}</span>` : ""}`, "#moves"));
+    (D.transactions || []).filter(x => x.teamId === me).slice(0, 4).forEach(x =>
+      add("tx:" + [x.date, x.type, x.added, x.dropped].join("|"), "waiver", false, `${esc(x.type || "Move")} logged ${esc(x.date)}: ${x.added ? `+ <b>${esc(x.added)}</b>` : ""}${x.added && x.dropped ? ", " : ""}${x.dropped ? `− ${esc(x.dropped)}` : ""}.`, "#moves"));
+    // Lineup
+    const keys = dotKeys(), at = curLockAt();
+    if (dotOn("lineup", keys) && at) add("lu:" + at, "lineup", true, `Lineups lock <b>${etFull(at)}</b> and you haven't opened your lineup yet.`, "#lineup");
+    const lu = D.lineups.find(l => l.teamId === me && l.periodId === D.period.id);
+    if (lu) {
+      lu.starters.filter(p => hurt(p.player)).forEach(p => add("fl:" + D.period.id + ":" + p.player + ":" + p.flag.kind, "lineup", true, `Starter <b>${esc(p.player)}</b>: ${esc(p.flag.label)}.`, "#lineup"));
+      (lu.bench || []).filter(p => p.flag).forEach(p => add("fb:" + D.period.id + ":" + p.player + ":" + p.flag.kind, "lineup", false, `Bench <b>${esc(p.player)}</b>: ${esc(p.flag.label)}.`, "#rosters"));
+      lu.starters.filter(p => p.flag && p.flag.kind === "moved").forEach(p => add("fm:" + D.period.id + ":" + p.player, "lineup", false, `Starter <b>${esc(p.player)}</b>: ${esc(p.flag.label)}. Still plays.`, "#lineup"));
+    }
+    return out;
+  }
+  const unreadCount = () => { const r = readSet(); return alertItems().filter(x => !r.includes(x.key)).length; };
+  function alertsView() {
+    $("#picker").innerHTML = "";
+    const me = myTeam();
+    if (!me) return `<section aria-labelledby="alh"><h2 id="alh">Alerts</h2><p class="empty">Pick your team on <a href="#home">Home</a> to see your trade offers, waiver status and lineup alerts here.</p></section>`;
+    const items = alertItems(), r = readSet();
+    const CATS = [["trade", "Trades"], ["waiver", "Waivers & pickups"], ["lineup", "Lineup"]];
+    let h = `<section aria-labelledby="alh"><div class="mhead"><h2 id="alh">Alerts</h2><span class="sub">${tname(team(me))}</span></div>
+      <p class="fine top">Kept on this phone only, from the league feed and anything you opened with your PIN here. No notifications are sent. Open Trades or Moves with your PIN to see every offer and claim.</p>`;
+    CATS.forEach(([c, label]) => { const xs = items.filter(x => x.cat === c).sort((a, b) => b.urgent - a.urgent);
+      h += `<h3 class="pm">${label}</h3>` + (xs.length ? `<ul class="alist">${xs.map(x => `<li class="${x.urgent ? "urg" : ""}${r.includes(x.key) ? "" : " new"}"><a href="${x.href}">${r.includes(x.key) ? "" : `<span class="rdot" aria-label="new"></span>`}<span>${x.html}</span><span class="go" aria-hidden="true">›</span></a></li>`).join("")}</ul>` : `<p class="empty">Nothing right now.</p>`); });
+    markRead(items.map(x => x.key));
+    setTimeout(bellRender, 0);
+    return h + `</section>`;
+  }
+  function bellRender() {
+    const b = $("#bell"); if (!b || !D) return;
+    const n = document.body.dataset.view === "alerts" ? 0 : unreadCount(), x = b.querySelector(".tbadge"); if (x) x.remove();
+    if (n) b.insertAdjacentHTML("beforeend", badge(n));
+    b.setAttribute("aria-label", n ? `Alerts, ${n} new` : "Alerts");
   }
   const ordinal = n => { n = Number(n); if (!n) return "—"; const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
   function homeLeague(me) {
@@ -1021,7 +1142,7 @@
   const rdot = on => on ? `<span class="rdot" aria-label="new"></span>` : "";
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
   // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
-  const GROUPS = { home: "home", team: "team", rosters: "players", stats: "players", schedule: "players", league: "league", recap: "league", lineup: "manage", trades: "manage", moves: "manage" };
+  const GROUPS = { home: "home", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", league: "league", recap: "league", lineup: "manage", trades: "manage", moves: "manage" };
   const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["recap", "Recap"]],
                  manage: [["lineup", "Lineup"], ["trades", "Trades"], ["moves", "Moves"]] };
   const lastSub = {};
@@ -1044,11 +1165,12 @@
   }
   function route() {
     const k = location.hash.slice(1) || "home";
-    const tab = ["home", "league", "recap", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    const tab = ["home", "alerts", "league", "recap", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
     navRender(tab, k);
     sideView();
-    $("#view").innerHTML = tab === "home" ? homeView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    bellRender();
+    $("#view").innerHTML = tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
   }
 
   // Desktop sidebar (shown at 1100px and wider, hidden on phones): standings, waiver order, latest moves. Same finished values as the main column.
@@ -1101,8 +1223,12 @@
     const pname = (C.periodNames || {})[d.period.id] || (d.periodNames || {})[d.period.id] || d.period.label || d.period.id;
     const dnqOf = pro => posted && pro && !inPeriod.has(String(pro).toLowerCase())
       ? { kind: "dnq", label: (pro + " didn't qualify for " + pname), date: "", source: "Breaking Point schedule" } : null;
+    // Knocked out (2026-12-14): the pro team lost a Breaking Point series with no next match, so it plays no more this event.
+    // Points already scored still count; this only says no more are coming. Not shown once the period is Final.
+    const outOf = (p, pro) => p.proOut && d.period.status !== "final" && !(p.seriesLeft > 0)
+      ? { kind: "elim", label: (pro + " is out of " + pname + ", no series left"), date: "", source: "Breaking Point results" } : null;
     const fix = p => { const player = canon(p.player), st = byName.get(player.toLowerCase()) || {}, proTeam = p.proTeam || st.proTeam || null;
-      return { ...p, player, proTeam, proTeamLogo: p.proTeamLogo || st.proTeamLogo || null, role: p.role || st.role || null, flag: flagOf(player, p.player, proTeam) || dnqOf(proTeam) }; };
+      return { ...p, player, proTeam, proTeamLogo: p.proTeamLogo || st.proTeamLogo || null, role: p.role || st.role || null, flag: flagOf(player, p.player, proTeam) || dnqOf(proTeam) || outOf(p, proTeam) }; };
     const bd = {}; Object.entries(d.breakdown || {}).forEach(([k, v]) => { bd[canon(k).toLowerCase()] = v; });
     D = { ...d, breakdown: bd, teams: d.teams.map(t => ({ ...t, ...(names[t.id] || {}) })),
       stats: (d.stats || []).map(p => ({ ...p, player: canon(p.player) })),

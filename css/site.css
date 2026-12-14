@@ -708,3 +708,27 @@ body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   body{font-size:18px;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 }
 @media (min-width:1100px){#picker .chips{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));overflow:visible;margin:0;padding:14px 0 4px}#picker .chip{padding-right:8px;min-width:0}#picker .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+/* Alerts center bell, alert list, lineup warnings, trade analyzer (2026-12-14) */
+.bellbtn{position:relative;display:flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;border-radius:12px;background:#ffffff14;color:#fff;border:1px solid #ffffff33;text-decoration:none}
+.bellbtn:hover{background:#ffffff22}
+.bellbtn .tbadge{position:absolute;top:-6px;right:-6px;box-shadow:0 0 0 2px var(--head)}
+.alist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.alist a{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--ink);text-decoration:none;line-height:1.4}
+.alist li.urg a{border-color:light-dark(#b42318,#ff9b9b)}
+.alist li.new a{background:var(--panel2)}
+.alist .rdot{position:static;flex:none;box-shadow:none}
+.alist a>span:nth-last-child(2){flex:1}
+.alist .go{color:var(--mute);font-size:20px;line-height:1}
+.luwarn{margin:12px 0}
+.luwarn li .sub{font-size:13px}
+.anbox{margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+.anbox h4{margin:0 0 6px;font-size:15px}
+.anbox .anrow{padding:6px 0;border-top:1px solid var(--line)}
+.anbox .anrow:first-of-type{border-top:0}
+.anhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.anhead .crest{width:26px;height:26px;font-size:11px}
+.anhead b{font-family:"Barlow Condensed",Inter,sans-serif;font-size:17px}
+.anv{margin:2px 0 0;font-variant-numeric:tabular-nums;font-size:14px}
+.anc{margin-left:auto;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.anc.up{color:var(--fin)}.anc.dn{color:light-dark(#b42318,#ff8a80)}
+.anst{margin:4px 0 0;font-size:13px;color:var(--mute)}

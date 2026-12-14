@@ -28,6 +28,11 @@ var KEEP_SECONDS = 21600; // How long a built copy is kept (CacheService maximum
 var CHUNK = 90000;        // Cache entries are capped at 100 KB, so the body is stored in pieces.
 
 function doGet(e) {
+  // Trade analyzer (Trades.gs): a read-only estimate from the kept copy, never a score.
+  if (e && e.parameter && e.parameter.trade) {
+    var out; try { out = analyzeTrade_(e.parameter); } catch (x) { out = { ok: false, error: 'The analyzer hit an error. Try again.' }; }
+    return json_(JSON.stringify(out));
+  }
   var cache = CacheService.getScriptCache();
   var fresh = !!(e && e.parameter && e.parameter.fresh);
   var body = readCache(cache), at = Number(cache.get('raw:at') || 0);
