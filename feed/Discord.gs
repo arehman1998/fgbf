@@ -26,6 +26,8 @@
 var SITE_URL = 'https://arehman1998.github.io/fgbf/';
 var REMIND_MINUTES = 60;          // ping this long before the lock
 var CHECK_EVERY_MINUTES = 30;     // how often the series-left check opens the workbook
+var WAIVER_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdEJeuL7N28hD7y1DkRXkGt2NRun-xk6cdEVprTL2dB3OFyYg/viewform';
+var FA_PING_HOURS = 12;           // free-agency ping is sent within this many hours after claims close
 
 // ── Run these from the editor ──────────────────────────────────────────────
 
@@ -96,12 +98,18 @@ function discordTick() {
       var dead2 = deadStarters_(getCtx()) || [];
       var fresh = dead2.filter(function (d) { return !props.getProperty('dc:out:' + d.periodId + ':' + d.owner + ':' + d.player); });
       if (fresh.length) {
-        var msg = ['🚫 **Heads-up: no series left** in ' + periodName_(getCtx(), fresh[0].periodId) + ' for these starters:'];
-        fresh.forEach(function (d) { msg.push('• ' + d.owner + ': ' + d.player + ' (' + d.pro + (d.why ? ', ' + d.why : '') + ')'); });
-        if (nextLock_(getCtx())) msg.push('Next lock: ' + nextLock_(getCtx()) + '. Lineups: ' + SITE_URL + '#lineup');
-        post_(msg.join('\n'), true);
+        // Short: one line per owner, and only those owners are pinged (commissioner, 2026-12-14).
+        var byOwner = {}, order = [];
+        fresh.forEach(function (d) { if (!byOwner[d.owner]) { byOwner[d.owner] = []; order.push(d.owner); } byOwner[d.owner].push(d.player + (d.why === 'eliminated' ? ' (out)' : '')); });
+        var msg = ['🚫 **No series left in ' + periodName_(getCtx(), fresh[0].periodId) + '.** Swap these starters: ' + SITE_URL + '#lineup'];
+        order.forEach(function (o) { msg.push(o + ': ' + byOwner[o].join(', ')); });
+        post_(msg.join('\n'), 'users', userIds_(fresh));
         fresh.forEach(function (d) { props.setProperty('dc:out:' + d.periodId + ':' + d.owner + ':' + d.player, now.toISOString()); });
       }
+
+      // 2a. Waivers (commissioner rule 2026-12-14): claims only for 24 h after the Monday 12:00 a.m. ET handoff, then
+      // free agency until the next lock. One post per period when claims close (Tuesday 12:00 a.m. ET).
+      try { waiverPing_(getCtx(), props, now); } catch (e) { console.error(e); }
 
       // 2b. Pro-Am rule: any roster in Lineup Center with more than one AM player (say, after a waiver pickup).
       // Posted once per team per set of AM players, without @everyone; the commissioner fixes it in the sheet.
@@ -221,6 +229,11 @@ function deadStarters_(ctx) {
   var future = per.filter(function (m) { return !m.done && m.start > new Date(now.getTime() - 4 * 3600000); });
   if (!future.length) return [];                                   // period over: nobody has series left, no alarm
   var openSlots = future.some(function (m) { return !m.home || !m.away; });
+  // Before a period's first match, Breaking Point often lists only the opening round, so a team missing from it may
+  // still be seeded in later. Only call a team "not playing" once the period has started, or when every series the
+  // event will have is already listed (static.json nextPeriod.proSeries).
+  var np = ctx.st.nextPeriod || {}, started = per.some(function (m) { return m.start <= now; });
+  var fullSlate = np.id === periodId && np.proSeries && per.filter(function (m) { return m.home && m.away; }).length >= np.proSeries;
   var alias = function (v) { var t = String(v || '').trim(); return ({ nemensions: 'Nemi', tjhaly: 'Teej', tjhaley: 'Teej', scrappy: 'Scrap', deceives: 'Decieves' })[t.toLowerCase()] || t; };
   var pros = {};
   s.mc.forEach(function (r) { if (r[0] && r[1]) pros[alias(r[0]).toLowerCase()] = String(r[1]).trim(); });
@@ -230,6 +243,7 @@ function deadStarters_(ctx) {
     if (future.some(function (m) { return !m.done && (m.home === pro || m.away === pro); })) return null;   // has a series
     var out = mine.some(function (m) { return m.done && !m.lnx && m.w !== (m.home === pro ? 1 : 2); });
     if (!out && mine.length && openSlots) return null;             // still alive, next bracket opponent not set yet
+    if (!mine.length && !started && !fullSlate) return null;
     return mine.length ? 'eliminated' : 'not playing this period';
   };
 
@@ -301,6 +315,26 @@ function tooManyAm_(ctx) {
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
+
+// 12:00 a.m. ET on the Tuesday after a period's last day (yyyy-MM-dd): when waiver claims close.
+function claimsClose_(endYmd) {
+  var p = String(endYmd).split('-').map(Number), dow = new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay();
+  var add = ((2 - dow + 7) % 7) || 7, t = new Date(Date.UTC(p[0], p[1] - 1, p[2] + add, 5));
+  return new Date(t.getTime() - Number(Utilities.formatDate(t, 'America/New_York', 'H')) * 3600000);
+}
+
+// Free agency ping: once claims close for the period now open in Lineup Center (sheet already handed off).
+function waiverPing_(ctx, props, now) {
+  var s = sheet_(ctx), ps = ctx.periods || [], i = -1;
+  for (var k = 0; k < ps.length; k++) if (ps[k].id === s.periodId) { i = k; break; }
+  if (i < 1 || !ps[i - 1].end || String(s.lc[4][0] || '').indexOf('🔒') === 0) return;
+  var close = claimsClose_(ps[i - 1].end), key = 'dc:fa:' + s.periodId;
+  if (now < close || now.getTime() - close.getTime() > FA_PING_HOURS * 3600000 || props.getProperty(key)) return;
+  var nx = nextLock_(ctx);
+  post_('✅ **Waiver claims are closed** and run in waiver order. **Free agency is open' + (nx ? ' until ' + nx : ' until the next lock') +
+        '**: add unclaimed players with no waiver spot. Players dropped now sit on waivers 24h. ' + WAIVER_FORM_URL, true);
+  props.setProperty(key, now.toISOString());
+}
 
 function fmt_(d) { return Utilities.formatDate(d, 'America/New_York', "EEE MMM d, h:mm a") + ' ET'; }
 
