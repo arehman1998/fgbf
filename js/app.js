@@ -673,6 +673,27 @@
   // Trades between owners with a league veto (commissioner's rules, 2026-12-11). The public list is the feed's
   // Trade Proposals rows (accepted trades only). Owners act with their PIN through the same Apps Script as lineups
   // (feed/Trades.gs), which checks every rule and writes only the Trade Proposals tab. The site never moves players.
+  // Background save for trades and moves. The screen updates at once (`optimistic` edits the open view); the request is sent
+  // right away with keepalive, so it still reaches the script if the person closes the tab or the app. Requests for one
+  // screen go out in order. When the last one answers, the script's own view replaces ours; a failure shows the error and
+  // the script's view (or a reload) puts the screen back to what is really saved.
+  function bgSave(S, body, optimistic, saving, failMsg, after) {
+    S.pending = (S.pending || 0) + 1;
+    if (S.view && optimistic) optimistic(S.view);
+    S.msg = saving; S.err = false; S.busy = false; route();
+    const send = () => fetch(C.lineupUrl, { method: "POST", keepalive: true, body: JSON.stringify({ ...body, team: S.team, pin: S.pin }), headers: { "Content-Type": "text/plain;charset=utf-8" } }).then(r => r.json());
+    const settle = () => {
+      if (S.pending > 0) return route();
+      if (S.stale && S.reload) { S.stale = false; const m = S.msg; S.reload().then(() => { S.msg = m; S.err = true; route(); }); } else route();
+    };
+    S.q = (S.q || Promise.resolve()).then(send).then(r => {
+      S.pending--;
+      if (r.view && S.pending === 0) S.view = r.view; else if (!r.ok && !r.view) S.stale = true;
+      S.err = !r.ok; S.msg = r.ok ? r.msg || "Saved." : r.error || failMsg;
+      if (r.ok && after) after(r);
+      settle();
+    }).catch(() => { S.pending--; S.stale = true; S.err = true; S.msg = failMsg + " Check your connection."; settle(); });
+  }
   const TR = { team: "", pin: "", view: null, msg: "", err: false, busy: false, to: "", give: [], get: [] };
   const VETOES = 4;
   const trStatus = s => `<span class="trs ${esc(String(s || "").toLowerCase().replace(/\s+/g, "-"))}">${esc(s)}</span>`;
@@ -761,12 +782,23 @@
     } catch (e) { TR.err = true; TR.msg = "Couldn't reach the trade service. Check your connection and try again."; }
     TR.busy = false; route();
   }
+  TR.reload = () => tradeCall({ action: "trade_load" });
   document.addEventListener("submit", e => {
     if (e.target.id === "tropen") { e.preventDefault(); const f = new FormData(e.target);
       TR.team = f.get("team"); TR.pin = f.get("pin"); TR.view = null; TR.give = []; TR.get = []; tradeCall({ action: "trade_load" }); }
-    if (e.target.id === "trnew") { e.preventDefault(); tradeCall({ action: "trade_propose", to: TR.to, give: TR.give, get: TR.get }); }
+    if (e.target.id === "trnew") { e.preventDefault();
+      const to = TR.to, give = TR.give, get = TR.get, me = TR.team;
+      TR.give = []; TR.get = [];
+      bgSave(TR, { action: "trade_propose", to, give, get }, v => v.offers.push({ id: "…", from: me, to, give, get, status: "Proposed", proposed: new Date().toISOString(), note: "Saving…", saving: true }),
+        "Sending offer…", "Couldn't reach the trade service."); }
   });
-  document.addEventListener("click", e => { const b = e.target.closest("[data-tract]"); if (b && !TR.busy) tradeCall({ action: b.dataset.tract, id: b.dataset.trid }); });
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-tract]"); if (!b || b.dataset.trid === "…") return;
+    const act = b.dataset.tract, id = b.dataset.trid;
+    if (act === "trade_cancel" || act === "trade_decline")
+      bgSave(TR, { action: act, id }, v => { v.offers = v.offers.filter(x => x.id !== id); }, act === "trade_cancel" ? "Offer cancelled. Saving…" : "Offer declined. Saving…", "Couldn't reach the trade service.");
+    else if (!TR.busy) tradeCall({ action: act, id });
+  });
   document.addEventListener("change", e => {
     if (!e.target.closest) return;
     if (e.target.closest("#tropen")) { if (e.target.name === "pin") TR.pin = e.target.value; if (e.target.name === "team") TR.team = e.target.value; }
@@ -845,26 +877,35 @@
     } catch (e) { MV.err = true; MV.msg = "Couldn't reach the moves service. Check your connection and try again."; }
     MV.busy = false; route();
   }
+  MV.reload = () => movesCall({ action: "moves_load" });
   document.addEventListener("submit", e => {
     if (e.target.id === "mvopen") { e.preventDefault(); const f = new FormData(e.target);
       MV.team = f.get("team"); MV.pin = f.get("pin"); MV.view = null; MV.add = ""; MV.drop = ""; movesCall({ action: "moves_load" }); }
     if (e.target.id === "mvnew") { e.preventDefault(); if (!MV.view) return;
-      movesCall({ action: MV.view.phase.kind === "fa" ? "moves_add" : "moves_claim", add: MV.add, drop: MV.drop }); }
+      if (MV.view.phase.kind === "fa") movesCall({ action: "moves_add", add: MV.add, drop: MV.drop });
+      else { const add = MV.add, drop = MV.drop; MV.add = ""; MV.drop = "";
+        bgSave(MV, { action: "moves_claim", add, drop }, v => v.claims.push({ id: "…", add, drop, status: "Pending", rank: v.claims.length + 1 }), "Saving claim…", "Couldn't reach the moves service."); } }
   });
   document.addEventListener("click", e => {
-    const b = e.target.closest("[data-mvact]"); if (!b || MV.busy || !MV.view) return;
+    const b = e.target.closest("[data-mvact]"); if (!b || MV.busy || !MV.view || b.dataset.mvid === "…") return;
     const act = b.dataset.mvact, id = b.dataset.mvid;
     if (act === "up" || act === "down") {
-      const ids = (MV.view.claims || []).filter(c => c.status === "Pending").map(c => c.id), i = ids.indexOf(id), j = act === "up" ? i - 1 : i + 1;
+      const ids = (MV.view.claims || []).filter(c => c.status === "Pending").map(c => c.id); if (ids.includes("…")) return;
+      const i = ids.indexOf(id), j = act === "up" ? i - 1 : i + 1;
       if (i < 0 || j < 0 || j >= ids.length) return;
       [ids[i], ids[j]] = [ids[j], ids[i]];
-      movesCall({ action: "moves_reorder", ids });
-    } else movesCall({ action: act, id });
+      bgSave(MV, { action: "moves_reorder", ids }, v => {
+        const pend = ids.map(i => v.claims.find(c => c.id === i)).filter(Boolean), rest = v.claims.filter(c => !ids.includes(c.id));
+        pend.forEach((c, n) => { c.rank = n + 1; }); v.claims = [...pend, ...rest];
+      }, "Reordering…", "Couldn't reach the moves service.");
+    } else if (act === "moves_cancel") bgSave(MV, { action: act, id }, v => { v.claims = v.claims.filter(c => c.id !== id); }, "Claim cancelled. Saving…", "Couldn't reach the moves service.");
+    else movesCall({ action: act, id });
   });
   document.addEventListener("change", e => {
     if (!e.target.closest) return;
     if (e.target.closest("#mvopen")) { if (e.target.name === "pin") MV.pin = e.target.value; if (e.target.name === "team") MV.team = e.target.value; }
-    if (e.target.dataset && e.target.dataset.mvdrop && e.target.value && !MV.busy) movesCall({ action: "moves_setdrop", id: e.target.dataset.mvdrop, drop: e.target.value });
+    if (e.target.dataset && e.target.dataset.mvdrop && e.target.value && !MV.busy) { const id = e.target.dataset.mvdrop, drop = e.target.value;
+      bgSave(MV, { action: "moves_setdrop", id, drop }, v => { const c = v.claims.find(x => x.id === id); if (c) c.drop = drop; }, "Saving…", "Couldn't reach the moves service."); }
     if (e.target.closest("#mvnew")) { if (e.target.name === "add") MV.add = e.target.value; if (e.target.name === "drop") MV.drop = e.target.value; MV.msg = ""; route(); }
   });
   document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#mvopen") && e.target.name === "pin") MV.pin = e.target.value; });
