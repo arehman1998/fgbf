@@ -11,8 +11,9 @@
  * Center J:K (pro teams), FGBF Status, average2.0 (approved 2026-12-09; its
  * tag-row formulas only, to name pro teams), Season Setup A29:A44 (pro team
  * names only), Season Setup A2:H24 (period name, event id, dates, tab, status), the current scoring tab
- * (named in Lineup Center A2), Transactions, Lineup Submissions A and F (owner + save time, never the picks), the optional Player Status tab (commissioner's roster notes), and
- * List2.0 B:C (player season averages, only for the estimates in Estimates.gs).
+ * (named in Lineup Center A2), Transactions, Lineup Submissions A and F (owner + save time, never the picks), the optional Player Status tab
+ * (commissioner's roster notes), List2.0 B:C (player season averages, only for the estimates in Estimates.gs), and Draft rows 26–32
+ * (owner header + picks by round; added 2026-12-14 for the draft recap).
  * Never read: Commissioner Waivers, Private Lineups, Roster Log, Copy of
  * average2.0, owner emails, waiver responses, Commissioner Desk.
  *
@@ -117,6 +118,8 @@ function buildRaw() {
       transfers: cachedTransfers_(),
       playerStatus: read('Player Status', 2, 1, 199, 4),
       // Waivers list (Rosters col U, typed by the commissioner): players on waivers right now. Names only.
+      // Draft board (Draft tab rows 26–32: owner header row + one row per round, names only). History page draft recap.
+      draft: read('Draft', 26, 1, 7, 20),
       waivers: read('Rosters', 2, 21, 199, 1).map(function (r) { return r[0]; }).filter(String),
       updatedAt: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"),
       // When this copy was read from the sheet (the site uses it to decide whether to ask for a fresher one).

@@ -261,5 +261,28 @@ function parseDates(v) {
   return { start: y1 + '-' + pad(m1) + '-' + pad(+m[2]), end: y2 + '-' + pad(m2) + '-' + pad(+m[4]) };
 }
 
+// Draft board (Draft tab rows 26–32). Row 1 = owners, one per draft slot, in every other column from C.
+// Each later row is a round; the sheet writes "Round N" on the left when the round runs left→right and on the
+// right when it runs right→left (snake), so the pick order is read from where the sheet put the label.
+function toDraft(rows) {
+  if (!rows || rows.length < 2) return null;
+  var head = rows[0] || [], slots = [];
+  for (var c = 2; c < head.length; c += 2) if (String(head[c] || '').trim()) slots.push({ col: c, owner: String(head[c]).trim() });
+  if (!slots.length) return null;
+  var picks = [], n = 0;
+  for (var r = 1; r < rows.length; r++) {
+    var row = rows[r] || [], left = String(row[0] || '').trim(), right = String(row[row.length - 1] || '').trim();
+    var label = /round/i.test(left) ? left : /round/i.test(right) ? right : '';
+    var rm = label.match(/(\d+)/), round = rm ? Number(rm[1]) : r;
+    var order = /round/i.test(left) || !label ? slots : slots.slice().reverse();
+    order.forEach(function (sl, i) {
+      var name = String(row[sl.col] || '').trim(); if (!name) return;
+      picks.push({ round: round, inRound: i + 1, pick: ++n, owner: sl.owner, slot: slots.indexOf(sl) + 1, player: canon(name), snakeKnown: !!label });
+    });
+  }
+  return picks.length ? { owners: slots.map(function (s) { return s.owner; }), picks: picks } : null;
+}
+
 window.FGBF_TOFEED = toFeed;
+window.FGBF_DRAFT = toDraft;
 })();
