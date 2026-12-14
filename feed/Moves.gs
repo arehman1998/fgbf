@@ -1,0 +1,442 @@
+/**
+ * FGBF Moves: waiver claims and free agent pickups from the site (commissioner approved, 2026-12-14).
+ * Design and rules: feed/MOVES.md. Replaces the Google waiver form.
+ *
+ * The site POSTs here (through doPost in Lineups.gs) with the owner's team and PIN, the same PINs as the lineup
+ * and trade forms. Fails closed: if the phase, the rosters or the Pro/AM list can't be read, nothing changes.
+ *
+ * Phases (from Season Setup, Breaking Point match times and the weekly audit's handoff):
+ *   locked  – a period is being played, or the last one isn't Final yet.
+ *   claims  – 24 hours from the handoff (normally Mon 12:00 a.m. → Tue 12:00 a.m. ET). Owners enter ranked,
+ *             private add/drop claims. Every player on no roster is on waivers.
+ *   running – the claims window has closed and the run hasn't happened yet (a few minutes at most).
+ *   fa      – after the run until the next lock. Free agents are added instantly, first come first served.
+ *   form    – a claims window that started before MOVES_SINCE: claims still go through the old Google Form.
+ *
+ * The claim run uses a rolling waiver order (commissioner, 2026-12-14): a team that wins a claim drops to the back,
+ * and when several teams win in one run the first winner ends up last (8th), the next 7th, and so on.
+ *
+ * Writes (approved): the private "Waiver Claims" tab, the dropped player's cell in "Rosters 2.0" and "Rosters",
+ * the Waivers (U) and F/A (R) lists in "Rosters", the owner's Private Lineup (Lineup!B7:D12), their row in
+ * "Lineup Submissions", "Transactions", and the waiver order (Standings 2.0 "Waiver", Rosters 2.0 / Rosters
+ * "Waiver Order" list). Never scores, scoring tabs, Lineup Center or "FGBF 2027 — Commissioner Waivers".
+ * The public feed (Code.gs) never reads the Waiver Claims tab.
+ */
+
+var CLAIMS_TAB = 'Waiver Claims';
+var CLAIMS_HEAD = ['ID', 'Entered (ET)', 'Owner', 'Period', 'Rank', 'Add', 'Drop', 'Status', 'Note', 'Processed (ET)', 'Waivers until (ET)'];
+var MAX_CLAIMS = 10, WAIVER_HOURS = 24, CLAIM_HOURS = 24;
+// Claims windows that start before this still use the Google Form (Kickoff, claims until Tue Dec 15 12:00 a.m. ET).
+var MOVES_SINCE = new Date('2026-12-15T00:00:00-05:00');
+var ROSTER_TABS = ['Rosters 2.0', 'Rosters'];
+var ROSTER_COLS = [2, 6, 10, 14];   // owner blocks B / F / J / N; the owner's name is the header, 6 players below it
+
+function handleMoves(req) {
+  var team = String(req.team || '').toLowerCase();
+  var bad = checkPin_(team, req.pin);
+  if (bad) return { ok: false, error: bad };
+  var guard = LockService.getScriptLock();
+  guard.waitLock(25000);
+  try {
+    var now = new Date(), ctx = movesCtx_(now);
+    settleMoves_(ctx);
+    var act = String(req.action || ''), out;
+    if (act === 'moves_claim') out = enterClaim_(ctx, team, req);
+    else if (act === 'moves_cancel') out = cancelClaim_(ctx, team, req.id);
+    else if (act === 'moves_reorder') out = reorderClaims_(ctx, team, req.ids);
+    else if (act === 'moves_add') out = freeAgentAdd_(ctx, team, req);
+    else out = { ok: true };
+    SpreadsheetApp.flush();
+    if (!out.ok) { out.view = movesView_(movesCtx_(now), team); return out; }
+    if (out.changed) CacheService.getScriptCache().remove('raw:n');   // public feed rebuilds on its next read
+    out.view = movesView_(movesCtx_(now), team);
+    return out;
+  } finally { guard.releaseLock(); }
+}
+
+// Run from discordTick (lock already held): claim run once the window closes, then expired waivers → free agents.
+function movesTick_() {
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  if (!ss.getSheetByName(CLAIMS_TAB)) return;
+  settleMoves_(movesCtx_(new Date()));
+}
+
+// Run from the editor: shows the phase, the waiver order and what the claim run would do, without writing.
+function previewMoves() {
+  var ctx = movesCtx_(new Date());
+  var p = ctx.phase;
+  Logger.log('Phase: ' + p.kind + (p.reason ? ' (' + p.reason + ')' : '') + (p.claimsTo ? ' · claims close ' + fmtEt_(p.claimsTo) : '') +
+             (p.lockAt ? ' · next lock ' + fmtEt_(p.lockAt) : ''));
+  Logger.log('Waiver order: ' + waiverOrder_(ctx.ss).map(function (t) { return OWNER_NAMES[t]; }).join(', '));
+  if (p.periodId) Logger.log('Claim run would do: ' + JSON.stringify(simulateRun_(ctx), null, 1));
+}
+
+// Run from the editor after processing a waiver-form claims window (Kickoff only): opens free agency on the site.
+function formClaimsDone() {
+  var p = movesPhase_(new Date());
+  if (p.kind !== 'running' || !p.periodId) { Logger.log('Nothing to open: phase is ' + p.kind + '.'); return; }
+  PropertiesService.getScriptProperties().setProperty('claimsRun:' + p.periodId, iso_(new Date()));
+  CacheService.getScriptCache().remove('raw:n');
+  Logger.log('Free agency is open on the site for ' + p.name + '.');
+}
+
+// ── Phase ─────────────────────────────────────────────────────────────────
+
+function movesPhase_(now) {
+  try {
+    var lock = lockState(now);   // Lineups.gs: Lineup Center 🔒 banner or a period being played. Fails closed.
+    if (lock.locked) return { kind: 'locked', reason: lock.reason.replace(/^Lineups are locked/, 'Rosters are locked') };
+    var periods = seasonPeriods_(), w = periodWindows_(periods, cachedBp_());
+    var prev = w.filter(function (x) { return x.to <= now; }).pop(), next = w.filter(function (x) { return x.from > now; })[0];
+    var lockAt = next ? next.from : null;
+    if (!prev) return { kind: 'locked', reason: 'Moves open after the first period of the season.', lockAt: lockAt };
+    var props = PropertiesService.getScriptProperties(), done = props.getProperty('finalDone:' + prev.periodId);
+    var row = periods.filter(function (p) { return p.id === prev.periodId; })[0] || {};
+    if (!done && String(row.status || '').toLowerCase() === 'active')
+      return { kind: 'locked', reason: (prev.name || prev.periodId) + ' is not Final yet. Waiver claims open once it is.', lockAt: lockAt };
+    var from = prev.to;   // the Monday 12:00 a.m. ET handoff, or later if late stats held the audit
+    if (done && new Date(done).getTime() - prev.to.getTime() > 3600000) from = new Date(done);
+    var to = new Date(from.getTime() + CLAIM_HOURS * 3600000);
+    if (lockAt && lockAt < to) to = lockAt;
+    var base = { periodId: prev.periodId, name: prev.name || prev.periodId, claimsFrom: from, claimsTo: to, lockAt: lockAt };
+    if (from < MOVES_SINCE) {   // the commissioner processes the form's claims, then runs formClaimsDone()
+      if (now < to) return merge_(base, { kind: 'form', form: true, reason: 'Claims for this window go on the waiver form. Free agency opens here once the commissioner has processed them (after ' + fmtEt_(to) + ').' });
+      if (!props.getProperty('claimsRun:' + prev.periodId)) return merge_(base, { kind: 'running', form: true, reason: 'Waiting for the commissioner to process the waiver form claims. Free agency opens right after.' });
+      return merge_(base, { kind: 'fa' });
+    }
+    if (now < to) return merge_(base, { kind: 'claims' });
+    if (!props.getProperty('claimsRun:' + prev.periodId)) return merge_(base, { kind: 'running', reason: 'Waiver claims are being processed. Try again in a few minutes.' });
+    return merge_(base, { kind: 'fa' });
+  } catch (e) {
+    console.error(e);
+    return { kind: 'unknown', reason: "Can't confirm the waiver window right now, so moves are paused. Try again shortly." };
+  }
+}
+
+// ── Actions ───────────────────────────────────────────────────────────────
+
+function enterClaim_(ctx, team, req) {
+  if (ctx.phase.kind !== 'claims') return { ok: false, error: phaseError_(ctx.phase, 'claims') };
+  var add = String(req.add || '').trim(), drop = String(req.drop || '').trim();
+  var chk = moveCheck_(ctx, team, add, drop, false); if (chk.error) return { ok: false, error: chk.error };
+  var mine = pendingFor_(ctx, team);
+  if (mine.length >= MAX_CLAIMS) return { ok: false, error: 'You already have ' + MAX_CLAIMS + ' claims. Cancel one first.' };
+  if (mine.some(function (c) { return key_(c.add) === key_(chk.add) && key_(c.drop) === key_(chk.drop); }))
+    return { ok: false, error: 'You already have that claim.' };
+  var id = nextId_(ctx, 'W'), rank = mine.length + 1;
+  ctx.tab.appendRow([id, iso_(ctx.now), OWNER_NAMES[team], ctx.phase.periodId, rank, chk.add, chk.drop, 'Pending', '', '', '']);
+  return { ok: true, msg: 'Claim ' + rank + ' saved: add ' + chk.add + ', drop ' + chk.drop + '. Only you can see it. Claims run ' + fmtEt_(ctx.phase.claimsTo) + '.' };
+}
+
+function cancelClaim_(ctx, team, id) {
+  if (ctx.phase.kind !== 'claims') return { ok: false, error: phaseError_(ctx.phase, 'claims') };
+  var c = pendingFor_(ctx, team).filter(function (x) { return x.id === String(id || '').trim(); })[0];
+  if (!c) return { ok: false, error: 'That claim is no longer pending.' };
+  setClaim_(ctx, c, { status: 'Cancelled' });
+  pendingFor_(ctx, team).forEach(function (x, i) { if (x.rank !== i + 1) setClaim_(ctx, x, { rank: i + 1 }); });
+  return { ok: true, msg: 'Claim cancelled.' };
+}
+
+function reorderClaims_(ctx, team, ids) {
+  if (ctx.phase.kind !== 'claims') return { ok: false, error: phaseError_(ctx.phase, 'claims') };
+  var mine = pendingFor_(ctx, team), want = (Array.isArray(ids) ? ids : []).map(function (x) { return String(x).trim(); });
+  if (want.length !== mine.length || mine.some(function (c) { return want.indexOf(c.id) < 0; }))
+    return { ok: false, error: 'Your claims changed. Reload and try again.' };
+  mine.forEach(function (c) { var r = want.indexOf(c.id) + 1; if (c.rank !== r) setClaim_(ctx, c, { rank: r }); });
+  return { ok: true, msg: 'Claim order saved.' };
+}
+
+function freeAgentAdd_(ctx, team, req) {
+  if (ctx.phase.kind !== 'fa') return { ok: false, error: phaseError_(ctx.phase, 'fa') };
+  var chk = moveCheck_(ctx, team, String(req.add || '').trim(), String(req.drop || '').trim(), true);
+  if (chk.error) return { ok: false, error: chk.error };
+  var done = applyMove_(ctx, team, chk.add, chk.drop, 'Free agent');
+  if (done.error) return { ok: false, error: done.error };
+  var until = new Date(ctx.now.getTime() + WAIVER_HOURS * 3600000);
+  ctx.tab.appendRow([nextId_(ctx, 'F'), iso_(ctx.now), OWNER_NAMES[team], ctx.phase.periodId, '', chk.add, chk.drop, 'Done', 'Free agent add', iso_(ctx.now), iso_(until)]);
+  notify_('🆕 ' + OWNER_NAMES[team] + ' added **' + chk.add + '** (free agent) and dropped ' + chk.drop + '. ' + chk.drop + ' is on waivers until ' + fmtEt_(until) + '.', false);
+  return { ok: true, changed: true, msg: chk.add + ' is on your roster. ' + chk.drop + ' is on waivers for 24 hours.' };
+}
+
+// ── Claim run ─────────────────────────────────────────────────────────────
+
+// Caller holds the script lock. Runs the claims when the window has closed, then clears expired waivers.
+function settleMoves_(ctx) {
+  var props = PropertiesService.getScriptProperties();
+  if (ctx.phase.kind === 'running' && !ctx.phase.form) {
+    var r = runClaims_(ctx, false);
+    if (r.ok) {
+      props.setProperty('claimsRun:' + ctx.phase.periodId, iso_(ctx.now));
+      notify_(runMessage_(ctx, r), 'users', userIds_(r.won.map(function (w) { return { owner: OWNER_NAMES[w.team] }; })));
+      CacheService.getScriptCache().remove('raw:n');
+      ctx.phase = movesPhase_(ctx.now);
+    }
+  }
+  if (ctx.phase.kind === 'fa') clearExpiredWaivers_(ctx);
+}
+
+function simulateRun_(ctx) { return runClaims_(ctx, true); }
+
+// Rolling waiver order: the highest team in the current order with a valid pending claim gets its best one, then
+// moves down to just above this run's earlier winners. Repeats until nobody has a valid claim left.
+function runClaims_(ctx, dryRun) {
+  var pid = ctx.phase.periodId, order = waiverOrder_(ctx.ss);
+  if (order.length !== Object.keys(OWNER_NAMES).length) {
+    console.error('Waiver order incomplete: ' + order.join(','));
+    return { ok: false, error: 'Waiver order is incomplete in Standings 2.0.' };
+  }
+  var pending = ctx.rows.filter(function (c) { return c.status === 'Pending' && c.period === pid; });
+  var byTeam = {}; pending.forEach(function (c) { (byTeam[c.team] = byTeam[c.team] || []).push(c); });
+  Object.keys(byTeam).forEach(function (t) { byTeam[t].sort(function (a, b) { return a.rank - b.rank; }); });
+  var winners = [], won = [], lost = [], until = new Date(ctx.now.getTime() + WAIVER_HOURS * 3600000);
+  var awarded = true;
+  while (awarded) {
+    awarded = false;
+    for (var i = 0; i < order.length && !awarded; i++) {
+      var t = order[i], list = (byTeam[t] || []).filter(function (c) { return c.status === 'Pending'; });
+      for (var j = 0; j < list.length; j++) {
+        var c = list[j], chk = moveCheck_(ctx, t, c.add, c.drop, false);
+        if (chk.error) { lost.push({ team: t, add: c.add, drop: c.drop, why: chk.error }); c.status = 'Lost'; if (!dryRun) setClaim_(ctx, c, { status: 'Lost', note: chk.error, processed: iso_(ctx.now) }); continue; }
+        if (!dryRun) {
+          var done = applyMove_(ctx, t, chk.add, chk.drop, 'Waiver');
+          if (done.error) { lost.push({ team: t, add: c.add, drop: c.drop, why: done.error }); c.status = 'Lost'; setClaim_(ctx, c, { status: 'Lost', note: done.error, processed: iso_(ctx.now) }); continue; }
+          setClaim_(ctx, c, { status: 'Won', note: 'Waiver #' + (i + 1) + ' at the time', processed: iso_(ctx.now), until: iso_(until) });
+        } else simulateApply_(ctx, t, chk.add, chk.drop);
+        c.status = 'Won';
+        won.push({ team: t, add: chk.add, drop: chk.drop, spot: i + 1 });
+        if (winners.indexOf(t) < 0) {
+          winners.push(t);
+          var rest = order.filter(function (x) { return winners.indexOf(x) < 0; });
+          order = rest.concat(winners.slice().reverse());   // first winner last
+        }
+        awarded = true;
+        break;
+      }
+    }
+  }
+  // Anything still pending (a team with no waiver spot) is lost.
+  pending.forEach(function (c) { if (c.status === 'Pending') { lost.push({ team: c.team, add: c.add, drop: c.drop, why: 'No waiver spot.' }); if (!dryRun) setClaim_(ctx, c, { status: 'Lost', note: 'No waiver spot.', processed: iso_(ctx.now) }); } });
+  if (!dryRun && winners.length) writeWaiverOrder_(ctx.ss, order);
+  return { ok: true, won: won, lost: lost, order: order.map(function (t) { return OWNER_NAMES[t]; }) };
+}
+
+function runMessage_(ctx, r) {
+  if (!r.won.length) return '📋 **Waiver claims processed** (' + ctx.phase.name + '): no claims were awarded. Waiver order stays the same.';
+  var lines = ['📋 **Waiver claims processed** (' + ctx.phase.name + '):'];
+  r.won.forEach(function (w) { lines.push('• ' + OWNER_NAMES[w.team] + ' adds **' + w.add + '**, drops ' + w.drop); });
+  lines.push('New waiver order: ' + r.order.join(', ') + '.');
+  return lines.join('\n');
+}
+
+// Waiver order from Standings 2.0's "Waiver" column (1 = first). [teamId, …]
+function waiverOrder_(ss) {
+  var sh = ss.getSheetByName('Standings 2.0'); if (!sh) return [];
+  var v = sh.getRange(1, 1, 10, Math.min(40, sh.getMaxColumns())).getDisplayValues();
+  var col = -1; v[0].forEach(function (h, i) { if (col < 0 && String(h).toLowerCase().indexOf('waiver') >= 0) col = i; });
+  if (col < 0) return [];
+  var ids = teamIds_(), list = [];
+  v.slice(1).forEach(function (r) { var id = ids[String(r[0]).trim().toLowerCase()], n = Number(r[col]); if (id && n > 0) list.push({ id: id, n: n }); });
+  return list.sort(function (a, b) { return a.n - b.n; }).map(function (x) { return x.id; });
+}
+
+function writeWaiverOrder_(ss, order) {
+  var sh = ss.getSheetByName('Standings 2.0');
+  var v = sh.getRange(1, 1, 10, Math.min(40, sh.getMaxColumns())).getDisplayValues();
+  var col = -1; v[0].forEach(function (h, i) { if (col < 0 && String(h).toLowerCase().indexOf('waiver') >= 0) col = i; });
+  var ids = teamIds_();
+  if (col >= 0) v.slice(1).forEach(function (r, i) { var id = ids[String(r[0]).trim().toLowerCase()]; if (id) sh.getRange(i + 2, col + 1).setValue(order.indexOf(id) + 1); });
+  // The "Waiver Order" lists under the rosters (N17 header, N18:N25), when present.
+  ROSTER_TABS.forEach(function (tab) {
+    var r = ss.getSheetByName(tab); if (!r) return;
+    var head = r.getRange(1, 14, 30, 1).getDisplayValues().map(function (x) { return String(x[0]).trim().toLowerCase(); }).indexOf('waiver order');
+    if (head < 0) return;
+    r.getRange(head + 2, 14, order.length, 1).setValues(order.map(function (t) { return [OWNER_NAMES[t]]; }));
+  });
+}
+
+// Players dropped more than 24 hours ago leave the Waivers list (Rosters U) once free agency is open.
+function clearExpiredWaivers_(ctx) {
+  var expired = {};
+  ctx.rows.forEach(function (c) { if ((c.status === 'Won' || c.status === 'Done') && c.until && c.until <= ctx.now) expired[key_(c.drop)] = 1; });
+  var fresh = {};
+  ctx.rows.forEach(function (c) { if ((c.status === 'Won' || c.status === 'Done') && c.until && c.until > ctx.now) fresh[key_(c.drop)] = 1; });
+  var list = ctx.waivers.filter(function (n) { return !(expired[key_(n)] && !fresh[key_(n)]); });
+  if (list.length !== ctx.waivers.length) { writeList_(ctx.ss, 21, list); ctx.waivers = list; CacheService.getScriptCache().remove('raw:n'); }
+}
+
+// ── Checks and writes ─────────────────────────────────────────────────────
+
+// add must be on no roster (and, for free agent adds, not on waivers); drop must be on the team's roster;
+// the roster afterwards keeps at most one AM player. Returns the sheet spellings or { error }.
+function moveCheck_(ctx, team, add, drop, freeAgent) {
+  if (!add || !drop) return { error: 'Pick a player to add and one to drop.' };
+  var roster = ctx.rosters[team];
+  if (!roster || !roster.length) return { error: "Can't read your roster right now. Try again shortly." };
+  var d = roster.filter(function (p) { return key_(p.name) === key_(drop); })[0];
+  if (!d) return { error: drop + ' is not on your roster.' };
+  var owner = rosteredBy_(ctx, add);
+  if (owner) return { error: add + ' is on ' + OWNER_NAMES[owner] + "'s roster." };
+  var p = ctx.pool.filter(function (x) { return key_(x.name) === key_(add); })[0];
+  if (!p) return { error: add + " isn't on the available players list." };
+  if (freeAgent && (onWaivers_(ctx, add) || /waiver/i.test(p.status))) return { error: add + ' is on waivers, so they can only be claimed in the next claims window.' };
+  var am = amPlayers_();
+  if (!am) return { error: "Can't read the Pro/AM column in List2.0 right now, so moves are paused. Try again shortly." };
+  var after = roster.map(function (x) { return x.name; }).filter(function (n) { return key_(n) !== key_(drop); }).concat([p.name]);
+  if (after.filter(function (n) { return am[key_(n)]; }).length > 1) return { error: 'That would give you two AM players. Each roster has one AM spot.' };
+  return { add: p.name, drop: d.name };
+}
+
+// Swap drop → add everywhere the roster is typed, then log it. Returns {} or { error } (nothing written on error).
+function applyMove_(ctx, team, add, drop, type) {
+  var owner = OWNER_NAMES[team], cells = [];
+  for (var i = 0; i < ROSTER_TABS.length; i++) {
+    var hit = (readRosters_(ctx.ss, ROSTER_TABS[i])[team] || []).filter(function (p) { return key_(p.name) === key_(drop); })[0];
+    if (!hit) return { error: drop + " isn't in " + owner + "'s block in " + ROSTER_TABS[i] + ', so the rosters disagree. Ask the commissioner.' };
+    cells.push({ tab: ROSTER_TABS[i], row: hit.row, col: hit.col });
+  }
+  cells.forEach(function (c) { ctx.ss.getSheetByName(c.tab).getRange(c.row, c.col).setValue(add); });
+  // Waivers list: the dropped player goes on, the added one comes off. F/A list keeps the dropped player listed.
+  ctx.waivers = ctx.waivers.filter(function (n) { return key_(n) !== key_(add); }).concat([drop]);
+  writeList_(ctx.ss, 21, ctx.waivers);
+  var fa = readList_(ctx.ss, 18);
+  if (!fa.some(function (n) { return key_(n) === key_(drop); })) writeList_(ctx.ss, 18, fa.concat([drop]));
+  // Owner's Private Lineup: the new player takes the dropped player's place in the roster, default and picks.
+  try {
+    var sh = SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup'), v = sh.getRange('B7:D12').getDisplayValues();
+    v.forEach(function (r, ri) { r.forEach(function (x, ci) { if (x && key_(x) === key_(drop)) sh.getRange(7 + ri, 2 + ci).setValue(add); }); });
+  } catch (e) { console.error(e); notify_('⚠️ Moves: could not update ' + owner + "'s Private Lineup (" + drop + ' → ' + add + '). Fix it by hand.', false); }
+  // Saved lineup (Lineup Submissions): same swap in the owner's row.
+  var subs = ctx.ss.getSheetByName(SUBMISSIONS_TAB);
+  if (subs && subs.getLastRow() > 1) {
+    var sv = subs.getRange(2, 1, subs.getLastRow() - 1, 5).getDisplayValues();
+    sv.forEach(function (r, ri) {
+      if (String(r[0]).trim().toLowerCase() !== owner.toLowerCase()) return;
+      r.slice(1).forEach(function (x, ci) { if (x && key_(x) === key_(drop)) subs.getRange(2 + ri, 2 + ci).setValue(add); });
+    });
+  }
+  var tx = ctx.ss.getSheetByName('Transactions');
+  if (tx) tx.appendRow([Utilities.formatDate(ctx.now, 'America/New_York', 'yyyy-MM-dd h:mm a'), owner, type, add, drop, type === 'Waiver' ? 'Waiver claim (site)' : 'Free agent add (site)']);
+  // Keep this run's in-memory rosters current for the next claim.
+  ctx.rosters[team] = ctx.rosters[team].map(function (p) { return key_(p.name) === key_(drop) ? { name: add, row: p.row, col: p.col } : p; });
+  return {};
+}
+
+function simulateApply_(ctx, team, add, drop) {
+  ctx.rosters[team] = ctx.rosters[team].map(function (p) { return key_(p.name) === key_(drop) ? { name: add, row: p.row, col: p.col } : p; });
+}
+
+// ── Data ──────────────────────────────────────────────────────────────────
+
+function movesCtx_(now) {
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  var tab = ss.getSheetByName(CLAIMS_TAB);
+  if (!tab) { tab = ss.insertSheet(CLAIMS_TAB); tab.getRange(1, 1, 1, CLAIMS_HEAD.length).setValues([CLAIMS_HEAD]).setFontWeight('bold'); tab.setFrozenRows(1); tab.hideSheet(); }   // hidden: view-only owners can't open it
+  var last = tab.getLastRow(), vals = last > 1 ? tab.getRange(2, 1, last - 1, CLAIMS_HEAD.length).getDisplayValues() : [];
+  var ids = teamIds_();
+  var rows = vals.map(function (r, i) {
+    return { row: i + 2, id: String(r[0]).trim(), entered: when_(r[1]), team: ids[String(r[2]).trim().toLowerCase()] || '',
+      period: String(r[3]).trim(), rank: Number(r[4]) || 0, add: String(r[5]).trim(), drop: String(r[6]).trim(),
+      status: String(r[7]).trim(), note: String(r[8] || '').trim(), processed: when_(r[9]), until: when_(r[10]) };
+  }).filter(function (c) { return c.id; });
+  var pool = [];
+  var fa = ss.getSheetByName('Free Agents & Waivers');
+  if (fa) fa.getRange(5, 2, Math.max(1, fa.getLastRow() - 4), 5).getDisplayValues().forEach(function (r) {
+    if (String(r[0]).trim()) pool.push({ name: String(r[0]).trim(), pro: r[1], role: r[2], avg: r[3], status: String(r[4]).trim() });
+  });
+  return { now: now, ss: ss, tab: tab, rows: rows, phase: movesPhase_(now), rosters: readRosters_(ss, 'Rosters 2.0'),
+           waivers: readList_(ss, 21), pool: pool };
+}
+
+// {teamId: [{name, row, col}]} from a roster tab: owner name as a header in B/F/J/N, 6 players under it.
+function readRosters_(ss, tabName) {
+  var sh = ss.getSheetByName(tabName); if (!sh) return {};
+  var v = sh.getRange(1, 1, 30, 16).getDisplayValues(), ids = teamIds_(), out = {};
+  for (var r = 0; r < v.length; r++) ROSTER_COLS.forEach(function (c) {
+    var id = ids[String(v[r][c - 1] || '').trim().toLowerCase()];
+    if (!id || out[id] || String(v[r][c] || '').trim().toLowerCase().indexOf('avg') < 0) return;   // header row has "Avg 2.0" beside the name
+    out[id] = [];
+    for (var k = 1; k <= 6 && r + k < v.length; k++) { var n = String(v[r + k][c - 1] || '').trim(); if (n) out[id].push({ name: n, row: r + k + 1, col: c }); }
+  });
+  return out;
+}
+
+function rosteredBy_(ctx, name) {
+  var k = key_(name), hit = null;
+  Object.keys(ctx.rosters).forEach(function (t) { if (!hit && ctx.rosters[t].some(function (p) { return key_(p.name) === k; })) hit = t; });
+  return hit;
+}
+function onWaivers_(ctx, name) { var k = key_(name); return ctx.waivers.some(function (n) { return key_(n) === k; }); }
+
+// Rosters col R (18, F/A) or U (21, Waivers), rows 2–200.
+function readList_(ss, col) {
+  var sh = ss.getSheetByName('Rosters'); if (!sh) return [];
+  return sh.getRange(2, col, 199, 1).getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(String);
+}
+function writeList_(ss, col, list) {
+  var sh = ss.getSheetByName('Rosters'), rows = [];
+  for (var i = 0; i < 199; i++) rows.push([list[i] || '']);
+  sh.getRange(2, col, 199, 1).setValues(rows);
+}
+
+function pendingFor_(ctx, team) {
+  return ctx.rows.filter(function (c) { return c.team === team && c.status === 'Pending' && c.period === ctx.phase.periodId; })
+    .sort(function (a, b) { return a.rank - b.rank; });
+}
+
+function setClaim_(ctx, c, ch) {
+  if (ch.rank != null) { ctx.tab.getRange(c.row, 5).setValue(ch.rank); c.rank = ch.rank; }
+  if (ch.status) { ctx.tab.getRange(c.row, 8).setValue(ch.status); c.status = ch.status; }
+  if (ch.note) { ctx.tab.getRange(c.row, 9).setValue(ch.note); c.note = ch.note; }
+  if (ch.processed) ctx.tab.getRange(c.row, 10).setValue(ch.processed);
+  if (ch.until) { ctx.tab.getRange(c.row, 11).setValue(ch.until); c.until = new Date(ch.until); }
+}
+
+function nextId_(ctx, prefix) {
+  var n = ctx.rows.reduce(function (m, c) { return c.id.charAt(0) === prefix ? Math.max(m, Number(c.id.replace(/\D/g, '')) || 0) : m; }, 0) + 1;
+  var id = prefix + '-' + ('00' + n).slice(-3);
+  ctx.rows.push({ id: id, status: '' });
+  return id;
+}
+
+function teamIds_() { var ids = {}; Object.keys(OWNER_NAMES).forEach(function (k) { ids[OWNER_NAMES[k].toLowerCase()] = k; }); return ids; }
+function merge_(a, b) { var o = {}; Object.keys(a).forEach(function (k) { o[k] = a[k]; }); Object.keys(b).forEach(function (k) { o[k] = b[k]; }); return o; }
+
+function phaseError_(p, want) {
+  if (p.kind === want) return null;
+  if (p.reason) return p.reason;
+  if (p.kind === 'claims') return 'Free agency opens after the claims run at ' + fmtEt_(p.claimsTo) + '. Until then, enter a waiver claim.';
+  if (p.kind === 'fa') return 'The claims window is closed. Free agents can be added right away instead.';
+  return 'Moves are closed right now.';
+}
+
+// Drop → added player swaps for one owner (claims Won and free agent adds), for LineupLock.gs. {dropKey: addName}
+function movesSwaps_(ss, owner) {
+  var tab = ss.getSheetByName(CLAIMS_TAB), out = {};
+  if (!tab || tab.getLastRow() < 2) return out;
+  tab.getRange(2, 1, tab.getLastRow() - 1, CLAIMS_HEAD.length).getDisplayValues().forEach(function (r) {
+    var st = String(r[7]).trim();
+    if (String(r[2]).trim().toLowerCase() === String(owner).toLowerCase() && (st === 'Won' || st === 'Done')) out[key_(r[6])] = String(r[5]).trim();
+  });
+  return out;
+}
+
+// ── What the owner sees after their PIN ───────────────────────────────────
+
+function movesView_(ctx, team) {
+  var p = ctx.phase, ts = function (d) { return d ? iso_(d) : null; };
+  var order = waiverOrder_(ctx.ss);
+  var mine = ctx.rows.filter(function (c) { return c.team === team && c.period === p.periodId && c.id.charAt(0) === 'W' && c.status !== 'Cancelled'; })
+    .sort(function (a, b) { return (a.status === 'Pending' ? 0 : 1) - (b.status === 'Pending' ? 0 : 1) || a.rank - b.rank; })
+    .map(function (c) { return { id: c.id, rank: c.rank, add: c.add, drop: c.drop, status: c.status, note: c.note || null }; });
+  return {
+    phase: { kind: p.kind, reason: p.reason || null, periodId: p.periodId || null, name: p.name || null,
+             claimsFrom: ts(p.claimsFrom), claimsTo: ts(p.claimsTo), lockAt: ts(p.lockAt) },
+    roster: (ctx.rosters[team] || []).map(function (x) { return x.name; }),
+    claims: mine,
+    waiverSpot: order.indexOf(team) + 1 || null,
+    waiverOrder: order.map(function (t) { return OWNER_NAMES[t]; }),
+    available: ctx.pool.filter(function (x) { return !rosteredBy_(ctx, x.name); }).map(function (x) {
+      return { name: x.name, pro: x.pro, role: x.role, avg: x.avg, onWaivers: p.kind !== 'fa' || onWaivers_(ctx, x.name) || /waiver/i.test(x.status) };
+    })
+  };
+}

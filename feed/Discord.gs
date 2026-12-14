@@ -26,7 +26,7 @@
 var SITE_URL = 'https://arehman1998.github.io/fgbf/';
 var REMIND_MINUTES = 60;          // ping this long before the lock
 var CHECK_EVERY_MINUTES = 30;     // how often the series-left check opens the workbook
-var WAIVER_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdEJeuL7N28hD7y1DkRXkGt2NRun-xk6cdEVprTL2dB3OFyYg/viewform';
+var WAIVER_FORM_URL = SITE_URL + '#moves';   // the site's Moves tab (Moves.gs) replaced the Google waiver form
 var HEADS_UP = false;             // "no series left" heads-up: off for now (commissioner, 2026-12-14)
 var FA_PING_HOURS = 12;           // free-agency ping is sent within this many hours after claims close
 
@@ -70,6 +70,9 @@ function discordTick() {
 
     // 0. Trades: finish 24-hour reviews and expire old offers (Trades.gs). Never stops the pings below.
     try { tradeTick_(); } catch (e) { console.error(e); }
+
+    // 0b. Moves: run waiver claims when the claims window closes, clear expired waivers (Moves.gs).
+    try { if (typeof movesTick_ === 'function') movesTick_(); } catch (e) { console.error(e); }
 
     // 1. Lock reminder
     locks_(getCtx()).forEach(function (l) {
