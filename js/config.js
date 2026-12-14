@@ -30,6 +30,8 @@ window.FGBF_CONFIG = {
     MIA: "Miami Heretics", RYD: "Riyadh Falcons", HUNT: "Huntsmen", OMTB: "OMiT Brooklyn", GP: "Gentle Pink", M8G: "Gentle Green" },
   // Waiver Claims & Pickups button: true opens the site's Moves tab (feed/Moves.gs), false opens the old Google Form below.
   movesOn: true,
+  // League Discord invite link (https://discord.gg/...). Empty hides the Discord button next to Waiver Claims & Pickups.
+  discordUrl: "",
   waiverFormUrl: "https://docs.google.com/forms/d/e/1FAIpQLSdEJeuL7N28hD7y1DkRXkGt2NRun-xk6cdEVprTL2dB3OFyYg/viewform",
   // Christmas look (snow, lights, red and green). Switches itself off at the end time; set on: false to turn it off sooner.
   christmas: { on: true, until: "2027-01-02T00:00:00-05:00" },
