@@ -23,7 +23,7 @@ var TZ = 'America/New_York';
 // The built feed is kept for up to 6 hours. A plain request always gets the kept copy at once (one fast cache read).
 // A request with ?fresh=1 rebuilds only if the copy is older than FRESH_SECONDS; the site sends that second request
 // in the background and swaps in the result. refreshStats (Stats.gs) also rebuilds right after it writes scores.
-var FRESH_SECONDS = 60;   // A ?fresh=1 request re-reads the sheet when the kept copy is older than this.
+var FRESH_SECONDS = 300;  // A ?fresh=1 request re-reads the sheet when the kept copy is older than this (was 60: a 45 s rebuild every minute slowed every other request). Score writes and site writes still force a rebuild.
 var KEEP_SECONDS = 21600; // How long a built copy is kept (CacheService maximum, 6 hours).
 var CHUNK = 90000;        // Cache entries are capped at 100 KB, so the body is stored in pieces.
 

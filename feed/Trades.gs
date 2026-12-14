@@ -83,7 +83,7 @@ function proposeTrade_(ctx, team, req) {
   var am = amRule_(ctx, team, to, a.names, b.names); if (am) return { ok: false, error: am };
   var id = nextTradeId_(ctx), stamp = iso_(ctx.now);
   ctx.tab.appendRow([id, stamp, OWNER_NAMES[team], OWNER_NAMES[to], a.names.join(', '), b.names.join(', '), 'Proposed', '', '', '', '', stamp]);
-  ctx.rows.push({ row: ctx.tab.getLastRow(), id: id, proposed: ctx.now, from: team, to: to, give: a.names, get: b.names, status: 'Proposed', ends: null, vetoes: 0, note: '' });
+  ctx.rows.push({ row: ctx.tab.getLastRow(), id: id, proposed: ctx.now, from: team, to: to, give: a.names, get: b.names, status: 'Proposed', accepted: '', ends: null, vetoes: 0, note: '' });
   console.log('Trade ' + id + ' proposed: ' + team + ' → ' + to);
   return { ok: true, msg: 'Offer ' + id + ' sent to ' + OWNER_NAMES[to] + '. Only the two of you can see it until they accept.' };
 }
@@ -218,7 +218,7 @@ function tradeCtx_(now, cached, fast) {
   var rows = vals.map(function (r, i) {
     return { row: i + 2, id: String(r[0]).trim(), proposed: when_(r[1]), from: ids[String(r[2]).trim().toLowerCase()] || '',
       to: ids[String(r[3]).trim().toLowerCase()] || '', give: splitNames_(r[4]), get: splitNames_(r[5]), status: String(r[6]).trim(),
-      ends: when_(r[8]), vetoes: Number(r[9]) || 0, note: String(r[10] || '').trim() };
+      accepted: String(r[7] || '').trim(), ends: when_(r[8]), vetoes: Number(r[9]) || 0, note: String(r[10] || '').trim() };
   }).filter(function (t) { return t.id; });
   var rosters = {};
   var ctx = { now: now, ss: ss, tab: tab, rows: rows, window: tradeWindow_(now, cached), elim: elimFast_(ss, fast),
@@ -316,12 +316,13 @@ function inReview_(ctx, name, exceptId) {
 }
 
 function setTrade_(ctx, t, ch) {
-  if (ch.status) { ctx.tab.getRange(t.row, 7).setValue(ch.status); t.status = ch.status; }
-  if (ch.accepted) ctx.tab.getRange(t.row, 8).setValue(ch.accepted);
-  if (ch.ends) { ctx.tab.getRange(t.row, 9).setValue(ch.ends); t.ends = new Date(ch.ends); }
-  if (ch.vetoes != null) { ctx.tab.getRange(t.row, 10).setValue(String(ch.vetoes)); t.vetoes = ch.vetoes; }
-  if (ch.note) { ctx.tab.getRange(t.row, 11).setValue(ch.note); t.note = ch.note; }
-  ctx.tab.getRange(t.row, 12).setValue(iso_(ctx.now));
+  // One write for the row's status..updated columns (G:L) instead of up to six: every write to the big workbook is slow.
+  if (ch.status) t.status = ch.status;
+  if (ch.accepted) t.accepted = ch.accepted;
+  if (ch.ends) t.ends = new Date(ch.ends);
+  if (ch.vetoes != null) t.vetoes = ch.vetoes;
+  if (ch.note) t.note = ch.note;
+  ctx.tab.getRange(t.row, 7, 1, 6).setValues([[t.status, t.accepted || '', t.ends ? iso_(t.ends) : '', String(t.vetoes || 0), t.note || '', iso_(ctx.now)]]);
 }
 
 function findTrade_(ctx, id) { return ctx.rows.filter(function (t) { return t.id === String(id || '').trim(); })[0]; }

@@ -433,11 +433,13 @@ function pendingFor_(ctx, team) {
 }
 
 function setClaim_(ctx, c, ch) {
-  if (ch.rank != null) { ctx.tab.getRange(c.row, 5).setValue(ch.rank); c.rank = ch.rank; }
-  if (ch.status) { ctx.tab.getRange(c.row, 8).setValue(ch.status); c.status = ch.status; }
-  if (ch.note) { ctx.tab.getRange(c.row, 9).setValue(ch.note); c.note = ch.note; }
-  if (ch.processed) ctx.tab.getRange(c.row, 10).setValue(ch.processed);
-  if (ch.until) { ctx.tab.getRange(c.row, 11).setValue(ch.until); c.until = new Date(ch.until); }
+  if (ch.rank != null) c.rank = ch.rank;
+  if (ch.status) c.status = ch.status;
+  if (ch.note) c.note = ch.note;
+  if (ch.processed) c.processed = new Date(ch.processed);
+  if (ch.until) c.until = new Date(ch.until);
+  // One write for rank..until (E:K) instead of up to five.
+  ctx.tab.getRange(c.row, 5, 1, 7).setValues([[c.rank || '', c.add, c.drop, c.status, c.note || '', c.processed ? iso_(c.processed) : '', c.until ? iso_(c.until) : '']]);
 }
 
 function nextId_(ctx, prefix) {
