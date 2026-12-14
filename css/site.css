@@ -660,3 +660,15 @@ body.xmas .bnav a[aria-current=page] svg{stroke:#fff}
 .subtabs .rdot{position:static;display:inline-block;margin-left:6px;vertical-align:2px;box-shadow:none}
 #ptr{position:fixed;top:0;left:50%;transform:translate(-50%,-60px);z-index:30;padding:8px 16px;border-radius:999px;background:#24456b;color:#fff;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .15s}
 #ptr.on{opacity:1}
+/* Discord button, tap-to-refresh, Home alerts (2026-12-14) */
+html{overscroll-behavior-y:contain}
+#updated{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#updated:focus-visible{outline:2px solid #ffd166;outline-offset:2px;border-radius:4px}
+.topbtns{display:flex;gap:8px;margin-top:14px}
+.topbtns .waiver{flex:1;margin-top:0}
+.dcbtn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 14px;border-radius:12px;background:#5865f2;color:#fff;font-weight:700;text-decoration:none;font-size:15px;border:1px solid #ffffff33}
+.dcbtn[hidden]{display:none}
+.dcbtn:hover{filter:brightness(1.08)}
+@media (max-width:400px){.dcbtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.dcbtn{padding:0 13px}}
+.hlock.alert{color:#fff;font-weight:500}
+.hlock.alert .rdot{position:static;display:inline-block;margin-right:6px;vertical-align:1px;box-shadow:none}

@@ -956,7 +956,7 @@
         <p class="hsub c">vs ${tname(o)}${w != null ? ` · ${w}% win estimate` : ""} · <a href="#${esc(t.id)}">Open matchup ›</a></p>`;
     }
     const np = D.nextPeriod, lockAt = D.period.lockAt && Date.parse(D.period.lockAt) > Date.now() ? D.period.lockAt : np && np.lockAt;
-    h += `<p class="hlock">${D.period.locked && !(D.period.lockAt && Date.parse(D.period.lockAt) > Date.now()) ? `🔒 ${esc(D.period.label)} rosters are locked.` : ""}${lockAt ? ` Next lock <b>${etFull(lockAt)}</b>.` : ""} <a href="#lineup">Set your lineup ›</a></p>${phaseLine()}</section>`;
+    h += `<p class="hlock">${D.period.locked && !(D.period.lockAt && Date.parse(D.period.lockAt) > Date.now()) ? `🔒 ${esc(D.period.label)} rosters are locked.` : ""}${lockAt ? ` Next lock <b>${etFull(lockAt)}</b>.` : ""} <a href="#lineup">Set your lineup ›</a></p>${homeAlerts()}${phaseLine()}</section>`;
     // Your best starter this period, from the sheet's live scores.
     const lu = D.lineups.find(l => l.teamId === t.id && l.periodId === D.period.id);
     const news = lu ? [...lu.starters.map(p => ({ p, st: true })), ...(lu.bench || []).map(p => ({ p, st: false }))].filter(x => x.p.flag) : [];
@@ -966,6 +966,13 @@
     if (lu && lu.starters.length) { const top = lu.starters.filter(p => typeof p.score === "number").sort((a, b) => b.score - a.score)[0];
       if (top) h += `<section aria-labelledby="htop"><h2 id="htop">Your top starter</h2><div class="pgrid"><div class="prow one">${pcell(top, false, "l")}</div></div></section>`; }
     return h + homeLeague(t.id) + `<details class="hchange"><summary>Not ${tname(t)}? Change team</summary>${pick}<button type="button" class="linkbtn" data-myteam="">Forget my team</button></details>`;
+  }
+  // Red-dot reminders spelled out on Home: a lock within 48 hours you haven't checked, or a claim still missing its drop.
+  function homeAlerts() {
+    const keys = dotKeys(), at = curLockAt(); let h = "";
+    if (needsDrop()) h += `<p class="hlock alert"><span class="rdot" aria-hidden="true"></span> A waiver claim still needs a drop. <a href="#moves">Pick one ›</a></p>`;
+    if (dotOn("lineup", keys) && at) h += `<p class="hlock alert"><span class="rdot" aria-hidden="true"></span> Lineups lock in under 48 hours and you haven't opened your lineup yet. <a href="#lineup">Check your starters ›</a></p>`;
+    return h;
   }
   const ordinal = n => { n = Number(n); if (!n) return "—"; const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
   function homeLeague(me) {
@@ -985,7 +992,7 @@
 
   // Red number: open offers sent to my team (from the PIN view when it is open, else the feed's count).
   const tradeCount = () => { const me = myTeam(); return !me ? 0 : TR.view && TR.team === me ? (TR.view.offers || []).filter(x => x.to === me && !x.saving).length : (D.tradeInbox || {})[me] || 0; };
-  // "New" red dots: Moves while the claim window is open, Lineup in the last 24 hours before a lock, and a claim that still needs
+  // "New" red dots: Moves while the claim window is open, Lineup in the last 48 hours before a lock, and a claim that still needs
   // a drop. A dot clears once that tab is opened (remembered per window on this device).
   const SEENKEY = "fgbf-seen";
   const seenSet = () => { try { return JSON.parse(localStorage.getItem(SEENKEY) || "[]"); } catch (e) { return []; } };
@@ -993,7 +1000,7 @@
   function dotKeys() {
     const out = {}, w = waiverPhase(), at = curLockAt();
     if (w && w.kind === "claims") out.moves = "mv:" + w.until;
-    if (at && Date.parse(at) > Date.now() && Date.parse(at) - Date.now() < 864e5) out.lineup = "lu:" + at;
+    if (at && Date.parse(at) > Date.now() && Date.parse(at) - Date.now() < 1728e5) out.lineup = "lu:" + at;
     return out;
   }
   const needsDrop = () => !!(MV.view && (MV.view.claims || []).some(c => c.status === "Pending" && !c.drop));
@@ -1075,6 +1082,7 @@
     D = { ...d, breakdown: bd, teams: d.teams.map(t => ({ ...t, ...(names[t.id] || {}) })),
       stats: (d.stats || []).map(p => ({ ...p, player: canon(p.player) })),
       lineups: d.lineups.map(l => ({ ...l, starters: l.starters.map(fix), bench: (l.bench || []).map(fix) })) };
+    const dc = $("#discord"); if (dc) { dc.hidden = !C.discordUrl; if (C.discordUrl) dc.href = C.discordUrl; }
     lockbar(); if (!lockTimer) lockTimer = setInterval(lockbar, 1000);
     $("#updated").textContent = "Last updated " + etTime(d.updatedAt);
     $("#period").innerHTML = `<span><b>${esc((C.periodNames || {})[d.period.id] || (d.periodNames || {})[d.period.id] || d.period.label || d.period.id)}</b> · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;
@@ -1109,14 +1117,22 @@
     const j = JSON.stringify({ ...d, builtAt: null });
     if (j !== lastJson) { lastJson = j; show(d); }
   }
+  // Manual refresh (pull down, or tap "Last updated"): asks the feed for a fresh read and shows when it's done.
+  function refreshNow(el) {
+    if (el) { el.textContent = "Refreshing…"; el.style.transform = "translate(-50%, 40px)"; el.classList.add("on"); }
+    const p = pull(true, true), done = () => { if (el) { el.textContent = note && /unavailable/i.test(note.textContent) ? "Couldn't refresh" : "Updated"; setTimeout(() => el.classList.remove("on"), 700); } };
+    Promise.resolve(p).then(done, done);
+  }
+  document.addEventListener("click", e => { if (e.target.closest("#updated") && C.feedUrl) refreshNow(document.getElementById("ptr")); });
+  document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.id === "updated" && C.feedUrl) { e.preventDefault(); refreshNow(document.getElementById("ptr")); } });
   // Pull down at the top of the page to refresh (phone installs have no browser refresh button).
   (function () {
     let y0 = null, dy = 0; const el = document.createElement("div"); el.id = "ptr"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el);
     addEventListener("touchstart", e => { y0 = window.scrollY <= 0 && e.touches.length === 1 && !document.querySelector("dialog[open]") ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
     addEventListener("touchmove", e => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy > 8) { el.textContent = dy > 90 ? "Release to refresh" : "Pull to refresh"; el.style.transform = `translate(-50%, ${Math.min(dy, 120) - 40}px)`; el.classList.add("on"); } }, { passive: true });
-    addEventListener("touchend", () => { if (y0 != null && dy > 90) { el.textContent = "Refreshing…"; try { pull(true); } catch (x) {} setTimeout(() => el.classList.remove("on"), 1200); } else el.classList.remove("on"); y0 = null; dy = 0; }, { passive: true });
+    addEventListener("touchend", () => { if (y0 != null && dy > 90) { refreshNow(el); } else el.classList.remove("on"); y0 = null; dy = 0; }, { passive: true });
   })();
-  async function pull(force) {
+  async function pull(force, fresh) {
     if (!force && document.hidden) return;
     if (inflight) { if (!force && Date.now() - inflight.at < 20e3) return; inflight.ctl.abort(); }
     const me = inflight = { ctl: new AbortController(), at: Date.now() };
@@ -1127,7 +1143,7 @@
       if (inflight !== me) return;
       apply(d); got = true;
       const age = d.builtAt ? Date.now() - Date.parse(d.builtAt) : 0;
-      if (age > 60e3) {
+      if (age > 60e3 || (fresh && age > 15e3)) {
         const f = await window.FGBF_ADAPTER.load(C, { fresh: true, signal: me.ctl.signal });
         if (inflight !== me) return;
         apply(f);
