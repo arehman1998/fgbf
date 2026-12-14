@@ -308,7 +308,7 @@
       return `<button type="button" class="srow" data-player="${esc(p.player)}">
         <span class="sn">${i + 1}</span>${proBadge(p.proTeam, p.proTeamLogo)}
         <span class="who"><span class="nm ${r}">${esc(p.player)}</span>
-          <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${o ? `<span class="own">${crest(o)}${tname(o)}</span>` : `<span class="fa">Free agent</span>`}</span>
+          <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${o ? `<span class="own">${crest(o)}${tname(o)}</span>` : `<span class="fa">${availLabel(p.player)}</span>`}</span>
           ${!wk && statSort === "last5" ? `<span class="l5">${ser.length ? ser.slice(-5).map((x, j, a) => `<span class="${j === a.length - 1 ? "nw" : ""}${typeof p.avg === "number" ? (x.score >= p.avg ? " hi" : " lo") : ""}" title="vs ${esc(x.opp || "")} · ${esc(periodName(x.periodId))}">${pts(x.score)}</span>`).join("") : `<span class="sub">no series yet</span>`}</span>` : ""}
           ${!wk && ser.length > 1 ? spark(ser.map(x => x.score), 90, 18, p.avg, true) : ""}
           ${wk && wkSer(p).length ? `<span class="wser">${wkSer(p).map(x => `<span>${x.oppLogo ? `<img class="pro opp" src="${esc(x.oppLogo)}" alt="vs ${esc(x.opp)}" title="vs ${esc(x.opp)}">` : "vs " + esc(x.opp || "?")}${pts(x.score)}</span>`).join("")}</span>` : ""}</span>
@@ -322,13 +322,13 @@
         <details class="tpick"><summary>${statTeam ? proBadge(statTeam, logoOf(statTeam)) + `<span>${esc(statTeam)}</span>` : `<span class="pro all" aria-hidden="true">ALL</span><span>All pro teams</span>`}<span class="car" aria-hidden="true">▾</span></summary>
           <div class="tgrid"><button type="button" data-steam="" aria-pressed="${!statTeam}"><span class="pro all" aria-hidden="true">ALL</span><span>All teams</span></button>${teamsList.map(t =>
             `<button type="button" data-steam="${esc(t)}" aria-pressed="${t === statTeam}">${proBadge(t, logoOf(t))}<span>${esc(t)}</span></button>`).join("")}</div></details>
-        <div class="seg" role="group" aria-label="Availability">${[["", "All"], ["fa", "Free agents"], ["ros", "Rostered"]].map(([k, l]) =>
+        <div class="seg" role="group" aria-label="Availability">${[["", "All"], ["fa", "Available"], ["ros", "Rostered"]].map(([k, l]) =>
           `<button type="button" data-savail="${k}" aria-pressed="${k === statAvail}">${l}</button>`).join("")}</div>
         <div class="seg" role="group" aria-label="Pro or Pro-Am">${[["", "All"], ["pro", "Pro"], ["am", "Pro-Am"]].map(([k, l]) =>
           `<button type="button" data-skind="${k}" aria-pressed="${k === statKind}">${l}</button>`).join("")}</div>
         <div class="seg" role="group" aria-label="Sort by">${[["avg", wk ? "Wk " + wk.week : "Avg"], ["win", "Win"], ["loss", "Loss"], ["last5", "Last 5"]].map(([k, l]) =>
           `<button type="button" data-sort="${k}" aria-pressed="${k === statSort}">${l}</button>`).join("")}</div></div>
-      <p class="fine scount">${!wk && statSort === "last5" ? "Sorted by average points over each player's last 5 series (fewer if they've played fewer). " : ""}${wk ? `Week ${wk.week} · ${esc(periodName(wk.periodId))}: ${isCur ? "live score from the sheet. " : "each series' points from average2.0, sorted by best series. "}` : ""}${list.length} player${list.length === 1 ? "" : "s"}${statAvail === "fa" ? " not on any roster · claim them with the waiver form" : ""}</p>
+      <p class="fine scount">${!wk && statSort === "last5" ? "Sorted by average points over each player's last 5 series (fewer if they've played fewer). " : ""}${wk ? `Week ${wk.week} · ${esc(periodName(wk.periodId))}: ${isCur ? "live score from the sheet. " : "each series' points from average2.0, sorted by best series. "}` : ""}${list.length} player${list.length === 1 ? "" : "s"}${statAvail === "fa" ? " not on any roster" : ""}</p>${statAvail === "fa" ? phaseLine() : ""}
       ${list.length ? `<div class="slist">${rows}</div>` : `<p class="empty">${D.stats.length ? "No players match these filters." : "No stats in the feed yet."}</p>`}</section>`;
   }
   document.addEventListener("change", e => { if (e.target.id === "st-week") { statWeek = e.target.value; route(); } });
@@ -520,6 +520,40 @@
   const etDay = iso => new Intl.DateTimeFormat("en-US", { timeZone: C.timeZone, weekday: "long", month: "short", day: "numeric" }).format(new Date(iso));
   const etClock = iso => new Intl.DateTimeFormat("en-US", { timeZone: C.timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(iso)) + " ET";
   const etFull = iso => new Intl.DateTimeFormat("en-US", { timeZone: C.timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)) + " ET";
+  // Waivers and free agency (commissioner rule 2026-12-14). Rosters lock at a period's first match. Results go Final at
+  // the Monday 12:00 a.m. ET handoff; for the next 24 hours (until Tuesday 12:00 a.m. ET) it's waiver claims only and every
+  // unrostered player is on waivers. After the claim run, unclaimed players are free agents (no waiver spot) until the next
+  // lock. A player dropped during free agency sits on waivers for 24 hours: the sheet's Waivers list (Rosters col U) says who.
+  // Display only: claims are made on the waiver form and processed in the sheet.
+  const etMidnight = ymd => { const [y, m, d] = ymd.split("-").map(Number), t = Date.UTC(y, m - 1, d, 5);
+    const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date(t)));
+    return t - h * 3600000; };
+  const claimsEnd = endYmd => { const [y, m, d] = endYmd.split("-").map(Number), dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    const add = ((2 - dow + 7) % 7) || 7;  // the Tuesday after the period's last day
+    return etMidnight(new Date(Date.UTC(y, m - 1, d + add)).toISOString().slice(0, 10)); };
+  const curLockAt = () => { const p = D.period, np = D.nextPeriod;
+    if (p.lockAt) return p.lockAt;
+    if (np && np.id === p.id && np.lockAt) return np.lockAt;
+    const ms = (D.bp || []).filter(m => m.periodId === p.id && m.start).map(m => Date.parse(m.start)).filter(isFinite);
+    return ms.length ? new Date(Math.min(...ms)).toISOString() : null; };
+  function waiverPhase() {
+    const p = D.period; if (!p) return null;
+    const now = Date.now(), lockAt = curLockAt();
+    if (p.locked || (lockAt && Date.parse(lockAt) <= now)) return { kind: "locked" };
+    const ps = D.periods || [], i = ps.findIndex(x => x.id === p.id), prev = i > 0 ? ps[i - 1] : null;
+    const until = prev && prev.end ? claimsEnd(prev.end) : null, lock = lockAt && Date.parse(lockAt) > now ? lockAt : null;
+    return until && now < until ? { kind: "claims", until, lock } : { kind: "fa", lock };
+  }
+  // Label for a player on no roster: on waivers (claim window, or the sheet's Waivers list) or a free agent.
+  const availLabel = name => { const w = waiverPhase(), n = String(name || "").toLowerCase();
+    return (w && w.kind === "claims") || (D.waivers || []).some(x => x.toLowerCase() === n) ? "On waivers" : "Free agent"; };
+  function phaseLine() {
+    const w = waiverPhase(); if (!w) return "";
+    const form = `<a data-waiver href="${esc(C.waiverFormUrl)}" target="_blank" rel="noopener">Waiver form ↗</a>`;
+    if (w.kind === "claims") return `<p class="hlock wphase">📝 <b>Waiver claims only</b> until <b>${etFull(new Date(w.until).toISOString())}</b>. Every player on no roster is on waivers; claims run in waiver order. Free agency opens after that${w.lock ? ` and runs until the ${etFull(w.lock)} lock` : ""}. ${form}</p>`;
+    if (w.kind === "fa") return `<p class="hlock wphase">✅ <b>Free agency open</b>${w.lock ? ` until the <b>${etFull(w.lock)}</b> lock` : " until the next lock"}: add unclaimed players without using a waiver spot. A player dropped now sits on waivers for 24 hours. ${form}</p>`;
+    return `<p class="hlock wphase">🔒 No adds or drops while rosters are locked. Waiver claims open at the Monday 12:00 a.m. ET handoff once the period is final.</p>`;
+  }
 
   function scheduleView() {
     $("#picker").innerHTML = "";
@@ -763,7 +797,7 @@
         <p class="hsub c">vs ${tname(o)}${w != null ? ` · ${w}% win estimate` : ""} · <a href="#${esc(t.id)}">Open matchup ›</a></p>`;
     }
     const np = D.nextPeriod, lockAt = D.period.lockAt && Date.parse(D.period.lockAt) > Date.now() ? D.period.lockAt : np && np.lockAt;
-    h += `<p class="hlock">${D.period.locked && !(D.period.lockAt && Date.parse(D.period.lockAt) > Date.now()) ? `🔒 ${esc(D.period.label)} rosters are locked.` : ""}${lockAt ? ` Next lock <b>${etFull(lockAt)}</b>.` : ""} <a href="#lineup">Set your lineup ›</a></p></section>`;
+    h += `<p class="hlock">${D.period.locked && !(D.period.lockAt && Date.parse(D.period.lockAt) > Date.now()) ? `🔒 ${esc(D.period.label)} rosters are locked.` : ""}${lockAt ? ` Next lock <b>${etFull(lockAt)}</b>.` : ""} <a href="#lineup">Set your lineup ›</a></p>${phaseLine()}</section>`;
     // Your best starter this period, from the sheet's live scores.
     const lu = D.lineups.find(l => l.teamId === t.id && l.periodId === D.period.id);
     const news = lu ? [...lu.starters.map(p => ({ p, st: true })), ...(lu.bench || []).map(p => ({ p, st: false }))].filter(x => x.p.flag) : [];
