@@ -275,7 +275,7 @@
   }
 
   // Season averages from the sheet's average2.0 tab. Sorting and filtering only reorder what the sheet gives.
-  let statSort = "avg", statTeam = "", statAvail = "", statWeek = "";
+  let statSort = "avg", statTeam = "", statAvail = "", statKind = "", statWeek = "";
   // Latest series points (average2.0 order = oldest → newest).
   // Last 5: mean of the sheet's per-series points for the player's most recent 5 series (fewer if they have played fewer).
   // A display aggregate only; nothing official is scored here.
@@ -301,7 +301,7 @@
     const by = { avg: (a, b) => (val(b) ?? -1) - (val(a) ?? -1), win: (a, b) => (b.win ?? -1) - (a.win ?? -1),
       loss: (a, b) => (b.loss ?? -1) - (a.loss ?? -1), last5: (a, b) => (last5Avg(b) ?? -1) - (last5Avg(a) ?? -1) };
     // Available = on none of the 8 rosters in Lineup Center (can be claimed on waivers).
-    const list = D.stats.filter(p => (!statTeam || p.proTeam === statTeam) && (!statAvail || (statAvail === "fa") === !owner(p.player))).sort(by[statSort]);
+    const list = D.stats.filter(p => (!statTeam || p.proTeam === statTeam) && (!statAvail || (statAvail === "fa") === !owner(p.player)) && (!statKind || (statKind === "am") === isAm(p.player))).sort(by[statSort]);
     const cell = (label, v) => v == null ? "" : `<span class="kv"><span>${label}</span><b>${pts(v)}</b></span>`;
     const rows = list.map((p, i) => { const r = roleCls(p.role), o = owner(p.player);
       const ser = (p.series || []).filter(x => x.periodId);  // columns without a period tag are sheet helpers, not series
@@ -324,6 +324,8 @@
             `<button type="button" data-steam="${esc(t)}" aria-pressed="${t === statTeam}">${proBadge(t, logoOf(t))}<span>${esc(t)}</span></button>`).join("")}</div></details>
         <div class="seg" role="group" aria-label="Availability">${[["", "All"], ["fa", "Free agents"], ["ros", "Rostered"]].map(([k, l]) =>
           `<button type="button" data-savail="${k}" aria-pressed="${k === statAvail}">${l}</button>`).join("")}</div>
+        <div class="seg" role="group" aria-label="Pro or Pro-Am">${[["", "All"], ["pro", "Pro"], ["am", "Pro-Am"]].map(([k, l]) =>
+          `<button type="button" data-skind="${k}" aria-pressed="${k === statKind}">${l}</button>`).join("")}</div>
         <div class="seg" role="group" aria-label="Sort by">${[["avg", wk ? "Wk " + wk.week : "Avg"], ["win", "Win"], ["loss", "Loss"], ["last5", "Last 5"]].map(([k, l]) =>
           `<button type="button" data-sort="${k}" aria-pressed="${k === statSort}">${l}</button>`).join("")}</div></div>
       <p class="fine scount">${!wk && statSort === "last5" ? "Sorted by average points over each player's last 5 series (fewer if they've played fewer). " : ""}${wk ? `Week ${wk.week} · ${esc(periodName(wk.periodId))}: ${isCur ? "live score from the sheet. " : "each series' points from average2.0, sorted by best series. "}` : ""}${list.length} player${list.length === 1 ? "" : "s"}${statAvail === "fa" ? " not on any roster · claim them with the waiver form" : ""}</p>
@@ -331,6 +333,7 @@
   }
   document.addEventListener("change", e => { if (e.target.id === "st-week") { statWeek = e.target.value; route(); } });
   document.addEventListener("click", e => { const b = e.target.closest("[data-steam]"); if (b) { statTeam = b.dataset.steam; route(); } });
+  document.addEventListener("click", e => { const k = e.target.closest("[data-skind]"); if (k) { statKind = k.dataset.skind; route(); } });
   document.addEventListener("click", e => { const b = e.target.closest("[data-savail]"); if (b) { statAvail = b.dataset.savail; route(); } });
   document.addEventListener("click", e => { const b = e.target.closest("[data-sort]"); if (b) { statSort = b.dataset.sort; route(); } });
 
