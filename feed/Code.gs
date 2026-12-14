@@ -12,7 +12,8 @@
  * tag-row formulas only, to name pro teams), Season Setup A29:A44 (pro team
  * names only), Season Setup A2:H24 (period name, event id, dates, tab, status), the current scoring tab
  * (named in Lineup Center A2), Transactions, Lineup Submissions A and F (owner + save time, never the picks), the optional Player Status tab
- * (commissioner's roster notes), and Draft rows 26–32 (owner header + picks by round; added 2026-12-14 for the draft recap).
+ * (commissioner's roster notes), List2.0 B:C (player season averages, only for the estimates in Estimates.gs), and Draft rows 26–32
+ * (owner header + picks by round; added 2026-12-14 for the draft recap).
  * Never read: Commissioner Waivers, Private Lineups, Roster Log, Copy of
  * average2.0, owner emails, waiver responses, Commissioner Desk.
  *
@@ -79,13 +80,19 @@ function buildRaw() {
   var avgForms = avgVals.map(function (r, i) { return String(r[2] || '').trim().toLowerCase() === 'avg' ? allForms[i] : []; });
 
   var tradeRows = read('Trade Proposals', 2, 1, 299, 12);
+  var standingsHead = read('Standings 2.0', 1, 1, 1, 40)[0] || [], standings = read('Standings 2.0', 2, 1, 199, 40);
+  // Estimates (Estimates.gs): projections, power rankings, playoff odds. Forecasts only; never a result.
+  var estimates = null;
+  try { estimates = estimates_({ lineupSheet: lineupSheet, standingsHead: standingsHead, standings: standings }, read('List2.0', 2, 2, 399, 2)); }
+  catch (e) { console.error('estimates: ' + e); }
 
   return {
     schema: 2,
     raw: {
       lineupSheet: lineupSheet,
-      standingsHead: read('Standings 2.0', 1, 1, 1, 40)[0] || [],
-      standings: read('Standings 2.0', 2, 1, 199, 40),
+      standingsHead: standingsHead,
+      standings: standings,
+      estimates: estimates,
       // List2.0 U:Z: Player | Role | Role source | Pro/AM (the AM column is found by its header on the site).
       roleHead: read('List2.0', 1, 21, 1, 6)[0] || [],
       roleRows: read('List2.0', 2, 21, 399, 6),

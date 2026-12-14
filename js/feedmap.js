@@ -224,6 +224,8 @@ function toFeed(s) {
     // Trade Proposals tab, public rows only (Code.gs drops offers that aren't accepted yet), newest first.
     // ID | Proposed | From | To | From gives | To gives | Status | Accepted | Review ends | Vetoes | Note
     amPlayers: amPlayers,
+    // Projections, power rankings and playoff odds, worked out by the feed script (Estimates.gs). Passed through as is.
+    estimates: s.estimates || null,
     // Rosters col U (commissioner's Waivers list); null when the feed script doesn't send it yet.
     waivers: s.waivers == null ? null : s.waivers.map(function (n) { return canon(String(n || '').trim()); }).filter(String),
     // Lineup Submissions: owner → last save time as the sheet shows it ("Sat Dec 12, 3:10 PM ET"). No picks. null = script not updated yet.
