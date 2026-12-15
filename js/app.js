@@ -1461,7 +1461,6 @@
   const isAm = n => (D.amPlayers || []).some(x => x.toLowerCase() === String(canonName(n) || "").toLowerCase());
   const amTag = n => isAm(n) ? ` <span class="tag am" title="Pro-Am player">AM</span>` : "";
   const trName = n => { const r = roleOf(canonName(n)), c = roleCls(r); return `<li><span class="nm ${c}" data-player="${esc(canonName(n))}">${esc(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span>${amTag(n)}</li>`; };
-  const rosterNames = id => { const l = D.lineups.find(l => l.teamId === id && l.periodId === D.period.id); return l ? [...l.starters, ...(l.bench || [])].map(p => p.player) : []; };
   function tradeCard(x, extra) {
     const a = team(x.from), b = team(x.to); if (!a || !b) return "";
     const side = (t, list) => `<div class="trside"><div class="trwho">${crest(t)}<b>${tname(t)}</b><span class="sub">sends</span></div><ul class="trp">${list.map(trName).join("")}</ul></div>`;
@@ -1477,7 +1476,7 @@
       <div class="trsides">${side(a, x.give)}${side(b, x.get)}</div><p class="fine trf">${foot}</p>${x.note && !["Approved", "Vetoed"].includes(x.status) ? `<p class="fine">${esc(x.note)}</p>` : ""}${extra || ""}</article>`;
   }
   // Trade analyzer (commissioner chose the method, 2026-12-14): the league script (feed/Trades.gs analyzeTrade_) works out
-  // each team's best 4 of 6 by the sheet's 2.0 Avg before and after, from its kept copy of Lineup Center. The site only
+  // each team's best 4 of 6 by the sheet's 2.0 Avg before and after, from Rosters 2.0 and List2.0. The site only
   // shows the finished numbers it sends back. An estimate for comparing rosters, never a score or a result.
   const AN = {}; let anTimer;
   const anKey = (a, b, give, get) => [a, b, [...give].sort().join(","), [...get].sort().join(",")].join("|");
@@ -1548,10 +1547,13 @@
       const revs = v.reviews || [];
       if (revs.length) h += `<h3 class="pm">Vote on trades</h3>` + revs.map(x => tradeCard(x, `<div class="trbtns">${x.mine ? `<span class="fine">Your trade. You can't veto it.</span>`
         : x.voted ? `<span class="fine">You vetoed this trade.</span>` : btn("trade_veto", x.id, "Veto this trade", "warn")}</div>`)).join("");
-      if (w.canAccept && !elim.includes(me)) {
+      if (w.canAccept && !elim.includes(me) && !v.rosters) h += `<p class="lumsg err">Current trade rosters unavailable. Reload Trades before making an offer.</p>`;
+      if (w.canAccept && !elim.includes(me) && v.rosters) {
         const others = D.teams.filter(t => t.id !== me && !elim.includes(t.id));
         if (!others.some(t => t.id === TR.to)) TR.to = "";
-        const mine = v.roster || [], theirs = TR.to ? rosterNames(TR.to) : [];
+        const mine = v.rosters[me] || [], theirs = v.rosters[TR.to] || [];
+        TR.give = TR.give.filter(n => mine.includes(n));
+        TR.get = TR.get.filter(n => theirs.includes(n));
         const box = (list, side) => `<ul class="trpick">${list.map(n => { const r = roleOf(canonName(n)), c = roleCls(r), on = TR[side].includes(n);
           return `<li><label><input type="checkbox" data-trside="${side}" value="${esc(n)}"${on ? " checked" : ""}> <span class="nm ${c}">${esc(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span>${amTag(n)}</label></li>`; }).join("")}</ul>`;
         const amBad = TR.give.filter(isAm).length !== TR.get.filter(isAm).length;
@@ -1740,7 +1742,9 @@
           if (typeof LU !== "undefined" && LU.team===team) {
             LU.data=null; LU.picks=[]; LU.msg="Roster changed. Open your lineup again."; LU.err=false;
           }
-          if (typeof TR !== "undefined" && TR.team===team) TR.view=null;
+          if (typeof TR !== "undefined" && (TR.team===team || TR.to===team)) {
+            TR.view=null; TR.give=[]; TR.get=[];
+          }
           console.info("Pickup confirmed in",Math.round(performance.now()-started),"ms");
           MV.add=""; MV.drop="";
           if (!r.view && MV.view) {
@@ -2194,6 +2198,10 @@
         return l && [...l.starters,...(l.bench||[])].map(x=>canonName(x.player).toLowerCase()).sort().join("|");
       };
       const changed=id=>id && rosterKey(D,id)!==rosterKey(d,id);
+      if (TR.view && !TR.pending && !TR.busy && (changed(TR.team) || changed(TR.to))) {
+        TR.view = null; TR.give = []; TR.get = []; TR.err = false;
+        TR.msg = "Rosters changed. Open Trades again for current players.";
+      }
       if (LU.data && changed(LU.team) && !LU.busy) {
         LU.data=null; LU.picks=[]; LU.err=false; LU.msg="Roster changed. Open your lineup again.";
       }
