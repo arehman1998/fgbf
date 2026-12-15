@@ -82,8 +82,11 @@ function buildRaw() {
   var tradeRows = read('Trade Proposals', 2, 1, 299, 12);
   var standingsHead = read('Standings 2.0', 1, 1, 1, 40)[0] || [], standings = read('Standings 2.0', 2, 1, 199, 40);
   // Estimates (Estimates.gs): projections, power rankings, playoff odds. Forecasts only; never a result.
+  // Read once here so the live matchup progress (Estimates.gs) uses the same Breaking Point list and pro teams the feed sends.
+  var bp = feedBp_(), proRows = read('Matchup Center', 2, 10, 199, 2);
+  var seasonPeriods = read('Season Setup', 2, 1, 23, 8).map(function (r) { return [r[0], r[1], r[2], r[3], r[4], r[7]].map(function (v) { return v == null ? '' : v; }); });
   var estimates = null;
-  try { estimates = estimates_({ lineupSheet: lineupSheet, standingsHead: standingsHead, standings: standings }, read('List2.0', 2, 2, 399, 2)); }
+  try { estimates = estimates_({ lineupSheet: lineupSheet, standingsHead: standingsHead, standings: standings, bp: bp, proRows: proRows, seasonPeriods: seasonPeriods }, read('List2.0', 2, 2, 399, 2)); }
   catch (e) { console.error('estimates: ' + e); }
 
   return {
@@ -96,14 +99,14 @@ function buildRaw() {
       // List2.0 U:Z: Player | Role | Role source | Pro/AM (the AM column is found by its header on the site).
       roleHead: read('List2.0', 1, 21, 1, 6)[0] || [],
       roleRows: read('List2.0', 2, 21, 399, 6),
-      proRows: read('Matchup Center', 2, 10, 199, 2),
+      proRows: proRows,
       status: read('FGBF Status', 1, 1, 60, 4),
       avgVals: trim(avgVals), avgForms: trim(avgForms),
       proNames: read('Season Setup', 29, 1, 16, 1).map(function (r) { return r[0]; }),
       // Periods (approved 2026-12-10): name | BP event id | start | end | tab | status. Rows 2–24 only.
-      seasonPeriods: read('Season Setup', 2, 1, 23, 8).map(function (r) { return [r[0], r[1], r[2], r[3], r[4], r[7]].map(function (v) { return v == null ? '' : v; }); }),
+      seasonPeriods: seasonPeriods,
       scoring: periodTab ? read(String(periodTab).trim(), 1, 1, 420, 160) : [],
-      bp: feedBp_(),
+      bp: bp,
       transactions: read('Transactions', 2, 1, 299, 6),
       // Trades (approved 2026-12-11): only rows the whole league may see. Offers not yet accepted stay private.
       trades: tradeRows.filter(function (r) { return TRADE_PUBLIC.indexOf(String(r[6] || '').trim()) >= 0; })

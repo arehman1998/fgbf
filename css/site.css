@@ -933,3 +933,35 @@ ul.poff .crest{width:20px;height:20px;font-size:8px}
 ul.poff b{margin-left:auto;font-variant-numeric:tabular-nums}
 ul.poff .v{color:var(--mute);font-size:12px}
 details.pastst tr.in td{background:light-dark(#eef8f0,#13261a)}
+
+/* Matchup progress (live counts from Breaking Point; estimates from the feed, in the dashed box) */
+.prog .plead{margin:2px 0 10px;font-size:14px}
+.prog .plead b{font-variant-numeric:tabular-nums}
+.ptab{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}
+.ptab thead th{font:600 12px Inter,sans-serif;color:var(--mute);padding:0 0 6px;vertical-align:bottom}
+.ptab thead th:first-child{text-align:left}.ptab thead th:last-child{text-align:right}
+.ptab thead th:nth-child(2){width:46%}
+.ptab thead th .crest{width:24px;height:24px;font-size:9px;vertical-align:middle;margin-right:4px}
+.ptab thead th:last-child .crest{margin:0 0 0 4px;float:right}
+.ptab thead th .ptn{display:inline-block;max-width:calc(100% - 26px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.ptab tbody tr{border-top:1px solid var(--line)}
+.ptab tbody th{font-weight:600;text-align:center;padding:7px 4px;line-height:1.2}
+.ptab tbody th small{display:block;font-weight:400;font-size:11px;color:var(--mute)}
+.ptab td.pv{font:700 20px/1 "Barlow Condensed",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.ptab td.pv small{font-size:13px;color:var(--mute);font-weight:600}
+.ptab td.pv:last-child{text-align:right}
+.pout{display:inline-block;font:700 10px/1 Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em;padding:3px 5px;border-radius:6px;color:light-dark(#a31919,#ff8a8a);border:1px solid currentColor;vertical-align:3px}
+.plists{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px;min-width:0}
+.plist li{display:flex;align-items:center;gap:6px;justify-content:space-between;min-width:0}
+.plist.r li{flex-direction:row-reverse}
+.plist .nm{font:600 14px/1.2 Inter,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pst{flex:none;font:700 11px/1 Inter,sans-serif;padding:4px 6px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+.pst.now{background:light-dark(#0f6b3a,#7ee0a5);border-color:transparent;color:light-dark(#fff,#08210f)}
+.pst.now::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:4px;vertical-align:1px;animation:pnow 1.4s ease-in-out infinite}
+.pst.left{color:var(--prov);border-color:currentColor}
+.pst.out{color:light-dark(#a31919,#ff8a8a);border-color:currentColor}
+@keyframes pnow{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.pst.now::before{animation:none}}
+.prog .projrow{border:1.5px dashed light-dark(#a58ad8,#6e5aa3);background:light-dark(#fbf9ff,#141320);border-radius:12px;padding:10px;margin-top:12px}
+.chg{font-weight:700;font-size:.9em}.chg.up{color:var(--fin)}.chg.dn{color:light-dark(#a31919,#ff8a8a)}

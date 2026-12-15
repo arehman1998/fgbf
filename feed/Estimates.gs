@@ -88,15 +88,15 @@ function computeEstimates_(raw, avgRows, store) {
   var ls = raw.lineupSheet || [];
   var periodId = String((ls[1] || [])[0] || '').split('•')[1]; periodId = periodId ? periodId.trim() : '';
   var locked = String((ls[4] || [])[0] || '').indexOf('🔒') === 0;
-  var roster = {}, starters = {};
+  var roster = {}, starters = {}, startRows = {};
   for (var i = 0; i < ls.length; i++) [0, 6].forEach(function (c) {
     if (!ls[i][c] || !/\(\s*\d+\s*[–-]\s*\d+/.test(ls[i][c + 2] || '')) return;
-    var id = key(ls[i][c]), ro = [], st = [];
+    var id = key(ls[i][c]), ro = [], st = [], sr = [];
     for (var j = i + 3; j < i + 9 && j < ls.length; j++) {
       if (ls[j][c + 1]) ro.push(key(ls[j][c + 1]));
-      if (j < i + 7 && ls[j][c + 3]) st.push(key(ls[j][c + 3]));
+      if (j < i + 7 && ls[j][c + 3]) { st.push(key(ls[j][c + 3])); sr.push({ name: String(ls[j][c + 3]).trim(), score: num(ls[j][c + 4]) }); }
     }
-    roster[id] = ro; starters[id] = st;
+    roster[id] = ro; starters[id] = st; startRows[id] = sr;
   });
 
   // Matchup Center forecast: 4 different starters, each with a season average above 0.
@@ -129,6 +129,11 @@ function computeEstimates_(raw, avgRows, store) {
       away: { teamId: m.b, proj: r2(b), win: ok ? r2(winOf(b, a)) : null }, margin: ok ? r2(a - b) : null, frozen: !!locked };
   });
 
+  // ---- Live matchup progress (this period, after lock, until Final) ----
+  var live = null;
+  try { live = liveProgress_({ raw: raw, periodId: periodId, locked: locked, weeks: weeks, matchups: muOut, startRows: startRows,
+    avg: avg, key: key, num: num, r2: r2 }); } catch (e) { console.error('live progress: ' + e); }
+
   // ---- Weekly: power rankings + playoff odds, redone when a new week goes Final ----
   var wk = store.get('est:weekly');
   if (!wk || wk.v !== EST_VERSION || wk.week !== lastFinal) {
@@ -140,7 +145,7 @@ function computeEstimates_(raw, avgRows, store) {
   }
   var pr = wk.prev || {};
   return {
-    v: EST_VERSION, periodId: periodId, matchups: muOut,
+    v: EST_VERSION, periodId: periodId, matchups: muOut, live: live,
     power: { week: wk.week, at: wk.at, rows: wk.power.map(function (p) {
       var was = pr.power && pr.power[p.teamId];
       return { teamId: p.teamId, rank: p.rank, move: was ? was - p.rank : null, roster: r2(p.roster), form: r2(p.form), swing: r2(p.swing), weeks: p.weeks }; }) },
@@ -148,6 +153,85 @@ function computeEstimates_(raw, avgRows, store) {
       var was = pr.odds && pr.odds[o.teamId];
       return { teamId: o.teamId, pct: o.pct, change: was != null ? Math.round((o.pct - was) * 10) / 10 : null, projW: o.projW, projL: o.projL, official: o.official || null }; }) }
   };
+}
+
+// Live matchup progress (approved method pending, 2026-12-14). For each current matchup, after lock and until the period is
+// Final in Standings 2.0:
+//  - Facts per starter from Breaking Point (this period's event, Season Setup col B): series done (decided matches of
+//    the starter's pro team), confirmed series left (open matches; 1 if alive while the next opponent isn't set),
+//    playing now (a match underway), eliminated (lost with no loser-bracket match).
+//  - Live lead = this team's live total minus the opponent's (Standings 2.0 points). A live margin, never a result.
+//  - Projected final (estimate): a period score is an average per map, so a series still to come pulls a starter
+//    toward their season average instead of adding to it: (score × done + season avg × left) ÷ (done + left).
+//    Team = sum of the 4 starters. A starter with nothing done and nothing left keeps the sheet's score.
+//  - Win chance (estimate): each remaining series can move a player's series score by about EST_SERIES_SD points;
+//    its weight in the final average is 1 ÷ (done + left). Chance = normal curve of the projected gap over the combined
+//    spread, kept between 1% and 99%. No chance is given once no starter on either side has a series left.
+//    "change" = this minus the win % set at lock (the matchup projection above).
+var EST_SERIES_SD = 20;   // Typical spread of one player's series scores around their own average (average2.0, Kickoff).
+
+function liveProgress_(x) {
+  var raw = x.raw, key = x.key, num = x.num, r2 = x.r2, pid = x.periodId;
+  if (!pid || !x.locked) return null;
+  var rows = x.weeks.filter(function (w) { return w.tab === pid; });
+  if (!rows.length || rows.every(function (w) { return w.fin; })) return null;
+  // Period → Breaking Point event (Season Setup A:H rows as Code.gs reads them: name | event id | start | end | tab | status).
+  var ev = null;
+  (raw.seasonPeriods || []).forEach(function (r) { if (String(r[4] || '').trim() === pid && num(r[1]) != null) ev = num(r[1]); });
+  var bp = (raw.bp || []).filter(function (m) { return ev != null && Number(m.ev) === ev; });
+  if (!bp.length) return null;
+  var pro = {};
+  (raw.proRows || []).forEach(function (r) { if (r[0] && r[1]) pro[key(r[0])] = String(r[1]).trim(); });
+  var unset = bp.some(function (m) { return !m.w && (!m.t1 || !m.t2); });
+  var facts = function (team) {
+    var ms = team ? bp.filter(function (m) { return m.t1 === team || m.t2 === team; }) : [];
+    if (!ms.length) return null;
+    var lost = function (m) { return m.w && m.w !== (m.t1 === team ? 1 : 2); };
+    var out = ms.some(function (m) { return lost(m) && !m.lnx; });
+    var done = ms.filter(function (m) { return m.w; }).length;
+    var open = ms.filter(function (m) { return !m.w; });
+    var playing = open.some(function (m) { return /live/i.test(String(m.st || '')) || (Number(m.s1) || 0) + (Number(m.s2) || 0) > 0; });
+    var left = out ? 0 : open.length || (unset ? 1 : 0);
+    return { done: done, left: left, playing: playing, out: out };
+  };
+  var pts = {}, pfin = {};
+  rows.forEach(function (w) { pts[w.owner] = w.points; pfin[w.owner] = w.fin; });
+  var side = function (id) {
+    var ps = (x.startRows[id] || []).map(function (s) {
+      var f = facts(pro[key(s.name)]) || { done: 0, left: 0, playing: false, out: false, unknown: true };
+      var a = x.avg[key(s.name)], sc = s.score, n = f.done + f.left, proj, vr = 0;
+      if (!n) proj = sc;
+      else if (!f.done || sc == null) proj = a != null ? a : sc;
+      else proj = a != null ? (sc * f.done + a * f.left) / n : sc;
+      if (f.left && n) vr = f.left * EST_SERIES_SD * EST_SERIES_SD / (n * n);
+      return { player: s.name, done: f.done, left: f.left, playing: f.playing, out: f.out, unknown: !!f.unknown, proj: proj, vr: vr };
+    });
+    var sum = function (fn) { return ps.reduce(function (t, p) { return t + fn(p); }, 0); };
+    return { teamId: id, total: pts[id] == null ? null : pts[id],
+      playing: ps.filter(function (p) { return p.playing; }).length,
+      active: ps.filter(function (p) { return p.left > 0; }).length,
+      finished: ps.filter(function (p) { return !p.left && !p.out && !p.unknown; }).length,
+      out: ps.filter(function (p) { return p.out; }).length,
+      done: sum(function (p) { return p.done; }), left: sum(function (p) { return p.left; }),
+      proj: ps.length === 4 && ps.every(function (p) { return p.proj != null; }) ? sum(function (p) { return p.proj; }) : null,
+      vr: sum(function (p) { return p.vr; }),
+      players: ps.map(function (p) { return { player: p.player, done: p.done, left: p.left, playing: p.playing, out: p.out, proj: r2(p.proj) }; }) };
+  };
+  var phi = function (z) {   // standard normal CDF (Abramowitz–Stegun 7.1.26)
+    var t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z / 2);
+    return z >= 0 ? (1 + y) / 2 : (1 - y) / 2;
+  };
+  return x.matchups.map(function (m) {
+    var a = side(m.home.teamId), b = side(m.away.teamId);
+    if (pfin[a.teamId] && pfin[b.teamId]) return null;
+    var lead = a.total != null && b.total != null ? r2(a.total - b.total) : null;
+    var sd = Math.sqrt(a.vr + b.vr), win = null;
+    if (a.proj != null && b.proj != null && sd > 0) win = Math.max(0.01, Math.min(0.99, phi((a.proj - b.proj) / sd)));
+    var clean = function (s, pre, w) { delete s.vr; s.proj = r2(s.proj); s.win = w == null ? null : r2(w);
+      s.winAtLock = pre == null ? null : pre; s.change = w != null && pre != null ? Math.round((w - pre) * 100) : null; return s; };
+    return { periodId: pid, lead: lead, home: clean(a, m.home.win, win), away: clean(b, m.away.win, win == null ? null : 1 - win),
+      margin: a.proj != null && b.proj != null ? r2(a.proj - b.proj) : null };
+  }).filter(Boolean);
 }
 
 function rankMap_(rows) { var o = {}; (rows || []).forEach(function (r) { o[r.teamId] = r.rank; }); return o; }

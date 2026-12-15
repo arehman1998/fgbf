@@ -77,6 +77,38 @@
   const marginText = (e, t, o) => e.margin === 0 ? "Even" : `${e.margin > 0 ? tname(t) : tname(o)} by ${pts(Math.abs(e.margin))}`;
   const projLine = (e, t, o) => !e ? "" : `<div class="projrow est">${estTag}<span>Projected <b>${pts(e.proj)}</b> – <b>${pts(e.oppProj)}</b> · ${marginText(e, t, o)}</span>
     <span class="wc"><span class="wcbar"><span style="width:${pct0(e.win)}%"></span></span><span>${tname(t)} ${pct0(e.win)}% · ${tname(o)} ${100 - pct0(e.win)}%</span></span></div>`;
+  // Live matchup progress (feed/Estimates.gs liveProgress_): series done/left, playing now and knocked out per starter come
+  // from Breaking Point; the lead, projected final and win chance are worked out by the feed. Shown, never computed here.
+  const liveMatch = id => { const e = EST(); if (!e || e.periodId !== D.period.id || !Array.isArray(e.live)) return null;
+    const m = e.live.find(x => x.home.teamId === id || x.away.teamId === id); if (!m) return null;
+    const home = m.home.teamId === id, flip = v => v == null ? null : home ? v : -v;
+    return { me: home ? m.home : m.away, op: home ? m.away : m.home, lead: flip(m.lead), margin: flip(m.margin) }; };
+  const pstate = p => p.playing ? ["now", "Playing"] : p.left ? ["left", `${p.left} left`] : p.out ? ["out", "Out"] : ["done", "Done"];
+  const chg = c => c == null || c === 0 ? "" : ` <span class="chg ${c > 0 ? "up" : "dn"}">${c > 0 ? "▲" : "▼"}${Math.abs(c)}</span>`;
+  function progressView(t, o, m) {
+    const L = m && m.status !== "final" ? liveMatch(t.id) : null; if (!L || !o) return "";
+    const a = L.me, b = L.op;
+    const row = (label, x, y, sub) => `<tr><td class="pv">${x}</td><th scope="row">${label}${sub ? `<small>${sub}</small>` : ""}</th><td class="pv">${y}</td></tr>`;
+    const fin = s => s.finished + s.out, outs = s => s.out ? ` <span class="pout">${s.out} out</span>` : "";
+    const plist = (s, side) => `<ul class="plist ${side}">${s.players.map(p => { const [k, w] = pstate(p);
+      const nm = canonName(p.player), lp = (D.lineups.find(l => l.teamId === s.teamId && l.periodId === D.period.id) || { starters: [] }).starters.find(q => String(q.player).toLowerCase() === String(nm).toLowerCase()), r = roleCls(lp && lp.role);
+      return `<li><span class="nm ${r}">${esc(nm)}</span><span class="pst ${k}">${w}</span></li>`; }).join("")}</ul>`;
+    const lead = L.lead == null ? "" : L.lead === 0 ? `<p class="plead">Level on live totals</p>`
+      : `<p class="plead"><b>${L.lead > 0 ? tname(t) : tname(o)}</b> leads by <b>${pts(Math.abs(L.lead))}</b> <span class="sub">live totals, not a result</span></p>`;
+    const w = a.win, est = a.proj != null && b.proj != null ? `<div class="projrow est">${estTag}<span>Projected final <b>${pts(a.proj)}</b> – <b>${pts(b.proj)}</b>${L.margin != null ? ` · ${L.margin === 0 ? "Even" : `${L.margin > 0 ? tname(t) : tname(o)} by ${pts(Math.abs(L.margin))}`}` : ""}</span>
+      ${w != null ? `<span class="wc"><span class="wcbar"><span style="width:${pct0(w)}%"></span></span><span>${tname(t)} ${pct0(w)}%${chg(a.change)} · ${tname(o)} ${pct0(b.win)}%${chg(b.change)}</span></span>
+      ${a.winAtLock != null ? `<span class="sub">At lock: ${tname(t)} ${pct0(a.winAtLock)}% · ${tname(o)} ${pct0(b.winAtLock)}%</span>` : ""}` : `<span class="sub">No starter has a series left. The result comes from Standings 2.0.</span>`}</div>` : "";
+    return `<section class="prog" aria-labelledby="pgh"><div class="mhead"><h2 id="pgh">Matchup progress</h2><span class="sub">Starters only</span></div>${lead}
+      <table class="ptab"><thead><tr><th scope="col">${crest(t)}<span class="ptn">${tname(t)}</span></th><th scope="col"><span class="sr">Stat</span></th><th scope="col">${crest(o)}<span class="ptn">${tname(o)}</span></th></tr></thead><tbody>
+      ${row("Playing now", a.playing, b.playing)}
+      ${row("Still to play", `${a.active}<small>/4</small>`, `${b.active}<small>/4</small>`, "starters with a series left")}
+      ${row("Done for the event", fin(a) + outs(a), fin(b) + outs(b), "out = pro team knocked out")}
+      ${row("Series played", a.done, b.done)}
+      ${row("Series left", a.left, b.left, "confirmed by Breaking Point")}
+      </tbody></table>
+      <div class="plists">${plist(a, "l")}${plist(b, "r")}</div>${est}
+      <p class="fine">Series counts are each starter's pro team in this event, from Breaking Point. A team still alive with its next opponent not set counts as 1 series left. Projected final and win % are estimates from the feed: a series still to play pulls a starter's score toward their season average, since a period score is an average per map. Not a result.</p></section>`;
+  }
   let schedWeek = {};
   document.addEventListener("click", e => { const b = e.target.closest("[data-sweek]"); if (b) { schedWeek[b.dataset.team] = Number(b.dataset.sweek); route(); } });
   function seasonView(t) {
@@ -252,8 +284,9 @@
       const same = typeof mine.total === "number" && typeof theirs.total === "number" && mine.total.toFixed(2) === theirs.total.toFixed(2) && m.status === "final" && m.winnerTeamId;
       const flag = x => m.status === "final" ? (m.winnerTeamId === x.id ? "Winner" : "") : (m.leaderTeamId === x.id ? "Leading" : "");
       const ea = m.status !== "final" ? estMatch(t.id) : null, eb = m.status !== "final" ? estMatch(opp.id) : null, live = !!(ea && eb);
-      const pa = ea && ea.proj, pb = eb && eb.proj;
-      const half = (x, s, mp, op, side) => { const w = live ? pct0((x.id === t.id ? ea : eb).win) : null;
+      const lv = m.status !== "final" ? liveMatch(t.id) : null, lw = lv && lv.me.win != null;
+      const pa = lv && lv.me.proj != null ? lv.me.proj : ea && ea.proj, pb = lv && lv.op.proj != null ? lv.op.proj : eb && eb.proj;
+      const half = (x, s, mp, op, side) => { const w = lw ? pct0((x.id === t.id ? lv.me : lv.op).win) : live ? pct0((x.id === t.id ? ea : eb).win) : null;
         return `<div class="mh ${side}">
           <div class="mhtop"><a class="sidelink" href="#${esc(x.id)}" aria-label="Open ${tname(x)}">${crest(x)}</a>
             <div class="mhw">${w != null ? `<span class="wp">${w}% <small>win</small></span>` : `<span class="lead">${flag(x)}</span>`}</div></div>
@@ -264,10 +297,11 @@
           ${mp != null && m.status !== "final" ? `<span class="mproj">proj ${pts(mp)}</span>` : ""}${w != null && flag(x) ? `<span class="lead">${flag(x)}</span>` : ""}</div>`; };
       h += `<section class="board sl" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${phaseBadge(m.status)}</div>
         <div class="mhs">${half(t, mine, pa, pb, "l")}<span class="vs">VS</span>${half(opp, theirs, pb, pa, "r")}</div>
-        ${live ? `<p class="estline">${estTag} Projected: ${marginText(ea, t, opp)}${ea.frozen ? " · set at lock" : ""}</p>` : ""}
-        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : `Live totals, not a result.${live ? " Win % and “proj” are estimates from each side's 4 starters' season averages (the sheet's Matchup forecast)." : ""} Gold scores still have a series to play.`}${same ? " Decided on unrounded score." : ""}</p>
+        ${live ? `<p class="estline">${estTag} ${lw ? "At lock" : "Projected"}: ${marginText(ea, t, opp)}${ea.frozen && !lw ? " · set at lock" : ""}</p>` : ""}
+        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie, from Standings 2.0." : "Final result from Standings 2.0.") : `Live totals, not a result.${lw ? " Win % and “proj” are live estimates from the feed (see Matchup progress)." : live ? " Win % and “proj” are estimates from each side's 4 starters' season averages (the sheet's Matchup forecast)." : ""} Gold scores still have a series to play.`}${same ? " Decided on unrounded score." : ""}</p>
         <button type="button" class="sharebtn" data-share="${esc(t.id)}">Share matchup card</button></section>`;
     }
+    if (opp) h += progressView(t, opp, m);
     if (opp) h += h2hView(t, opp);
     const olu = luOf(opp);
     if (lu) h += lineupWarn(lu.starters.map(p => p.player), (lu.bench || []).map(p => p.player), "team");
@@ -652,8 +686,9 @@
     h += `<section aria-labelledby="mu"><div class="mhead"><h2 id="mu">${esc(D.period.label)} matchups</h2><span class="sub">Live totals</span></div>${D.matchups.filter(m => m.periodId === D.period.id).map(m => {
       const row = s => { const x = team(s.teamId), ld = m.status === "final" ? m.winnerTeamId === x.id : m.leaderTeamId === x.id;
         return `<span class="r${ld ? " ld" : ""}">${crest(x)}${tname(x)}</span><span class="s">${pts(s.total)}</span>`; };
-      const e = m.status !== "final" ? estMatch(m.home.teamId) : null;
-      return `<a class="mini" href="#${esc(m.home.teamId)}">${row(m.home)}${row(m.away)}<span style="grid-column:1/-1">${phaseBadge(m.status)}${e ? ` <span class="estin">est. ${marginText(e, team(m.home.teamId), team(m.away.teamId))} · ${pct0(e.win)}–${100 - pct0(e.win)}%</span>` : ""}</span></a>`;
+      const e = m.status !== "final" ? estMatch(m.home.teamId) : null, L = m.status !== "final" ? liveMatch(m.home.teamId) : null;
+      const lwin = L && L.me.win != null ? `<span class="estin">est. ${pct0(L.me.win)}–${pct0(L.op.win)}% live</span>` : "";
+      return `<a class="mini" href="#${esc(m.home.teamId)}">${row(m.home)}${row(m.away)}<span style="grid-column:1/-1">${phaseBadge(m.status)}${L ? ` <span class="sub">${L.me.active} v ${L.op.active} still to play</span>` : ""}${lwin ? " " + lwin : e ? ` <span class="estin">est. ${marginText(e, team(m.home.teamId), team(m.away.teamId))} · ${pct0(e.win)}–${100 - pct0(e.win)}%</span>` : ""}</span></a>`;
     }).join("")}</section>`;
     return h;
   }
