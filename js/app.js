@@ -1538,7 +1538,83 @@
     if (MV.msg) h += `<p class="lumsg ${MV.busy ? "wait" : MV.err ? "err" : "ok"}" role="status">${esc(MV.msg)}</p>`;
     return h + movesFeed() + `</section>`;
   }
+  // Only the original request may write. A lost response is never retried.
+  async function submitPickup(body) {
+    if (MV.busy) return;
+    const team=MV.team, pin=MV.pin, requestId=crypto.randomUUID();
+    const started=performance.now();
+    MV.busy=true; MV.err=false; MV.msg="Confirming pickup…"; route();
+    let confirmed=false, finished=false, pollTimer, checking=false, resolveReceipt;
+    const receipt=new Promise(resolve=>{resolveReceipt=resolve;});
+    async function post(data, ms) {
+      const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),ms);
+      try {
+        const res=await fetch(C.lineupUrl,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
+          body:JSON.stringify({...data,team,pin,requestId}),signal:ctl.signal});
+        if (!res.ok) throw Error("Moves response unavailable");
+        return await res.json();
+      } finally { clearTimeout(timer); }
+    }
+    function show(r) {
+      if (finished || MV.team!==team || (confirmed && !r.ok)) return;
+      if (r.view) MV.view=r.view;
+      if (r.ok) {
+        if (!confirmed) {
+          confirmed=true;
+          console.info("Pickup confirmed in",Math.round(performance.now()-started),"ms");
+          MV.add=""; MV.drop="";
+          if (!r.view && MV.view) {
+            MV.view.roster=MV.view.roster.map(n=>n===body.drop?body.add:n);
+            MV.view.available=MV.view.available.filter(p=>p.name!==body.add && p.name!==body.drop);
+          }
+          try { pull(true); } catch (_) {}
+        }
+        MV.msg=r.msg || "Pickup recorded.";
+        MV.err=false;
+      } else {
+        MV.err=true; MV.msg=r.error || "Pickup declined. Reload Moves.";
+      }
+      route();
+    }
+    async function check() {
+      if (finished || confirmed || checking) return;
+      checking=true;
+      try {
+        const status=await post({action:"moves_receipt"},6000);
+        if (status.ok) { resolveReceipt(status); return; }
+      } catch (_) {} finally { checking=false; }
+      if (!finished && !confirmed) pollTimer=setTimeout(check,performance.now()-started<4000 ? 1200 : 8000);
+    }
+    pollTimer=setTimeout(check,2200);
+    const notice=setTimeout(()=>{
+      if (!finished && !confirmed) { MV.msg="Still confirming. Don’t submit again. You can check Transactions."; route(); }
+    },3500);
+    try {
+      const write=post(body,150000);
+      const r=await Promise.race([write,receipt]);
+      // A receipt can beat the optional Discord/private workbook results.
+      if (r.ok && !r.view) write.then(late=>{
+        if (late.ok && late.msg && MV.team===team && MV.msg===r.msg && !MV.busy) {
+          MV.msg=late.msg; if (late.view) MV.view=late.view; route();
+        }
+      }).catch(()=>{});
+      if (r.uncertain || (!r.ok && /something went wrong/i.test(r.error || ""))) throw Error("Unknown result");
+      show(r);
+    } catch (_) {
+      if (!confirmed) {
+        try { const r=await Promise.race([post({action:"moves_receipt"},7000),receipt]); if (r.ok) show(r); } catch (_) {}
+      }
+      if (!confirmed) {
+        MV.view=null; MV.add=""; MV.drop=""; MV.err=true;
+        MV.msg="Pickup unconfirmed. Check Transactions and reload Moves before submitting again.";
+      }
+    } finally {
+      finished=true; clearTimeout(pollTimer); clearTimeout(notice); MV.busy=false; route();
+    }
+  }
   async function movesCall(body) {
+    if (MV.busy) return;
+    if (body.action === "moves_add") return submitPickup(body);
     MV.busy = true; MV.msg = body.action === "moves_load" ? "Opening…" : "Sending…"; MV.err = false; route();
     try {
       const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
@@ -1557,7 +1633,7 @@
   }
   MV.reload = () => movesCall({ action: "moves_load" });
   document.addEventListener("submit", e => {
-    if (e.target.id === "mvopen") { e.preventDefault(); const f = new FormData(e.target);
+    if (e.target.id === "mvopen") { e.preventDefault(); if (MV.busy) return; const f = new FormData(e.target);
       MV.team = f.get("team"); MV.pin = f.get("pin"); MV.view = null; MV.add = ""; MV.drop = ""; movesCall({ action: "moves_load" }); }
     if (e.target.id === "mvnew") { e.preventDefault(); if (!MV.view) return;
       if (MV.view.phase.kind === "fa") movesCall({ action: "moves_add", add: MV.add, drop: MV.drop });
@@ -1584,7 +1660,7 @@
     if (e.target.closest("#mvopen")) { if (e.target.name === "pin") MV.pin = e.target.value; if (e.target.name === "team") MV.team = e.target.value; }
     if (e.target.dataset && e.target.dataset.mvdrop && e.target.value && !MV.busy) { const id = e.target.dataset.mvdrop, drop = e.target.value;
       bgSave(MV, { action: "moves_setdrop", id, drop }, v => { const c = v.claims.find(x => x.id === id); if (c) c.drop = drop; }, "Saving…", "Couldn't reach the moves service."); }
-    if (e.target.closest("#mvnew")) { if (e.target.name === "add") MV.add = e.target.value; if (e.target.name === "drop") MV.drop = e.target.value; MV.msg = ""; route(); }
+    if (e.target.closest("#mvnew") && !MV.busy) { if (e.target.name === "add") MV.add = e.target.value; if (e.target.name === "drop") MV.drop = e.target.value; MV.msg = ""; route(); }
   });
   document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#mvopen") && e.target.name === "pin") MV.pin = e.target.value; });
 
