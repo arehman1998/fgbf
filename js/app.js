@@ -1371,7 +1371,7 @@
     const d = LU.data;
     if (d) {
       const lk = d.lock || {}, L = d.lineup;
-      const tagged = (p, bench) => { const rl = roleOf(canonName(p)), r = roleCls(rl);
+      const tagged = (p, bench) => { if (!p) return "<li>Choose a current player</li>"; const rl = roleOf(canonName(p)), r = roleCls(rl);
         return `<li${bench ? ' class="bn"' : ""}><span class="nm ${r}">${esc(p)}</span> <span class="tag ${r}">${esc(rl || "Role not set")}</span> ${flagTag(flagOfName(p))}</li>`; };
       const block = (title, sub, four) => `<div class="lubox"><h3>${title}${sub ? ` <span class="sub">${sub}</span>` : ""}</h3>
         <ul class="lulist">${four.map(p => tagged(p)).join("")}</ul>
@@ -1391,13 +1391,13 @@
         h += `<form id="lusave" class="lupicks"><h3>Change for the next lock</h3>${[0, 1, 2, 3].map(i => {
             const cur = LU.picks[i], r = roleCls(roleOf(canonName(cur)));
             return `<label class="luslot"><span class="sl">Starter ${i + 1}</span>
-              <select name="s${i}" class="nm ${r}">${L.eligible.map(p => { const f = flagOfName(p);
+              <select name="s${i}" class="nm ${r}">${cur ? "" : '<option value="" selected disabled>Choose player</option>'}${L.eligible.map(p => { const f = flagOfName(p);
                 return `<option value="${esc(p)}"${p === cur ? " selected" : ""}>${esc(p)}${f ? " ⚠ " + esc(FLAGWORD[f.kind] || "Out") : ""}</option>`; }).join("")}</select>
               <span class="tag ${r}">${esc(roleOf(canonName(cur)) || "Role not set")}</span>${flagTag(flagOfName(cur), true)}</label>`; }).join("")}
           <div class="benchbox"><h3>Bench with these picks <span class="sub">not counted</span></h3><ul class="lubench">${bench.map(p => tagged(p, true)).join("")}</ul></div>
           ${startSit(L.eligible, LU.picks.filter(Boolean), "Start/sit helper")}
           ${dup.length ? `<p class="lumsg err">${esc(dup[0])} is picked twice.</p>` : ""}
-          <button type="submit"${dup.length || LU.busy ? " disabled" : ""}>Save lineup</button>
+          <button type="submit"${dup.length || LU.picks.some(p => !L.eligible.includes(p)) || LU.busy ? " disabled" : ""}>Save lineup</button>
         </form>`;
       }
     }
@@ -1737,6 +1737,10 @@
       if (r.ok) {
         if (!confirmed) {
           confirmed=true;
+          if (typeof LU !== "undefined" && LU.team===team) {
+            LU.data=null; LU.picks=[]; LU.msg="Roster changed. Open your lineup again."; LU.err=false;
+          }
+          if (typeof TR !== "undefined" && TR.team===team) TR.view=null;
           console.info("Pickup confirmed in",Math.round(performance.now()-started),"ms");
           MV.add=""; MV.drop="";
           if (!r.view && MV.view) {
@@ -2183,6 +2187,21 @@
   })();
   let started = false;
   function show(d) {
+    // Expire private in-memory forms when a new public feed confirms a roster change.
+    if (D && d.live) {
+      const rosterKey=(data,id)=>{
+        const l=data.lineups.find(x=>x.teamId===id && x.periodId===data.period.id);
+        return l && [...l.starters,...(l.bench||[])].map(x=>canonName(x.player).toLowerCase()).sort().join("|");
+      };
+      const changed=id=>id && rosterKey(D,id)!==rosterKey(d,id);
+      if (LU.data && changed(LU.team) && !LU.busy) {
+        LU.data=null; LU.picks=[]; LU.err=false; LU.msg="Roster changed. Open your lineup again.";
+      }
+      if (MV.view && !MV.busy && d.teams.some(t=>changed(t.id))) {
+        MV.view=null; MV.add=""; MV.drop=""; MV.err=false;
+        MV.msg="League rosters changed. Open Moves again for current availability.";
+      }
+    }
     const y = window.scrollY, prior = D?.period?.id===d.period.id ? scoreNodes() : new Map();
     paint(d);
     if (!started) { started = true; window.addEventListener("hashchange", route); }
