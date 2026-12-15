@@ -40,6 +40,16 @@ window.FGBF_CONFIG = {
   waiverFormUrl: "https://docs.google.com/forms/d/e/1FAIpQLSdEJeuL7N28hD7y1DkRXkGt2NRun-xk6cdEVprTL2dB3OFyYg/viewform",
   // Christmas look (snow, lights, red and green). Switches itself off at the end time; set on: false to turn it off sooner.
   christmas: { on: true, until: "2027-01-02T00:00:00-05:00" },
+  // How each mode's points are worked out, as written in the scoring tabs' own formulas (read Dec 15, 2026; Hijack changed
+  // Dec 13). Shown on the player panel and the How Scoring Works page to explain the sheet's numbers; the site never uses
+  // them to work out a score. If the sheet's formulas change, change these to match.
+  // k, d, o = points per kill, per death (taken away) and per objective unit; per = what the sheet divides the mode total by;
+  // avg = Kickoff's average per map under today's formulas (Dec 13 balance check), for scale only.
+  scoring: {
+    HP:  { name: "Hardpoint", k: 2, d: 1, o: 0.1, obj: "Hill time", objUnit: "seconds of hill time", objShort: "Hill", per: "map", avg: 28.6 },
+    SND: { name: "Search and Destroy", k: 40, d: 10, o: 25, obj: "Plants + defuses", objUnit: "plant or defuse", objShort: "Obj", per: "round", avg: 23.0 },
+    HJ:  { name: "Hijack", k: 1.5, d: 0.9, o: 0.1, obj: "Data", objUnit: "data", objShort: "Data", per: "map", avg: 21.0 }
+  },
   timeZone: "America/New_York",
   // Role colours match the workbook's Lineup Center: blue = AR/Flex, green = SMG.
   // Installed-app name, short name ("FGBF"), icons and bar colour (#000000) live in manifest.webmanifest and index.html: keep them in step with these.
