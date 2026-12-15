@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FGBF Lineup Center</title>
-<link rel="manifest" href="manifest.webmanifest?v=202612150100">
+<link rel="manifest" href="manifest.webmanifest?v=202612150500">
 <meta name="theme-color" content="#000000">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=202612150100">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=202612150100">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=202612150500">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=202612150500">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FGBF">
@@ -15,7 +15,7 @@
 <meta name="claude:search" content="A mobile Lineup Center for an eight-team Call of Duty fantasy league. Pick a team to see its live matchup, starters and bench with role tags and scores, then switch to league standings or the upcoming match schedule in Eastern Time. Dark broadcast scoreboard style with a waiver button at the top.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=202612150100">
+<link rel="stylesheet" href="css/site.css?v=202612150500">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -36,15 +36,27 @@
   <div id="picker"></div>
   <div id="view" aria-live="polite"></div>
   <aside id="side" aria-label="League sidebar"></aside>
-  <footer><p>Scores, records and Provisional/Final status come from the league workbook as finished values; nothing is calculated here. The only things you can do here are set your own lineup, make, answer or veto trades, and make waiver claims and free agent pickups, with your PIN. Every move is checked and applied by the league script.</p><p id="note"></p><p><button type="button" id="seasonbtn" class="linkbtn">Seasonal theme</button></p></footer>
+  <footer><p>Scores, records and Final results are the league's official numbers; this site only shows them. With your PIN you can set your own lineup, make, answer or veto trades, and make waiver claims and free agent pickups. Every move is checked before it counts.</p>
+    <details class="about"><summary>About the data (commissioner notes)</summary>
+      <p>Scores, records and Provisional/Final status come from the league workbook through a read-only public feed, as finished values. Nothing is scored on this site.</p>
+      <ul>
+        <li>Standings, W–L, points for/against, streak, rank movement, waiver order, playoff status and the Final/Provisional result of each week: Standings 2.0. Rank order is its Rank column (win %, then Final points for, then head-to-head).</li>
+        <li>Live player and team scores: Lineup Center and the period's scoring tab. Totals are summed in the sheet on unrounded values; the site rounds to two decimals for display.</li>
+        <li>Season averages, per-series points and Last 5: average2.0. Draft board: the Draft tab. Moves log: the Transactions tab.</li>
+        <li>Win %, projections, power rankings and playoff odds: estimates worked out by the feed script from season averages (the sheet's 35-point Matchup forecast curve). Never a result.</li>
+        <li>Pro match times, results and roster news: Breaking Point.</li>
+        <li>Lineups, trades and waiver moves are checked and written by the league's Apps Script, never by this page.</li>
+      </ul>
+      <p id="note"></p>
+    </details><p><button type="button" id="seasonbtn" class="linkbtn">Seasonal theme</button></p></footer>
 </main>
 <dialog id="pd" class="psheet" aria-label="Player details"></dialog>
-<script src="js/config.js?v=202612150100"></script>
+<script src="js/config.js?v=202612150500"></script>
 <script>(function (c) { c = c && c.christmas; if (c && c.on && (!c.until || Date.now() < Date.parse(c.until))) document.body.classList.add("xmas"); })(window.FGBF_CONFIG);</script>
-<script src="js/feedmap.js?v=202612150100"></script>
-<script src="js/flags.js?v=202612150100"></script>
-<script src="js/adapter.js?v=202612150100"></script>
-<script src="js/app.js?v=202612150100"></script>
+<script src="js/feedmap.js?v=202612150500"></script>
+<script src="js/flags.js?v=202612150500"></script>
+<script src="js/adapter.js?v=202612150500"></script>
+<script src="js/app.js?v=202612150500"></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>

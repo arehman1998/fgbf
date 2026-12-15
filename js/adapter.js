@@ -80,7 +80,7 @@ window.FGBF_ADAPTER = (() => {
       periodId: s.periodId, date: s.date, start: null, round: "", home: s.home, away: s.away,
       homeLogo: s.home ? `logos/pro/${slug(s.home)}.png` : null, awayLogo: s.away ? `logos/pro/${slug(s.away)}.png` : null,
       breakingPointMatch: s.breakingPointMatch }));
-    return { ...d, period, nextPeriod, source: "Live from the league workbook.",
+    return { ...d, period, nextPeriod, source: "",
       teams: d.teams.map(t => ({ ...t, color: t.color || colors[t.id] })),
       proSchedule: [...(st.proSchedule || []).map(fillTeams([...(d.bp || []).filter(m => m.t1 && m.t2).map(m => ({ breakingPointMatch: m.id, home: m.t1, away: m.t2 })), ...(d.slate || [])])), ...extra] };
   }
@@ -143,7 +143,9 @@ window.FGBF_ADAPTER = (() => {
       matchups: d.matchups || [], lineups: d.lineups || [],
       periodNames: d.periodNames || {}, proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || [], transactions: d.transactions || null,
       draft: d.draft || null, trades: d.trades || null, tradeInbox: d.tradeInbox || {}, lineupSaved: d.lineupSaved || null, amPlayers: d.amPlayers || null, waivers: d.waivers || null, periods, transfers: d.transfers || [], playerStatus: d.playerStatus || [],
-      estimates: d.estimates && d.estimates.v ? d.estimates : null
+      estimates: d.estimates && d.estimates.v ? d.estimates : null,
+      grades: d.grades && d.grades.v ? d.grades : null,
+      allPlay: d.allPlay && d.allPlay.v ? d.allPlay : null
     };
   }
   return { load };

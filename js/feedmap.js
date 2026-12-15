@@ -226,6 +226,17 @@ function toFeed(s) {
     amPlayers: amPlayers,
     // Projections, power rankings and playoff odds, worked out by the feed script (Estimates.gs). Passed through as is.
     estimates: s.estimates || null,
+    // Weekly manager grades (feed/Grades.gs): finished values for Final weeks, for fun. Only player spellings change here.
+    grades: s.grades && s.grades.v ? (function (g) {
+      var fix = function (a) { return (a || []).map(canon); };
+      (g.weeks || []).forEach(function (w) { (w.teams || []).forEach(function (t) {
+        t.bestLineup = fix(t.bestLineup); t.missed = fix(t.missed); t.benchedFor = fix(t.benchedFor);
+        [t.waiver, t.trade].forEach(function (x) { ((x || {}).moves || []).forEach(function (m) { m.add = fix(m.add); m.drop = fix(m.drop); }); });
+      }); });
+      return g;
+    })(s.grades) : null,
+    // All-play records and schedule luck, worked out by the feed script (AllPlay.gs) from Final weeks. Not official.
+    allPlay: s.allPlay || null,
     // Rosters col U (commissioner's Waivers list); null when the feed script doesn't send it yet.
     waivers: s.waivers == null ? null : s.waivers.map(function (n) { return canon(String(n || '').trim()); }).filter(String),
     // Lineup Submissions: owner → last save time as the sheet shows it ("Sat Dec 12, 3:10 PM ET"). No picks. null = script not updated yet.
