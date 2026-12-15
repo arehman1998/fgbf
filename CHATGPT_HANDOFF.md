@@ -1,6 +1,6 @@
 # FGBF 2027: technical handoff for ChatGPT
 
-Last updated: **December 15, 2026** (PIN roster consistency). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
+Last updated: **December 15, 2026** (trade roster consistency). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
 
 This file is the single starting point for an assistant (ChatGPT or another AI) that helps the commissioner with
 FGBF 2027, the eight-owner Call of Duty League fantasy league. Read it fully before you touch the workbook, the
@@ -370,6 +370,8 @@ Since Dec 14, 2026 the site's **Moves** tab (`Moves.gs`) replaced the Google For
 ---
 
 ## 8. Trade workflow
+
+Dec 15. PR #116 was deployed as version 34. The subsequent Trades.gs fix requires a new version of that same deployment. Both trade columns use one fresh Rosters 2.0 read per request. Proposal, acceptance and review recheck ownership. The analyzer uses Rosters 2.0 membership and List2.0 B:C averages. Deploy Trades.gs first, then the matching website. No new triggers or transaction replay.
 
 - Site **Trades** tab with PIN (`Trades.gs`). Players only, equal counts, no role limits, AM only for AM (max one AM per roster).
 - Only while rosters are unlocked; offers close 24 h before the next lock. No trades for a team marked Eliminated

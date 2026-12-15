@@ -171,20 +171,41 @@ function tradeTick_() {
 }
 
 // Opening the Trades tab: the trade rows, window and eliminated teams from a copy (rebuilt after any trade action, and by
-// the 5-minute tick), the owner's roster from the cached Private Lineup.
+// the 5-minute tick), roster membership always comes from Rosters 2.0.
 function tradeSnapPut_(ctx, now) {
   var w = ctx.window || {}, until = new Date(now.getTime() + (w.known ? 330000 : 30000));
   [w.lockAt, w.cutoff].forEach(function (d) { if (d && d > now && d < until) until = d; });
   snapPut_('trade:snap', { rows: ctx.rows, window: w, elim: ctx.elim }, until);
 }
+// One fresh public roster snapshot per request, shared by both sides and validation.
+// Never cache private lineup selections or use them to establish ownership.
+function tradeRosters_(ss) {
+  var rows = readRosters_(ss, 'Rosters 2.0'), result = {}, seen = new Set();
+  Object.keys(OWNER_NAMES).forEach(function (id) {
+    var list = rows[id] || [];
+    if (list.length !== 6) throw Error('Incomplete trade roster: ' + id);
+    result[id] = list.map(function (entry) {
+      var name = entry.name, k = key_(name);
+      if (!k || seen.has(k) || name.charAt(0) === '#') throw Error('Invalid trade roster: ' + id);
+      seen.add(k);
+      return TRADE_ALIASES[name.toLowerCase()] || name;
+    });
+  });
+  return result;
+}
+function attachTradeRosters_(ctx, ss) {
+  ctx.rosters = tradeRosters_(ss);
+  ctx.rosterOf = function (team) { return ctx.rosters[team] || []; };
+  return ctx;
+}
+
 function tradeCtxCached_(now) {
   var s = snapGet_('trade:snap', now);
-  if (!s) { var c = tradeCtx_(now, true); tradeSnapPut_(c, now); s = { rows: c.rows, window: c.window, elim: c.elim }; }
+  if (!s) { var c = tradeCtx_(now, true); tradeSnapPut_(c, now); return c; }
   s.rows.forEach(function (t) { t.proposed = when_(t.proposed); t.ends = when_(t.ends); });   // dates were stored as text
   ['lockAt', 'cutoff'].forEach(function (k) { if (s.window[k]) s.window[k] = when_(s.window[k]); });
   s.now = now;
-  s.rosterOf = function (team) { return lineupFor_(team).eligible; };
-  return s;
+  return attachTradeRosters_(s, SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID')));
 }
 
 // ── What the owner sees after their PIN ────────────────────────────────────
@@ -197,7 +218,7 @@ function tradeView_(ctx, team) {
     window: { open: ctx.window.open, canAccept: ctx.window.canAccept, reason: ctx.window.reason || null,
               lockAt: ctx.window.lockAt ? iso_(ctx.window.lockAt) : null, cutoff: ctx.window.cutoff ? iso_(ctx.window.cutoff) : null },
     eliminated: Object.keys(ctx.elim),
-    roster: (ctx.rosterOf(team) || []),
+    roster: ctx.rosterOf(team), rosters: ctx.rosters,
     offers: ctx.rows.filter(function (t) { return t.status === 'Proposed' && (t.from === team || t.to === team); }).map(pub),
     reviews: ctx.rows.filter(function (t) { return t.status === 'Under review'; }).map(function (t) {
       var v = pub(t), who = String(voters.getProperty('veto:' + t.id) || '').split(',');
@@ -207,8 +228,7 @@ function tradeView_(ctx, team) {
 
 // ── Data ───────────────────────────────────────────────────────────────────
 
-// fast = a send/decline/veto: use the short-lived copies of the lock check, the eliminated list and each owner's roster
-// (rebuilt by every move, so they stay right) instead of re-reading three spreadsheets. Accepting and the tick read the files.
+// Only lock and elimination metadata can use short-lived copies.
 function tradeCtx_(now, cached, fast) {
   var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
   var tab = ss.getSheetByName(TRADES_TAB);
@@ -220,13 +240,8 @@ function tradeCtx_(now, cached, fast) {
       to: ids[String(r[3]).trim().toLowerCase()] || '', give: splitNames_(r[4]), get: splitNames_(r[5]), status: String(r[6]).trim(),
       accepted: String(r[7] || '').trim(), ends: when_(r[8]), vetoes: Number(r[9]) || 0, note: String(r[10] || '').trim() };
   }).filter(function (t) { return t.id; });
-  var rosters = {};
-  var ctx = { now: now, ss: ss, tab: tab, rows: rows, window: tradeWindow_(now, cached), elim: elimFast_(ss, fast),
-    rosterOf: function (team) {
-      if (!rosters[team]) rosters[team] = fast ? lineupFor_(team).eligible : readLineup(SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup')).eligible;
-      return rosters[team];
-    } };
-  return ctx;
+  return attachTradeRosters_({ now: now, ss: ss, tab: tab, rows: rows,
+    window: tradeWindow_(now, cached), elim: elimFast_(ss, fast) }, ss);
 }
 
 // Trading window from the lineup lock and Season Setup periods. Fails closed.
@@ -269,7 +284,7 @@ function eliminatedMsg_(ctx, teams) {
   return out.length ? OWNER_NAMES[out[0]] + ' is out of playoff contention, so they can\'t trade.' : null;
 }
 
-// Names must be on the team's current roster (its Private Lineup "Eligible roster", D7:D12). Returns the roster spelling.
+// Names must be on the team's current roster (Rosters 2.0). Returns the roster spelling.
 function onRoster_(ctx, team, names) {
   var roster = ctx.rosterOf(team) || [], out = [];
   for (var i = 0; i < names.length; i++) {
@@ -347,16 +362,13 @@ function notify_(text, ping) { try { post_(text, ping); } catch (e) { console.er
 
 // ── Trade analyzer (commissioner chose the method, 2026-12-14) ─────────────────────────────────────────────────────────
 // Public and read-only: GET <feed>/exec?trade=1&a=<team>&b=<team>&give=Name,Name&get=Name,Name (Code.gs doGet routes it).
-// Lineup strength = the best 4 of a team's 6 rostered players by the sheet's own "2.0 Avg" (Lineup Center, the number the
-// site shows as "proj"). No role limits, like the league's lineup rule. Players without an average count 0 and are listed.
-// The answer is an estimate for comparing rosters, never a score, record or result. It reads only the feed's kept copy of
-// Lineup Center (already public), never the workbook itself unless no copy exists, and writes nothing.
+// Best four of six using current membership and List2.0 averages. Estimate only.
 function analyzeTrade_(p) {
   var a = String(p.a || '').toLowerCase(), b = String(p.b || '').toLowerCase();
   if (!OWNER_NAMES[a] || !OWNER_NAMES[b] || a === b) return { ok: false, error: 'Pick two different teams.' };
   var give = splitNames_(p.give).slice(0, 6), get = splitNames_(p.get).slice(0, 6);
   var rosters = analyzerRosters_();
-  if (!rosters || !rosters[a] || !rosters[b]) return { ok: false, error: 'Rosters are not in the feed right now. Try again in a minute.' };
+  if (!rosters || !rosters[a] || !rosters[b]) return { ok: false, error: 'Rosters are unavailable. Try again in a minute.' };
   var has = function (list, n) { return list.some(function (x) { return key_(x.name) === key_(n); }); };
   var missA = give.filter(function (n) { return !has(rosters[a], n); }), missB = get.filter(function (n) { return !has(rosters[b], n); });
   if (missA.length || missB.length) return { ok: false, error: 'Not on that roster: ' + missA.concat(missB).join(', ') + '.' };
@@ -383,28 +395,19 @@ function best4_(list) {
     bench: sorted.slice(4).map(function (x) { return { name: x.name, avg: x.avg }; }) };
 }
 function r2_(n) { return Math.round(n * 100) / 100; }
-// Team → [{ name, avg }] from the feed's kept copy of Lineup Center (same blocks js/feedmap.js reads: header row with the
-// owner in A/G and "(W–L)" in C/I, then 2 rows, then 6 players: name in D/J, 2.0 Avg in C/I). Kept 10 minutes on its own,
-// because a trade or lineup save clears the feed copy.
 function analyzerRosters_() {
-  var cache = CacheService.getScriptCache(), hit = cache.get('ana:rosters');
-  var body = readCache(cache);
-  if (!body && hit) try { return JSON.parse(hit); } catch (e) {}
-  if (!body) body = warmFeed_(cache);
-  if (!body) return null;
-  var rows = ((JSON.parse(body).raw || {}).lineupSheet) || [], ids = {}, out = {};
-  Object.keys(OWNER_NAMES).forEach(function (k) { ids[OWNER_NAMES[k].toLowerCase()] = k; });
-  for (var i = 0; i < rows.length; i++) [0, 6].forEach(function (c) {
-    var r = rows[i] || [], id = ids[String(r[c] || '').trim().toLowerCase()];
-    if (!id || !/\(\s*\d+\s*[–-]\s*\d+/.test(r[c + 2] || '')) return;
-    var list = [];
-    for (var j = i + 3; j < i + 9 && j < rows.length; j++) {
-      var name = String((rows[j] || [])[c + 3] || '').trim(); if (!name) continue;
-      var v = Number(String((rows[j] || [])[c + 2] || '').replace(/[^\d.\-]/g, ''));
-      list.push({ name: TRADE_ALIASES[name.toLowerCase()] || name, avg: String((rows[j] || [])[c + 2] || '').trim() !== '' && isFinite(v) ? v : null });
-    }
-    out[id] = list;
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  var rosters = tradeRosters_(ss), sheet = ss.getSheetByName('List2.0'), avg = new Map();
+  if (!sheet) return null;
+  sheet.getRange(2, 2, Math.max(1, sheet.getLastRow() - 1), 2).getDisplayValues().forEach(function (row) {
+    var value = String(row[1]).trim();
+    if (row[0] && value && isFinite(Number(value))) avg.set(key_(row[0]), Number(value));
   });
-  try { cache.put('ana:rosters', JSON.stringify(out), 600); } catch (e) {}
-  return out;
+  Object.keys(rosters).forEach(function (id) {
+    rosters[id] = rosters[id].map(function (name) {
+      var k = key_(name);
+      return { name: name, avg: avg.has(k) ? avg.get(k) : null };
+    });
+  });
+  return rosters;
 }
