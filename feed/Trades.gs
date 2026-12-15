@@ -46,6 +46,7 @@ function handleTrade(req) {
   var guard = LockService.getUserLock();
   guard.waitLock(45000);
   try {
+    if (req.action === 'trade_veto') return submitVeto_(team, String(req.id || ''));
     var now = new Date(), act = String(req.action || ''), ctx = tradeCtx_(now, true, act !== 'trade_accept');
     settleTrades_(ctx);
     var out;
@@ -53,7 +54,6 @@ function handleTrade(req) {
     else if (act === 'trade_accept') out = acceptTrade_(ctx, team, req.id);
     else if (act === 'trade_decline') out = closeOffer_(ctx, team, req.id, 'to', 'Declined');
     else if (act === 'trade_cancel') out = closeOffer_(ctx, team, req.id, 'from', 'Cancelled');
-    else if (act === 'trade_veto') out = vetoTrade_(ctx, team, req.id);
     else out = { ok: true };
     SpreadsheetApp.flush();
     snapDrop_('trade:snap');   // the next open rebuilds it
@@ -118,6 +118,41 @@ function closeOffer_(ctx, team, id, side, status) {
   return { ok: true, msg: 'Offer ' + t.id + ' ' + status.toLowerCase() + '.' };
 }
 
+// Already PIN checked and under the shared user lock. A vote only needs the
+// trade record. Avoid loading rosters, schedules and scores or evicting the full feed.
+function voteRows_() {
+  var book = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  var data = Sheets.Spreadsheets.Values.get(book, "'" + TRADES_TAB + "'!A2:L").values || [];
+  return {book:book, rows:parseTradeRows_(data)};
+}
+function publicVote_(t) {
+  return {id:t.id, status:t.status, vetoes:t.vetoes};
+}
+function voteTotals_() {
+  var cache = CacheService.getScriptCache(), hit = cache.get('trade:totals');
+  if (hit) return hit;
+  var totals = JSON.stringify({totals:voteRows_().rows.filter(function(t){
+    return TRADE_PUBLIC.indexOf(t.status) >= 0;
+  }).map(publicVote_)});
+  if (totals.length < 80000) cache.put('trade:totals', totals, 10);
+  return totals;
+}
+function submitVeto_(team, id) {
+  var ctx = voteRows_();
+  ctx.now = new Date();
+  var t = findTrade_(ctx, id);
+  if (!t || !t.from || !t.to || !t.ends || t.status !== 'Under review')
+    return {ok:false,error:'Review unavailable. Reload Trades.'};
+  var out = vetoTrade_(ctx, team, id);
+  if (out.ok) {
+    snapDrop_('trade:snap');
+    CacheService.getScriptCache().remove('trade:totals');
+    out.vote = publicVote_(t);
+    if (t.status === 'Vetoed') announceResult_(t);
+  }
+  return out;
+}
+
 function vetoTrade_(ctx, team, id) {
   var t = findTrade_(ctx, id);
   if (!t || t.status !== 'Under review') return { ok: false, error: 'That trade is not under review any more.' };
@@ -126,15 +161,25 @@ function vetoTrade_(ctx, team, id) {
   var props = PropertiesService.getScriptProperties(), key = 'veto:' + t.id;
   var voters = String(props.getProperty(key) || '').split(',').filter(String);
   if (voters.indexOf(team) >= 0) return { ok: false, error: 'You already vetoed this trade.' };
+  if (voters.length !== t.vetoes) return {ok:false,error:'Vote count needs verification. Contact the commissioner.'};
   voters.push(team);
+  var finalVote = voters.length >= VETOES_NEEDED;
   props.setProperty(key, voters.join(','));
-  if (voters.length >= VETOES_NEEDED) {
-    setTrade_(ctx, t, { status: 'Vetoed', vetoes: voters.length, note: 'Vetoed by league vote.' });
-    SpreadsheetApp.flush();
-    announceResult_(t);
-    return { ok: true, msg: 'Veto counted. That was the ' + VETOES_NEEDED + 'th veto, so the trade is off.' };
+  try {
+    {
+      var status = finalVote ? 'Vetoed' : 'Under review';
+      var values = [[status,t.accepted,iso_(t.ends),voters.length,finalVote ? 'Vetoed by league vote.' : t.note || '',iso_(ctx.now)]];
+      Sheets.Spreadsheets.Values.update({values:values},ctx.book,"'" + TRADES_TAB + "'!G"+t.row+":L"+t.row,{valueInputOption:'RAW'});
+      t.status=status; t.vetoes=voters.length;
+    }
+  } catch (err) {
+    // A timeout may have committed. Only revert the private marker after checking the sheet.
+    var saved = findTrade_(voteRows_(),id);
+    if (saved && saved.vetoes === voters.length-1) props.setProperty(key,voters.slice(0,-1).join(','));
+    if (!saved || saved.vetoes !== voters.length) throw err;
+    t.status=saved.status; t.vetoes=saved.vetoes;
   }
-  setTrade_(ctx, t, { vetoes: voters.length });
+  if (finalVote) return {ok:true,msg:'Veto counted. Four vetoes blocked this trade.'};
   return { ok: true, msg: 'Veto counted (' + voters.length + ' of ' + VETOES_NEEDED + '). Your vote is anonymous.' };
 }
 
@@ -335,12 +380,7 @@ function tradeCtx_(now, cached, fast) {
   var tab = ss.getSheetByName(TRADES_TAB);
   if (!tab) { tab = ss.insertSheet(TRADES_TAB); tab.getRange(1, 1, 1, TRADES_HEAD.length).setValues([TRADES_HEAD]); }
   var last = tab.getLastRow(), vals = last > 1 ? tab.getRange(2, 1, last - 1, TRADES_HEAD.length).getDisplayValues() : [];
-  var ids = {}; Object.keys(OWNER_NAMES).forEach(function (k) { ids[OWNER_NAMES[k].toLowerCase()] = k; });
-  var rows = vals.map(function (r, i) {
-    return { row: i + 2, id: String(r[0]).trim(), proposed: when_(r[1]), from: ids[String(r[2]).trim().toLowerCase()] || '',
-      to: ids[String(r[3]).trim().toLowerCase()] || '', give: splitNames_(r[4]), get: splitNames_(r[5]), status: String(r[6]).trim(),
-      accepted: String(r[7] || '').trim(), ends: when_(r[8]), vetoes: Number(r[9]) || 0, note: String(r[10] || '').trim() };
-  }).filter(function (t) { return t.id; });
+  var rows = parseTradeRows_(vals);
   return attachTradeRosters_({ now: now, ss: ss, tab: tab, rows: rows,
     window: tradeWindow_(now, cached), elim: elimFast_(ss, fast) }, ss);
 }
@@ -511,4 +551,13 @@ function analyzerRosters_() {
     });
   });
   return rosters;
+}
+
+function parseTradeRows_(vals) {
+  var ids = {}; Object.keys(OWNER_NAMES).forEach(function (k) { ids[OWNER_NAMES[k].toLowerCase()] = k; });
+  return vals.map(function (r, i) {
+    return { row: i + 2, id: String(r[0]).trim(), proposed: when_(r[1]), from: ids[String(r[2]).trim().toLowerCase()] || '',
+      to: ids[String(r[3]).trim().toLowerCase()] || '', give: splitNames_(r[4]), get: splitNames_(r[5]), status: String(r[6]).trim(),
+      accepted: String(r[7] || '').trim(), ends: when_(r[8]), vetoes: Number(r[9]) || 0, note: String(r[10] || '').trim() };
+  }).filter(function (t) { return t.id; });
 }
