@@ -994,3 +994,18 @@ p.hoft{display:flex;align-items:center;gap:5px;flex-wrap:wrap}p.hoft .crest{widt
 .luck{font-weight:700}.luck.up{color:light-dark(#15803d,#4ade80)}.luck.dn{color:light-dark(#b91c1c,#f87171)}
 .pol.apw li{grid-template-columns:28px minmax(0,1fr) auto}
 .pol.apw .opct b{font:700 16px/1 "Barlow Condensed",sans-serif}
+/* Plain-language explainers: rounding line, season-avg note, commissioner "About the data" */
+.rnote{border-top:0;padding-top:0;margin-top:8px;font-size:12.5px}
+.board .rnote{color:#a9b5c3}
+details.info{margin:10px 0 0;font-size:13px;color:var(--mute)}
+details.info summary{cursor:pointer;color:var(--ink);font-weight:600;list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:32px}
+details.info summary::-webkit-details-marker{display:none}
+details.info summary::before{content:"i";display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1.5px solid currentColor;font:700 11px/1 Inter,sans-serif;flex:none}
+details.info[open] summary{margin-bottom:4px}
+details.info p{margin:0;line-height:1.45}
+details.about{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+details.about summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:32px;display:flex;align-items:center}
+details.about ul{margin:6px 0;padding-left:18px;line-height:1.45}
+details.about li{margin:4px 0}
+.ptot.avgline{margin-top:6px}.ptot.avgline b{font-size:22px}
+.ptot{flex-wrap:wrap}.ptot .badge,.ptot>span:last-child{max-width:100%}
