@@ -933,3 +933,10 @@ ul.poff .crest{width:20px;height:20px;font-size:8px}
 ul.poff b{margin-left:auto;font-variant-numeric:tabular-nums}
 ul.poff .v{color:var(--mute);font-size:12px}
 details.pastst tr.in td{background:light-dark(#eef8f0,#13261a)}
+/* All-play (League > All-play): not official, dashed box like the estimates. */
+.apbox .apspan{margin:2px 0 6px;font-size:12px}
+.aptab td.num .sub{display:block;font-size:10.5px;margin:0}
+.aptab th.num,.aptab td.num{padding-left:4px;padding-right:4px}
+.luck{font-weight:700}.luck.up{color:light-dark(#15803d,#4ade80)}.luck.dn{color:light-dark(#b91c1c,#f87171)}
+.pol.apw li{grid-template-columns:28px minmax(0,1fr) auto}
+.pol.apw .opct b{font:700 16px/1 "Barlow Condensed",sans-serif}
