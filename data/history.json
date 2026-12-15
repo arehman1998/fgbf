@@ -1,8 +1,10 @@
 {
- "_note": "Past FGBF seasons copied from each season's workbook Standings tab (2026-12-14): regular-season standings, every weekly matchup and the playoff rounds, as the sheet shows them. Regular-season W-L and points for were checked against each sheet's own totals (all match). Champion/runner-up/third = the playoff Final round winners. Nothing here is calculated by the site.",
+ "_note": "Past FGBF seasons copied from each season's workbook Standings tab (2026-12-14): regular-season standings, every weekly matchup and the playoff rounds, as the sheet shows them. Regular-season W-L and points for were checked against each sheet's own totals (all match). Champion/runner-up/third = the playoff Final round winners. Nothing here is calculated by the site. Title-game lineups and top player weeks (2026-12-15) come from each season's scoring tabs.",
  "_format": {
   "seasons": "{ year, champion, runnerUp, third, prize, standings: [{ owner, seed, w, l, pf, pa, playoff }], games: [{ week | round, event, a, b, aPts, bPts, winner }] }",
-  "records": "optional extra all-time records the commissioner states: { label, value, owner, season, week, note }"
+  "records": "optional extra all-time records the commissioner states: { label, value, owner, season, week, note }",
+  "titleGame": "{ tab, round, event, champion|runnerUp: { owner, total, starters: [{ player, score }] } } — the four starters and scores in that season's final-round scoring tab (K:S matchup block), as the sheet shows them",
+  "topWeeks": "[{ player, owner, week | round, tab, score }] — every starter score of 115.00 or more in that season's weekly scoring tabs (K:S matchup blocks, regular season and playoffs). 'Han' in the 2025 sheet = Roho."
  },
  "seasons": [
   {
@@ -809,6 +811,162 @@
      "aPts": 311.91,
      "bPts": 309.3,
      "winner": "Chin"
+    }
+   ],
+   "titleGame": {
+    "tab": "M4 Finals",
+    "round": "Finals",
+    "event": "Major 4",
+    "champion": {
+     "owner": "Ilya",
+     "total": 319.12,
+     "starters": [
+      {
+       "player": "Shotzzy",
+       "score": 68.78
+      },
+      {
+       "player": "Ghosty",
+       "score": 79.56
+      },
+      {
+       "player": "Reeal",
+       "score": 81.26
+      },
+      {
+       "player": "Snoopy",
+       "score": 89.52
+      }
+     ]
+    },
+    "runnerUp": {
+     "owner": "Shah",
+     "total": 259.4,
+     "starters": [
+      {
+       "player": "Dashy",
+       "score": 64.94
+      },
+      {
+       "player": "O4",
+       "score": 48.74
+      },
+      {
+       "player": "Drazah",
+       "score": 69.64
+      },
+      {
+       "player": "Huke",
+       "score": 76.08
+      }
+     ]
+    }
+   },
+   "topWeeks": [
+    {
+     "player": "Hydra",
+     "owner": "AR",
+     "week": 8,
+     "tab": "2.2",
+     "score": 133.63
+    },
+    {
+     "player": "Huke",
+     "owner": "Shah",
+     "week": 17,
+     "tab": "4.1",
+     "score": 131.06
+    },
+    {
+     "player": "Simp",
+     "owner": "Tan",
+     "week": 8,
+     "tab": "2.2",
+     "score": 130.7
+    },
+    {
+     "player": "Estreal",
+     "owner": "AR",
+     "week": 5,
+     "tab": "1.4",
+     "score": 129.19
+    },
+    {
+     "player": "Kismet",
+     "owner": "AR",
+     "week": 5,
+     "tab": "1.4",
+     "score": 126.24
+    },
+    {
+     "player": "Shotzzy",
+     "owner": "Ilya",
+     "week": 17,
+     "tab": "4.1",
+     "score": 124.16
+    },
+    {
+     "player": "Renkor",
+     "owner": "Roho",
+     "round": "Semi",
+     "tab": "4.3 Semis",
+     "score": 121.07
+    },
+    {
+     "player": "Reeal",
+     "owner": "Ilya",
+     "week": 12,
+     "tab": "M2",
+     "score": 121.0
+    },
+    {
+     "player": "Deceives",
+     "owner": "Chin",
+     "week": 10,
+     "tab": "2.3",
+     "score": 118.77
+    },
+    {
+     "player": "Kismet",
+     "owner": "AR",
+     "week": 2,
+     "tab": "1.2",
+     "score": 118.45
+    },
+    {
+     "player": "O4",
+     "owner": "Shah",
+     "week": 18,
+     "tab": "4.2",
+     "score": 118.1
+    },
+    {
+     "player": "Teej",
+     "owner": "Chin",
+     "week": 11,
+     "tab": "2.4",
+     "score": 117.39
+    },
+    {
+     "player": "Cellium",
+     "owner": "Lij",
+     "week": 4,
+     "tab": "1.3",
+     "score": 117.11
+    },
+    {
+     "player": "Shotzzy",
+     "owner": "Ilya",
+     "week": 1,
+     "tab": "1.1",
+     "score": 116.08
+    },
+    {
+     "player": "Nero",
+     "owner": "Huq",
+     "week": 7,
+     "tab": "2.1",
+     "score": 115.87
     }
    ]
   },
@@ -1688,6 +1846,85 @@
      "aPts": 337.15,
      "bPts": 278.51,
      "winner": "Tan"
+    }
+   ],
+   "titleGame": {
+    "tab": "m4",
+    "round": "Final",
+    "event": "m4",
+    "champion": {
+     "owner": "AR",
+     "total": 347.76,
+     "starters": [
+      {
+       "player": "Simp",
+       "score": 104.97
+      },
+      {
+       "player": "CleanX",
+       "score": 74.73
+      },
+      {
+       "player": "Ghosty",
+       "score": 99.72
+      },
+      {
+       "player": "Kenny",
+       "score": 68.35
+      }
+     ]
+    },
+    "runnerUp": {
+     "owner": "Shah",
+     "total": 250.93,
+     "starters": [
+      {
+       "player": "Dashy",
+       "score": 76.95
+      },
+      {
+       "player": "Shotzzy",
+       "score": 77.05
+      },
+      {
+       "player": "Kremp",
+       "score": 59.47
+      },
+      {
+       "player": "Teej",
+       "score": 37.47
+      }
+     ]
+    }
+   },
+   "topWeeks": [
+    {
+     "player": "Abezy",
+     "owner": "Lij",
+     "week": 13,
+     "tab": "3.2",
+     "score": 131.94
+    },
+    {
+     "player": "Standy",
+     "owner": "Roho",
+     "week": 14,
+     "tab": "3.3",
+     "score": 121.4
+    },
+    {
+     "player": "Simp",
+     "owner": "AR",
+     "week": 16,
+     "tab": "3.5",
+     "score": 117.15
+    },
+    {
+     "player": "Cellium",
+     "owner": "Tan",
+     "week": 16,
+     "tab": "3.5",
+     "score": 115.55
     }
    ]
   }
