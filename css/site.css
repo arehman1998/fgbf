@@ -1116,3 +1116,12 @@ header.top{padding:4px 0 10px}
   .topbtns .wvchip{padding:0 8px}
   header.top .wrap{column-gap:12px}
 }
+
+.score-help>summary,#stats-filters>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:600;color:#b5d8fa}
+.score-help>summary::after,#stats-filters>summary::after{content:"▾";margin-left:auto}
+.score-help[open]>summary::after,#stats-filters[open]>summary::after{transform:rotate(180deg)}
+#stats-filters>summary{padding:0 12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--ink)}
+#stats-filters>summary span{flex:1;text-align:right;font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+#stats-filters[open]{margin-bottom:12px}
+.score-help>summary::-webkit-details-marker,#stats-filters>summary::-webkit-details-marker{display:none}
+
