@@ -977,3 +977,10 @@ ol.hofl b{grid-area:v;font:600 20px "Barlow Condensed",Inter,sans-serif;font-var
 ol.hofl .as{grid-area:s;font-size:11.5px;color:var(--mute)}
 ol.hofl .hw .nm{color:var(--ink);font-weight:700}
 p.hoft{display:flex;align-items:center;gap:5px;flex-wrap:wrap}p.hoft .crest{width:20px;height:20px;font-size:8px}
+/* All-play (League > All-play): not official, dashed box like the estimates. */
+.apbox .apspan{margin:2px 0 6px;font-size:12px}
+.aptab td.num .sub{display:block;font-size:10.5px;margin:0}
+.aptab th.num,.aptab td.num{padding-left:4px;padding-right:4px}
+.luck{font-weight:700}.luck.up{color:light-dark(#15803d,#4ade80)}.luck.dn{color:light-dark(#b91c1c,#f87171)}
+.pol.apw li{grid-template-columns:28px minmax(0,1fr) auto}
+.pol.apw .opct b{font:700 16px/1 "Barlow Condensed",sans-serif}
