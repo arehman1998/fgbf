@@ -9,7 +9,9 @@ function run(mode) {
     getRange:(r,c)=>({
       getDisplayValues:()=>i===3?[['AR','Skyz']]:[['']],
       getFormulas:()=>[['']],getFormula:()=>'',canEdit:()=>!(i===1 && mode==='protected'),
-      isPartOfMerge:()=>false,getA1Notation:()=>'B16'
+      isPartOfMerge:()=>i===1 && c===2 && mode.startsWith('merge'),
+      getMergedRanges:()=>[{getRow:()=>r,getColumn:()=>mode==='mergeInterior'?1:c,getNumRows:()=>mode==='mergeVertical'?2:1,
+        getNumColumns:()=>2,canEdit:()=>mode!=='mergeProtected',getA1Notation:()=>'B16:C16'}],getA1Notation:()=>'B16'
     })
   }));
   const roster = () => ['A','B','C','D','E','Skyz'].map((name,i)=>({name,row:11+i,col:2}));
@@ -17,7 +19,7 @@ function run(mode) {
     rosters:{ar:roster()},pool:[{name:'Spart',status:'Free agent'}],
     ss:{getId:()=>1,getSheetByName:n=>mode==='missing'&&n==='Transactions'?null:sheets[names.indexOf(n)]}};
   let requests;
-  const env = {console:{error:()=>{}},OWNER_NAMES:{ar:'AR'},SUBMISSIONS_TAB:names[3],
+  const env = {console:{log:()=>{},error:()=>{}},OWNER_NAMES:{ar:'AR'},SUBMISSIONS_TAB:names[3],
     key_:s=>s.toLowerCase(),amPlayers_:()=>({}),iso_:d=>d.toISOString(),fmtEt_:String,
     Utilities:{formatDate:()=> 'date'},LINEUP_FILES:{ar:'test'},
     SpreadsheetApp:{flush(){},openById(){events.push('private');if(mode==='private')throw Error();
@@ -33,7 +35,7 @@ function run(mode) {
   if(mode==='waiver')ctx.waivers.push('Spart');
   if(mode==='locked')ctx.phase.kind='locked';
   const result=submit();
-  if(['split','protected','missing','locked','waiver'].includes(mode)){
+  if(['mergeProtected','mergeInterior','mergeVertical','split','protected','missing','locked','waiver'].includes(mode)){
     assert.equal(result.ok,false);assert.deepEqual(events,[]);return;
   }
   if(mode==='reject'){assert.equal(result.ok,false);assert.deepEqual(events,['batch']);return;}
@@ -48,6 +50,6 @@ function run(mode) {
   if(mode==='discord'||mode==='private')assert.match(result.msg,/Do not resubmit/);
   assert.equal(submit().ok,false);assert.equal(events.length,3);
 }
-for(const mode of ['ok','split','protected','missing','locked','waiver','reject','discord','private','view']){
+for(const mode of ['ok','mergeAnchor','mergeProtected','mergeInterior','mergeVertical','split','protected','missing','locked','waiver','reject','discord','private','view']){
   run(mode);console.log('PASS',mode);
 }
