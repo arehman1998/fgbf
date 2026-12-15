@@ -933,3 +933,35 @@ ul.poff .crest{width:20px;height:20px;font-size:8px}
 ul.poff b{margin-left:auto;font-variant-numeric:tabular-nums}
 ul.poff .v{color:var(--mute);font-size:12px}
 details.pastst tr.in td{background:light-dark(#eef8f0,#13261a)}
+
+/* Where the points came from (player panel) + How Scoring Works page */
+.bdl{display:grid;gap:6px;margin-top:8px}
+.bdx{border:1px solid var(--line);border-radius:12px;background:var(--panel2);overflow:hidden}
+.bdx>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 14px;gap:8px;align-items:center;padding:10px 12px;cursor:pointer;list-style:none;min-height:44px}
+.bdx>summary::-webkit-details-marker{display:none}
+.bdx .bdn{display:flex;flex-direction:column;line-height:1.25;min-width:0}.bdx .bdn>span:first-child{font-weight:600}
+.bdx .bdn .sub{font-size:11px}
+.bdx>summary b{font:700 20px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.bdx .car{color:var(--mute);font-size:11px;transition:transform .15s}
+.bdx[open]>summary .car{transform:rotate(180deg)}
+.bdx[open]>summary{border-bottom:1px solid var(--line)}
+.bdin{padding:10px 12px 12px;background:var(--panel)}
+.calc{margin:10px 0 4px;display:grid;gap:3px}
+.calc code,.bdt tr.clc code{font:500 12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);white-space:normal;overflow-wrap:anywhere}
+.calc code{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+table.bdt tr.clc td{padding:0 4px 8px;border-top:0;color:var(--mute)}
+table.bdt tr.clc code{color:var(--mute);font-size:11.5px}
+.bdsum{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin:10px 0 4px;font-size:13px}
+.bdsum b{font-variant-numeric:tabular-nums}.bdsum .op{color:var(--mute);font-weight:700}
+.howsc h3{margin:18px 0 6px;font-size:16px}
+.howsc p,.howsc li{font-size:14px;line-height:1.5}
+.scms{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.scm{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel2)}
+.scm h3{margin:0;font-size:15px}
+.scm p{margin:6px 0 0}
+.scp{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.scp li{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px}
+.scl{margin:0;padding-left:18px;display:grid;gap:6px}
+.scl .status{margin-right:4px;font-size:11px;padding:3px 7px}
+.howsc .scl code{font:500 12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap}
+.scm .mhead .sub{font-size:12px}

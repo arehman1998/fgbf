@@ -182,9 +182,11 @@ function toFeed(s) {
   }
 
   // Scoring tab: per pro team, one section per mode (header row: mode code in D, e.g. HP / SnD / HJ).
-  // Player rows: C = maps played (first row only), G = the player's average for that mode.
+  // Player rows: D:F = the sheet's kill, death and objective totals, G = the player's mode score. C on the section's
+  // first player row = what the sheet divides by: the team's maps in this mode (HP, HJ) or its rounds (SnD).
   // Header cells to the right name each opponent (e.g. "M8G") and mark each map with "↓";
-  // under a "↓" sit kills, deaths, objective, points. Unplayed maps are skipped. Values as the sheet shows them.
+  // under a "↓" sit kills, deaths, objective, points, and the header cell over points holds that map's count
+  // (1 map, or the map's rounds for SnD). Unplayed maps are skipped. Values as the sheet shows them.
   var breakdown = {};
   var sc = s.scoring || [];
   for (var hr = 0; hr < sc.length; hr++) {
@@ -196,6 +198,7 @@ function toFeed(s) {
       if (hv === '↓') blocks.push({ col: c3, opp: opp });
       else if (hv && hv.indexOf("·") < 0 && !/^[\d.]+$/.test(hv)) opp = hv;  // opponent code, e.g. M8G
     }
+    var teamN = num((sc[hr + 1] || [])[2]);
     for (var pr = hr + 1; pr < sc.length; pr++) {
       var prow = sc[pr] || [], pname = String(prow[1] || '').trim();
       if (!pname) break;
@@ -203,10 +206,11 @@ function toFeed(s) {
       blocks.forEach(function (b) {
         var k = num(prow[b.col]), dth = num(prow[b.col + 1]), pts = num(prow[b.col + 3]);
         if (k === null && dth === null) return;
-        maps.push([b.opp, k, dth, num(prow[b.col + 2]), pts]);
+        // [opp code, kills, deaths, objective, points, map count or rounds from the header]
+        maps.push([b.opp, k, dth, num(prow[b.col + 2]), pts, num(hdr[b.col + 3])]);
       });
       var entry = breakdown[key(pname)] || (breakdown[key(pname)] = { player: pname, modes: [] });
-      entry.modes.push({ mode: mode, k: num(prow[3]), d: num(prow[4]), obj: num(prow[5]), avg: num(prow[6]), maps: maps });
+      entry.modes.push({ mode: mode, k: num(prow[3]), d: num(prow[4]), obj: num(prow[5]), avg: num(prow[6]), n: teamN, maps: maps });
     }
   }
 
