@@ -933,6 +933,18 @@ ul.poff .crest{width:20px;height:20px;font-size:8px}
 ul.poff b{margin-left:auto;font-variant-numeric:tabular-nums}
 ul.poff .v{color:var(--mute);font-size:12px}
 details.pastst tr.in td{background:light-dark(#eef8f0,#13261a)}
+/* Player state words (one set everywhere): Upcoming, Live, Finished, DNQ; "—" before the event starts. */
+.pst{display:inline-block;font:600 10.5px/1 Inter,sans-serif;letter-spacing:.02em;padding:3px 6px;border-radius:999px;border:1px solid currentColor;white-space:nowrap;vertical-align:middle;margin-left:4px}
+.sc>.pst:first-child,.live>.pst:first-child,.ptot .pst:first-child,.savg .pst:first-child{margin-left:0}
+.pst.up{color:var(--up)}.pst.live{color:var(--live)}.pst.out{color:var(--mute)}.pst.dnq{color:var(--mute);border-style:dashed}
+.pst.live::before{content:"";display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;background:currentColor;vertical-align:1px;animation:lvp 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.pst.live::before{animation:none}}
+.pnone{color:var(--mute)}
+.pc>.tgw{grid-area:tg;display:flex;align-items:center;gap:3px;justify-self:start;min-width:0}
+.pc.r>.tgw{justify-self:end;flex-direction:row-reverse}
+.pc>.tgw>.tag{font-size:9.5px;padding:0 3px;white-space:nowrap}
+.pc>.tgw>.pst{margin-left:0;font-size:9px;padding:1px 4px}
+.pc>.sc>.pst{font-size:9.5px;padding:2px 5px;letter-spacing:0;vertical-align:2px}
 /* Weekly manager grades (for fun): their own box with a festive dashed border, apart from official results. */
 .gradebox{margin-top:16px;padding:12px;border-radius:14px;border:1.5px dashed light-dark(#1f8a55,#3fa874);background:light-dark(#f6fbf7,#0f1a15)}
 .gradebox .mhead.gh{margin:0}.gradebox .mhead.gh h3{margin:0}
