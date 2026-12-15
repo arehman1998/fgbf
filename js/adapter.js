@@ -110,7 +110,7 @@ window.FGBF_ADAPTER = (() => {
   let early = initial && initial.feedUrl && !document.hidden ? request(initial, initial.feedUrl, 25000) : null;
   if (early) early.catch(() => {}); // load handles rejection once the renderer is ready
   async function load(cfg, opts = {}) {
-    let d, builtAt = null, periods = [];
+    let d, bpFromFeed = false, builtAt = null, periods = [];
     if (cfg.feedUrl) {
       const url = opts.fresh ? withParam(cfg.feedUrl, "fresh", "1") : cfg.feedUrl;
       const pending = cfg === initial && !opts.fresh && early;
@@ -126,6 +126,7 @@ window.FGBF_ADAPTER = (() => {
       sp.forEach(p => { periodDates[p.id] = { start: p.start, end: p.end }; });
       d = feed && feed.raw && window.FGBF_TOFEED ? window.FGBF_TOFEED({ ...feed.raw, periods: periodDates }) : feed;
       // Breaking Point matches: from the feed when it carries them, else the copy in static.json.
+      bpFromFeed = !!(feed?.raw?.bp?.length && Array.isArray(feed.raw.bp));
       const bpRaw = feed && feed.raw && Array.isArray(feed.raw.bp) && feed.raw.bp.length ? feed.raw.bp : (st.bp || []);
       const evp = st.eventPeriods || {};
       if (d) d.bp = bpRaw.map(m => ({ ...m, periodId: (sp.length ? periodFor(sp, m.ev, m.start) : evp[String(m.ev)]) || null }));
@@ -145,7 +146,7 @@ window.FGBF_ADAPTER = (() => {
       if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
     }
     return {
-      live: !!cfg.feedUrl, builtAt,
+      live: !!cfg.feedUrl, bpFromFeed, builtAt,
       season: d.season, period: d.period, nextPeriod: d.nextPeriod || null, updatedAt: d.updatedAt, source: d.source || "",
       teams: d.teams.slice(), // keep Standings 2.0 order
       matchups: d.matchups || [], lineups: d.lineups || [],
