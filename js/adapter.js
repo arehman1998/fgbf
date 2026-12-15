@@ -18,8 +18,10 @@ window.FGBF_ADAPTER = (() => {
       if (open) return open;
       return bp.some(m => !m.w && (!m.t1 || !m.t2)) ? 1 : 0;                   // alive, next opponent not set yet
     };
+    const isOut = pro => mine(pro).some(m => m.w && m.w !== (m.t1 === pro ? 1 : 2) && !m.lnx);
     d.lineups.forEach(l => [...(l.starters || []), ...(l.bench || [])].forEach(p => {
       const n = p.proTeam ? left(p.proTeam) : null; if (n != null) p.seriesLeft = n;
+      if (p.proTeam && isOut(p.proTeam)) p.proOut = true;   // pro team knocked out of this event (Breaking Point result)
     }));
   }
 
@@ -78,7 +80,7 @@ window.FGBF_ADAPTER = (() => {
       periodId: s.periodId, date: s.date, start: null, round: "", home: s.home, away: s.away,
       homeLogo: s.home ? `logos/pro/${slug(s.home)}.png` : null, awayLogo: s.away ? `logos/pro/${slug(s.away)}.png` : null,
       breakingPointMatch: s.breakingPointMatch }));
-    return { ...d, period, nextPeriod, source: "Live from the league workbook.",
+    return { ...d, period, nextPeriod, source: "",
       teams: d.teams.map(t => ({ ...t, color: t.color || colors[t.id] })),
       proSchedule: [...(st.proSchedule || []).map(fillTeams([...(d.bp || []).filter(m => m.t1 && m.t2).map(m => ({ breakingPointMatch: m.id, home: m.t1, away: m.t2 })), ...(d.slate || [])])), ...extra] };
   }
@@ -124,6 +126,8 @@ window.FGBF_ADAPTER = (() => {
       if (d) { d.transfers = feed && feed.raw && Array.isArray(feed.raw.transfers) ? feed.raw.transfers : (st.transfers || []);
                d.playerStatus = (feed && feed.raw && feed.raw.playerStatus) || []; }
       if (d) liveSeriesLeft(d);
+      // Draft board: from the feed once Code.gs sends it, else the copy in static.json (same raw rows).
+      if (d && window.FGBF_DRAFT) d.draft = window.FGBF_DRAFT(feed && feed.raw && Array.isArray(feed.raw.draft) && feed.raw.draft.length ? feed.raw.draft : st.draft);
       const errs = validate(d);
       if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
       d = merge(d, st);
@@ -138,7 +142,10 @@ window.FGBF_ADAPTER = (() => {
       teams: d.teams.slice(), // keep Standings 2.0 order
       matchups: d.matchups || [], lineups: d.lineups || [],
       periodNames: d.periodNames || {}, proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || [], transactions: d.transactions || null,
-      trades: d.trades || null, amPlayers: d.amPlayers || null, waivers: d.waivers || null, periods, transfers: d.transfers || [], playerStatus: d.playerStatus || []
+      draft: d.draft || null, trades: d.trades || null, tradeInbox: d.tradeInbox || {}, lineupSaved: d.lineupSaved || null, amPlayers: d.amPlayers || null, waivers: d.waivers || null, periods, transfers: d.transfers || [], playerStatus: d.playerStatus || [],
+      estimates: d.estimates && d.estimates.v ? d.estimates : null,
+      grades: d.grades && d.grades.v ? d.grades : null,
+      allPlay: d.allPlay && d.allPlay.v ? d.allPlay : null
     };
   }
   return { load };

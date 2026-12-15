@@ -9,6 +9,11 @@ window.FGBF_CONFIG = {
   snapshotUrl: "data/sample.json",
   // Things the workbook doesn't hold: crest colours, exact match times, period dates.
   staticUrl: "data/static.json",
+  // Past seasons (champions, final standings, all-time records, lifetime head-to-head): typed from what the commissioner gives.
+  historyUrl: "data/history.json",
+  // Owner names used on the Draft tab that differ from the league's owner names (lowercase → team id).
+  // "Han" holds Roho's slot: every pick in that column (Mercules, Abezy, Drazah, Envoy, Owake, Gwinn) is on Roho's roster.
+  draftOwners: { han: "roho" },
   // How often an open page checks the feed for new scores (seconds). The page also checks whenever it comes back to the
   // screen. The feed answers at once with its kept copy and re-reads the sheet when that copy is over a minute old.
   refreshSeconds: 60,
@@ -28,7 +33,23 @@ window.FGBF_CONFIG = {
   proCodes: { FV: "FaZe Vegas", LAT: "Los Angeles Thieves", TX: "OpTic Texas", C9NY: "Cloud9 New York", M8: "Paris Gentle Mates",
     TOR: "Toronto KOI", HOU: "Houston Empire", M80: "M80 Boston", CAR: "Carolina Royal Ravens", VAN: "Vancouver Surge",
     MIA: "Miami Heretics", RYD: "Riyadh Falcons", HUNT: "Huntsmen", OMTB: "OMiT Brooklyn", GP: "Gentle Pink", M8G: "Gentle Green" },
+  // Waiver Claims & Pickups button: true opens the site's Moves tab (feed/Moves.gs), false opens the old Google Form below.
+  movesOn: true,
+  // League Discord invite link (https://discord.gg/...). Empty hides the Discord button next to Waiver Claims & Pickups.
+  discordUrl: "https://discord.gg/mdhmX47kX",
   waiverFormUrl: "https://docs.google.com/forms/d/e/1FAIpQLSdEJeuL7N28hD7y1DkRXkGt2NRun-xk6cdEVprTL2dB3OFyYg/viewform",
+  // Christmas look (snow, lights, red and green). Switches itself off at the end time; set on: false to turn it off sooner.
+  christmas: { on: true, until: "2027-01-02T00:00:00-05:00" },
+  // How each mode's points are worked out, as written in the scoring tabs' own formulas (read Dec 15, 2026; Hijack changed
+  // Dec 13). Shown on the player panel and the How Scoring Works page to explain the sheet's numbers; the site never uses
+  // them to work out a score. If the sheet's formulas change, change these to match.
+  // k, d, o = points per kill, per death (taken away) and per objective unit; per = what the sheet divides the mode total by;
+  // avg = Kickoff's average per map under today's formulas (Dec 13 balance check), for scale only.
+  scoring: {
+    HP:  { name: "Hardpoint", k: 2, d: 1, o: 0.1, obj: "Hill time", objUnit: "seconds of hill time", objShort: "Hill", per: "map", avg: 28.6 },
+    SND: { name: "Search and Destroy", k: 40, d: 10, o: 25, obj: "Plants + defuses", objUnit: "plant or defuse", objShort: "Obj", per: "round", avg: 23.0 },
+    HJ:  { name: "Hijack", k: 1.5, d: 0.9, o: 0.1, obj: "Data", objUnit: "data", objShort: "Data", per: "map", avg: 21.0 }
+  },
   timeZone: "America/New_York",
   // Role colours match the workbook's Lineup Center: blue = AR/Flex, green = SMG.
   // Installed-app name, short name ("FGBF"), icons and bar colour (#000000) live in manifest.webmanifest and index.html: keep them in step with these.

@@ -1,6 +1,6 @@
 # FGBF 2027: technical handoff for ChatGPT
 
-Last updated: **December 15, 2026, 1:00 a.m. ET** (after PR #107). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
+Last updated: **December 15, 2026** (free agency patch, deployment pending). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
 
 This file is the single starting point for an assistant (ChatGPT or another AI) that helps the commissioner with
 FGBF 2027, the eight-owner Call of Duty League fantasy league. Read it fully before you touch the workbook, the
@@ -124,7 +124,7 @@ copy it over the editor file of the same name, save, and (if it affects the web 
 | `Code` | [`feed/Code.gs`](feed/Code.gs) | `doGet` feed: reads fixed league-facing ranges, returns raw JSON (`buildRaw`), keeps a 6-hour cached copy (`warmFeed_`), Breaking Point matches (`fetchBp`), trade analyzer route | No |
 | `Lineups` | [`feed/Lineups.gs`](feed/Lineups.gs) | `doPost` router; owner lineup form; PIN check (`checkPin_`), lock check, `makePins`, cache warming (`warmCaches_`) | Owner's Private Lineup `Lineup!C7:C10` + A5 note; `Lineup Submissions` row |
 | `Trades` | [`feed/Trades.gs`](feed/Trades.gs) | Trade offers, accept, decline, cancel, anonymous veto, 24 h review, `tradeTick_`, trade analyzer (`analyzeTrade_`) | `Trade Proposals` only (never moves players) |
-| `Moves` | [`feed/Moves.gs`](feed/Moves.gs) | Waiver claims and free-agent adds, claim run in rolling waiver order (`movesTick_`), `previewMoves`. Design: [`feed/MOVES.md`](feed/MOVES.md) | `Waiver Claims` (hidden), `Rosters 2.0`, `Rosters` (+ R/U lists), Private Lineup B7:D12, `Lineup Submissions`, `Transactions`, Standings 2.0 "Waiver" column, `Rosters 2.0` N18:N25 |
+| `Moves` | [`feed/Moves.gs`](feed/Moves.gs) | Waiver claims and free-agent adds, claim run in rolling waiver order (`movesTick_`), `previewMoves`. Design: [`feed/MOVES.md`](feed/MOVES.md) | `Waiver Claims` (hidden), `Rosters 2.0`, `Rosters` (+ R/U lists), Private Lineup B7:D12, `Lineup Submissions`, `Transactions`, Standings 2.0 "Waiver" column, `Rosters 2.0` N19:N26 |
 | `Stats` | [`feed/Stats.gs`](feed/Stats.gs) | `refreshStats` (15-min trigger hub): types Breaking Point K / D / third stat / map count or rounds / opponent code / logo into scoring tabs; clears unplayed map slots; series dividers; stray-logo cleanup; correction alerts; then runs LineupLock, AverageFill, Audit and warms the feed | Scoring tabs (raw cells only, never formulas), `Stats Fill` report tab |
 | `LineupLock` | [`feed/LineupLock.gs`](feed/LineupLock.gs) | At a period's first match: copies each owner's saved lineup into the scoring tab lineup area (R1:Z12); no save = last period's starters | Scoring tab lineup names + score refs; Standings 2.0 S = Provisional; Lineup Center A5 "🔒 LOCKED" |
 | `Audit` | [`feed/Audit.gs`](feed/Audit.gs) | After a period's window ends: checks, auto-sub, marks Final, re-ranks, Season Setup status, repoints Lineup Center, Discord results, grades; `finishWeekNow()` | Standings 2.0 S (Final), Season Setup H, Lineup Center formulas/A5, scoring tab lineup cells (auto-sub) |
@@ -256,9 +256,9 @@ boxes; owner-facing text avoids sheet jargon (technical notes live in the footer
 | **Standings 2.0** | Top table A2:L9 + U (Waiver), V (Clinch #), W (Rank), G (Move), J (Playoff status); weekly results M:T (week, owner, opp, points Q, opp points R, Publication S, Result T); Schedule section ~rows 68–75 | Audit (S), Standings.gs (row order), Moves (Waiver), formulas | **Records, results, Provisional/Final, rank, waiver order** |
 | **Lineup Center** | Live view: A2 current tab, A5 lock note, A6 claims note, 8 roster blocks (rows 1–4 starters, 5–6 bench) | Formulas (mirror scoring tab), Audit repoints, LineupLock A5 | Public lineups |
 | **Lineup Submissions** | Owner, Starter 1–4, Saved (ET); one row per owner | Lineups.gs, Moves.gs | Saved picks before lock |
-| **Rosters 2.0** | Typed rosters (owner blocks B/F/J/N, rows 2–7 and 11–16), waiver order N18:N25 | Moves.gs, commissioner (trades) | **Rosters** (Lineup Center reads it) |
-| **Rosters** | Same layout (old); R = free agents, U = Waivers list | Moves.gs | Free Agents & Waivers tab |
-| **Free Agents & Waivers** | Player availability view (A3 claims note) | Formulas | – |
+| **Rosters 2.0** | Typed rosters (owner blocks B/F/J/N, rows 2–7 and 11–16), waiver order N19:N26 | Moves.gs, commissioner (trades) | R = FA pool, U = 24h waivers |
+| **Rosters** | Retired, leave locked | None | Never use for moves |
+| **Free Agents & Waivers** | Legacy formula reads retired Rosters. Ignore for moves. Use List2.0 and Rosters 2.0 only | Formulas | – |
 | **List2.0** | Player list: A:I sorted view, B:C season average, K:S typed source, U:V roles (AR/Flex, SMG), X Pro/AM | Formulas; roles/Pro-AM typed | **Player roles, Pro/AM, season averages** |
 | **average2.0** | Per-series points per player (cols M:CG), Win/Loss H:I, label/logo rows | AverageFill.gs | Series history |
 | **Matchup Center** | Player → pro team (J:K), matchup forecast formula | Formulas | Pro team per player |
@@ -341,6 +341,14 @@ The text of these formulas is also in `js/config.js` → `scoring` for explanati
 
 ## 7. Waivers and free agency workflow
 
+**Dec 15 speed revision, pending deployment.** AR already acquired Spart for Skyz at 1:46 AM ET. Transactions and Rosters 2.0 confirmed the pickup with Skyz in U and priority 5. Commissioner reported Discord arrival despite a browser error. Do not replay. Use previewPickupSpeed for read-only timing, not previewFreeAgentSetup which expects the old roster. Record live commit time from the next legitimate pickup. The browser asks moves_receipt for the signed-in team's request ID if the response lags. A receipt confirms the atomic workbook commit only. Discord and private sync finish separately. No new triggers. Deploy the existing web app as a new version and merge the matching site change through PR. Roll back to the prior deployed version, restore checked backup if needed and revert web assets via PR. Never reverse a roster move as part of a code rollback.
+
+Commissioner correction Dec 15: Rosters 2.0 is the sole roster. Never sync to Rosters or change its protections. Moves derives candidates from List2.0 and Rosters 2.0 R/U. Code.gs uses Rosters 2.0 U. This supersedes legacy routing in MOVES.md. The installer with --push saves after verification, without deploying.
+
+**December 15 free agency patch, pending deployment.** AR's split B16 was restored to Skyz. Spart was available at verification. No completed pickup, timer or announcement. Do not replay a move. For instant adds only, Moves.gs uses the Sheets v4 advanced service (appsscript.json) for one atomic workbook batch including expiry and transaction. Enable Sheets API if using a standard Cloud project. Private file sync and Discord delivery are separate, with warnings in the success response. The ping uses the existing league mention setting. Check Transactions before retrying any timeout. Waiver runs retain their prior code.
+
+On Windows run tools/stage-free-agent.cjs with Node outside the project. It clones a backup, checks source hashes and stages only. Review and push from stage immediately if unchanged. Use previewPickupSpeed for current checks. Update the existing deployment to a new version. Verify Rosters 2.0, Transactions, waiver expiry, lineup, unchanged priority and Discord after an authorized pickup. Roll back the existing deployment to its previous version and restore the backup only after checking for intervening edits. A code rollback does not undo a transaction.
+
 Since Dec 14, 2026 the site's **Moves** tab (`Moves.gs`) replaced the Google Form. Full design: [`feed/MOVES.md`](feed/MOVES.md).
 
 | Phase | When | What owners can do |
@@ -351,8 +359,8 @@ Since Dec 14, 2026 the site's **Moves** tab (`Moves.gs`) replaced the Google For
 | Free agency | After the run → next lock | Instant first-come add + drop, no waiver spot used |
 
 - Every add needs a drop (rosters stay at 6). Max one AM after any move.
-- Rolling order: a claim winner drops to #8; in one run the first winner ends 8th, the next 7th, and so on. Order lives in Standings 2.0 "Waiver" (mirrored in Rosters 2.0 N18:N25).
-- Dropped players sit on waivers 24 h (Rosters U), then become free agents; if a lock comes first they stay on waivers into the next claims window.
+- Rolling order: a claim winner drops to #8; in one run the first winner ends 8th, the next 7th, and so on. Order lives in Standings 2.0 "Waiver" (mirrored in Rosters 2.0 N19:N26).
+- Dropped players sit on waivers 24 h (Rosters 2.0 U), then become free agents; if a lock comes first they stay on waivers into the next claims window.
 - Late stats push the handoff, so the claims window starts at the real handoff.
 - Results go to Transactions and one Discord message (only winners pinged). An FA-open ping is sent once per period.
 - Commissioner still should switch off "Accepting responses" on the old Google Form (not confirmed done).
@@ -367,7 +375,7 @@ Since Dec 14, 2026 the site's **Moves** tab (`Moves.gs`) replaced the Google For
 - Accept → 24 h league review. 4 of the 6 uninvolved owners can veto; anonymous (only the count is shown; voters in
   Script properties `veto:T-###`). No commissioner veto. Accepting cancels other open offers involving the same players.
 - Statuses: Proposed (private to the two owners) → Declined / Cancelled / Expired / Under review → Vetoed / Approved → **Processed**.
-- **Manual step (commissioner):** when a trade is Approved, move the players in Rosters 2.0 and Rosters and the owners'
+- **Manual step (commissioner):** when a trade is Approved, move the players in Rosters 2.0 and the owners'
   Private Lineup eligible lists (D7:D12, and B/C if needed), add a "Trade" row to Transactions, set Status to Processed.
   Traded players play for their new team from the next period.
 - Trade analyzer: best 4 of 6 by List2.0 season average before/after, shown as "estimate, not a score".
@@ -512,7 +520,7 @@ python3 -m http.server 8000      # then open http://localhost:8000/
 - The site reads the live feed by default (`feedUrl` in `js/config.js`). To work offline, set `feedUrl: ""` locally
   (shows `data/sample.json` with a "Snapshot, not live" banner). Don't commit that change.
 - Test at **360 px** wide (browser dev tools device mode) and on desktop.
-- No build step, no package manager, no test suite.
+- No build step, no package manager, run `node tests/free-agent.cjs` for mocked free-agent coverage.
 - Apps Script can't run locally; use the editor's `preview*` functions (they log and write nothing).
 
 ### Testing checklist (before merging)

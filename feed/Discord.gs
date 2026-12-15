@@ -26,7 +26,7 @@
 var SITE_URL = 'https://arehman1998.github.io/fgbf/';
 var REMIND_MINUTES = 60;          // ping this long before the lock
 var CHECK_EVERY_MINUTES = 30;     // how often the series-left check opens the workbook
-var WAIVER_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdEJeuL7N28hD7y1DkRXkGt2NRun-xk6cdEVprTL2dB3OFyYg/viewform';
+var WAIVER_FORM_URL = SITE_URL + '#moves';   // the site's Moves tab (Moves.gs) replaced the Google waiver form
 var HEADS_UP = false;             // "no series left" heads-up: off for now (commissioner, 2026-12-14)
 var FA_PING_HOURS = 12;           // free-agency ping is sent within this many hours after claims close
 
@@ -62,14 +62,21 @@ function previewDiscord() {
 // ── Trigger ────────────────────────────────────────────────────────────────
 
 function discordTick() {
+  // Steps that don't need the script lock run first, so a busy stats run (about a minute) no longer skips them:
+  // keep the tab copies warm, then settle trades and moves under the USER lock (the one site writes use).
+  try { warmCaches_(); } catch (e) { console.error(e); }
+  var ulock = LockService.getUserLock();
+  if (ulock.tryLock(20000)) {
+    try {
+      try { tradeTick_(); } catch (e) { console.error(e); }   // finish 24-hour reviews, expire old offers (Trades.gs)
+      try { if (typeof movesTick_ === 'function') movesTick_(); } catch (e) { console.error(e); }   // run claims, clear waivers (Moves.gs)
+    } finally { ulock.releaseLock(); }
+  }
   var guard = LockService.getScriptLock();
   if (!guard.tryLock(1000)) return;
   try {
     var props = PropertiesService.getScriptProperties(), now = new Date(), ctx = null;
     var getCtx = function () { return ctx || (ctx = context_()); };
-
-    // 0. Trades: finish 24-hour reviews and expire old offers (Trades.gs). Never stops the pings below.
-    try { tradeTick_(); } catch (e) { console.error(e); }
 
     // 1. Lock reminder
     locks_(getCtx()).forEach(function (l) {

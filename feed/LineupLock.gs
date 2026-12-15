@@ -60,8 +60,14 @@ function lineupLockPeriod_(periods, pid, dryRun) {
     var saved = subs[key], src = saved ? 'saved' : 'kept last period';
     var picks = (saved || before).slice();
     var onRoster = function (n) { return roster.some(function (x) { return statsKey_(x) === statsKey_(n); }); };
+    // A player dropped on the Moves tab is replaced by whoever took their roster spot (Moves.gs), never copied back.
+    var swaps = typeof movesSwaps_ === 'function' ? movesSwaps_(ss, owner) : {};
     if (roster.length) picks = picks.map(function (n, i) {
       if (onRoster(n)) return n;
+      for (var sw = n, hops = 0; sw && hops < 6; hops++) {
+        sw = swaps[key_(sw)];
+        if (sw && onRoster(sw) && picks.indexOf(sw) < 0) { out.issues.push(owner + ': ' + n + ' was dropped, ' + sw + ' took that slot'); return sw; }
+      }
       var alt = before[i] && onRoster(before[i]) && picks.indexOf(before[i]) < 0 ? before[i] : '';
       out.issues.push(owner + ': ' + n + ' is not on the roster' + (alt ? ', kept ' + alt + ' in that slot' : ', slot left for the commissioner'));
       return alt || n;

@@ -111,6 +111,30 @@ Statuses: Proposed (private to the two owners, never in the feed) → Declined /
 **Commissioner's step:** when a trade says Approved, move the players on the rosters (and Private Lineup eligible lists), add a "Trade" row to Transactions, and set the trade's Status to **Processed**.
 
 Install: add `Trades.gs` to the Apps Script project, paste the new `Lineups.gs`, `Code.gs` and `Discord.gs`, Save, then Deploy → Manage deployments → pencil → New version (same /exec URL). No new properties or triggers.
+
+## Trade analyzer (`Trades.gs` + `Code.gs`, Dec 14, 2026)
+
+`GET <feed>/exec?trade=1&a=<team>&b=<team>&give=Name,Name&get=Name,Name` returns each team's best 4 of 6 by the
+sheet's 2.0 Avg before and after the trade (commissioner chose this method). Read-only and public: it uses the feed's
+kept copy of Lineup Center (already public), never PINs, offers, claims or Private Lineups, and writes nothing. The site
+shows the numbers as an estimate, never a score.
+
+## Moves: waiver claims and free agents (`Moves.gs`, Dec 14, 2026)
+
+Replaces the Google waiver form (commissioner approved, 2026-12-14). Full design and rules: [MOVES.md](MOVES.md).
+Owners use the site's **Moves** tab with their lineup PIN. During the 24-hour claims window after a period goes Final
+they enter private, ranked add/drop claims. When it closes, the 5-minute trigger runs them in rolling waiver order,
+swaps the players on the rosters, logs Transactions, updates the waiver order and posts one Discord message. After
+that, free agents are added instantly until the next lock. Dropped players sit on the Waivers list (Rosters U) for 24 hours.
+
+Writes: hidden **Waiver Claims** tab (created on first use), the dropped player's cell in Rosters 2.0 and Rosters,
+Rosters R/U lists, the owner's Private Lineup B7:D12, Lineup Submissions, Transactions, waiver order.
+
+Kickoff's claims window (Mon Dec 14 → Tue Dec 15 12:00 a.m. ET) runs here too. Claims already sent on the old form
+are copied into the Waiver Claims tab with no drop; the owner picks the drop on the Moves tab before the run, or that
+claim is skipped. `formClaimsDone()` is only for a window that started before `MOVES_SINCE`. `previewMoves()` logs the phase, the
+waiver order and what the claim run would do, without writing.
+
 ## Pro roster news (`Roster.gs`, Dec 11, 2026)
 
 Flags fantasy-rostered players whom their pro team benched, dropped or moved:
@@ -135,5 +159,21 @@ Every roster has 5 Pro spots and 1 AM spot, so no roster holds more than one AM 
 
 - Trades (`Trades.gs`): an AM can only be traded for an AM, and neither roster may end up with more than one AM. Checked when an offer is made, when it's accepted, and again when the review ends.
 - Lineups (`Lineups.gs`): a lineup with two AM starters is refused.
-- Waivers run through the Google Form, which the site can't control. `Discord.gs` checks Lineup Center every 30 minutes and posts a roster-check message (no @everyone) if any roster has more than one AM.
+- Moves (`Moves.gs`): a waiver claim or free agent add that would leave two AM players is refused. `Discord.gs` still checks Lineup Center every 30 minutes and posts a roster-check message (no @everyone) if any roster has more than one AM.
 - The feed reads List2.0 U:Z (header row too), so the site can tag AM players.
+
+## Estimates: projections, power rankings, playoff odds (`Estimates.gs`, Dec 14, 2026)
+
+Forecasts only, never results. `Code.gs` calls `estimates_()` on every feed build and sends the finished numbers as
+`raw.estimates`; the site only shows them, in dashed "Estimate" boxes kept apart from official records. Nothing is
+written to the workbook. It reads one extra range, List2.0 B:C (player | season average), the same lookup the sheet's
+Matchup Center forecast uses.
+
+- **Matchup projection:** sum of the 4 starters' season averages; win chance 1 / (1 + e^(−difference/35)), kept
+  between 5% and 95% (the sheet's own formula); margin = the difference. Frozen at lock (Script property `est:proj:<period>`).
+- **Power rankings and playoff odds:** redone once each time a new week goes Final (Script property `est:weekly`,
+  which also keeps last week's for the arrows). Method notes are at the top of `Estimates.gs`.
+- Run `refreshEstimatesNow` to redo this week's power rankings and odds by hand (for example after a hand-marked Final).
+
+Install: **+ → Script**, name it `Estimates`, paste [`Estimates.gs`](Estimates.gs); replace `Code.gs` with the new one;
+Save; Deploy → Manage deployments → pencil → New version (same /exec URL). No new properties or triggers.

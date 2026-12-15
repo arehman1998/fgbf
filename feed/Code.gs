@@ -11,7 +11,10 @@
  * Center J:K (pro teams), FGBF Status, average2.0 (approved 2026-12-09; its
  * tag-row formulas only, to name pro teams), Season Setup A29:A44 (pro team
  * names only), Season Setup A2:H24 (period name, event id, dates, tab, status), the current scoring tab
- * (named in Lineup Center A2), Transactions, and the optional Player Status tab (commissioner's roster notes).
+ * (named in Lineup Center A2), Transactions, Lineup Submissions A and F (owner + save time, never the picks), the optional Player Status tab
+ * (commissioner's roster notes), List2.0 B:C (player season averages, only for the estimates in Estimates.gs), Standings 2.0 M:T unrounded (all-play, AllPlay.gs), and Draft rows 26–32
+ * (owner header + picks by round; added 2026-12-14 for the draft recap). Grades.gs adds weekly manager grades (for fun) from
+ * Final weeks: scoring-tab summaries, Transactions and processed Trade Proposals rows (all already public).
  * Never read: Commissioner Waivers, Private Lineups, Roster Log, Copy of
  * average2.0, owner emails, waiver responses, Commissioner Desk.
  *
@@ -23,11 +26,16 @@ var TZ = 'America/New_York';
 // The built feed is kept for up to 6 hours. A plain request always gets the kept copy at once (one fast cache read).
 // A request with ?fresh=1 rebuilds only if the copy is older than FRESH_SECONDS; the site sends that second request
 // in the background and swaps in the result. refreshStats (Stats.gs) also rebuilds right after it writes scores.
-var FRESH_SECONDS = 60;   // A ?fresh=1 request re-reads the sheet when the kept copy is older than this.
+var FRESH_SECONDS = 300;  // A ?fresh=1 request re-reads the sheet when the kept copy is older than this (was 60: a 45 s rebuild every minute slowed every other request). Score writes and site writes still force a rebuild.
 var KEEP_SECONDS = 21600; // How long a built copy is kept (CacheService maximum, 6 hours).
 var CHUNK = 90000;        // Cache entries are capped at 100 KB, so the body is stored in pieces.
 
 function doGet(e) {
+  // Trade analyzer (Trades.gs): a read-only estimate from the kept copy, never a score.
+  if (e && e.parameter && e.parameter.trade) {
+    var out; try { out = analyzeTrade_(e.parameter); } catch (x) { out = { ok: false, error: 'The analyzer hit an error. Try again.' }; }
+    return json_(JSON.stringify(out));
+  }
   var cache = CacheService.getScriptCache();
   var fresh = !!(e && e.parameter && e.parameter.fresh);
   var body = readCache(cache), at = Number(cache.get('raw:at') || 0);
@@ -72,12 +80,29 @@ function buildRaw() {
   // Only the block tag rows' formulas (they name the pro team / opponent); nothing else.
   var avgForms = avgVals.map(function (r, i) { return String(r[2] || '').trim().toLowerCase() === 'avg' ? allForms[i] : []; });
 
+  var tradeRows = read('Trade Proposals', 2, 1, 299, 12);
+  var standingsHead = read('Standings 2.0', 1, 1, 1, 40)[0] || [], standings = read('Standings 2.0', 2, 1, 199, 40);
+  // Estimates (Estimates.gs): projections, power rankings, playoff odds. Forecasts only; never a result.
+  var estimates = null;
+  try { estimates = estimates_({ lineupSheet: lineupSheet, standingsHead: standingsHead, standings: standings }, read('List2.0', 2, 2, 399, 2)); }
+  catch (e) { console.error('estimates: ' + e); }
+  // All-play records + schedule luck (AllPlay.gs), from Final weekly totals. Standings 2.0 M:T read with getValues so the
+  // points are unrounded (ties are decided on unrounded scores). Not official; the site shows it apart from the standings.
+  var allPlay = null;
+  try { var sh2 = ss.getSheetByName('Standings 2.0');
+    allPlay = allPlay_(sh2.getRange(2, 13, Math.min(199, sh2.getMaxRows() - 1), 8).getValues()); }
+  catch (e) { console.error('allplay: ' + e); }
+
   return {
     schema: 2,
     raw: {
       lineupSheet: lineupSheet,
-      standingsHead: read('Standings 2.0', 1, 1, 1, 40)[0] || [],
-      standings: read('Standings 2.0', 2, 1, 199, 40),
+      standingsHead: standingsHead,
+      standings: standings,
+      estimates: estimates,
+      // Weekly manager grades (Grades.gs): for fun, Final weeks only, finished values kept in Script Properties.
+      grades: (function () { try { return gradesFeed_(ss, standings); } catch (e) { console.error('grades: ' + e); return null; } })(),
+      allPlay: allPlay,
       // List2.0 U:Z: Player | Role | Role source | Pro/AM (the AM column is found by its header on the site).
       roleHead: read('List2.0', 1, 21, 1, 6)[0] || [],
       roleRows: read('List2.0', 2, 21, 399, 6),
@@ -91,14 +116,21 @@ function buildRaw() {
       bp: feedBp_(),
       transactions: read('Transactions', 2, 1, 299, 6),
       // Trades (approved 2026-12-11): only rows the whole league may see. Offers not yet accepted stay private.
-      trades: read('Trade Proposals', 2, 1, 299, 12).filter(function (r) { return TRADE_PUBLIC.indexOf(String(r[6] || '').trim()) >= 0; })
+      trades: tradeRows.filter(function (r) { return TRADE_PUBLIC.indexOf(String(r[6] || '').trim()) >= 0; })
         .map(function (r) { return [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10]]; }),
+      // Only a number per owner (open offers sent to them), for the red badge on the Trades tab. No players, no senders.
+      tradeInbox: tradeRows.reduce(function (o, r) { if (String(r[6] || '').trim() === 'Proposed' && r[3]) o[String(r[3]).trim()] = (o[String(r[3]).trim()] || 0) + 1; return o; }, {}),
+      // Lineup save times (approved for the My Team dashboard, 2026-12-14): Lineup Submissions col A owner and col F "Saved (ET)"
+      // only. The starter picks in cols B:E stay private and are never read here.
+      lineupSaved: read('Lineup Submissions', 2, 1, 20, 6).filter(function (r) { return r[0] && r[5]; }).map(function (r) { return [r[0], r[5]]; }),
       // Pro roster news (Roster.gs): Breaking Point transfers since TRANSFERS_SINCE, and the commissioner's optional
       // "Player Status" tab (Player | Status | Note | Updated). The site flags rostered players from these.
       transfers: cachedTransfers_(),
       playerStatus: read('Player Status', 2, 1, 199, 4),
-      // Waivers list (Rosters col U, typed by the commissioner): players on waivers right now. Names only.
-      waivers: read('Rosters', 2, 21, 199, 1).map(function (r) { return r[0]; }).filter(String),
+      // Waivers list (Rosters 2.0 col U, maintained by Moves): players on waivers right now. Names only.
+      // Draft board (Draft tab rows 26–32: owner header row + one row per round, names only). History page draft recap.
+      draft: read('Draft', 26, 1, 7, 20),
+      waivers: read('Rosters 2.0', 2, 21, 199, 1).map(function (r) { return r[0]; }).filter(String),
       updatedAt: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"),
       // When this copy was read from the sheet (the site uses it to decide whether to ask for a fresher one).
       builtAt: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX")

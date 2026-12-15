@@ -182,9 +182,11 @@ function toFeed(s) {
   }
 
   // Scoring tab: per pro team, one section per mode (header row: mode code in D, e.g. HP / SnD / HJ).
-  // Player rows: C = maps played (first row only), G = the player's average for that mode.
+  // Player rows: D:F = the sheet's kill, death and objective totals, G = the player's mode score. C on the section's
+  // first player row = what the sheet divides by: the team's maps in this mode (HP, HJ) or its rounds (SnD).
   // Header cells to the right name each opponent (e.g. "M8G") and mark each map with "↓";
-  // under a "↓" sit kills, deaths, objective, points. Unplayed maps are skipped. Values as the sheet shows them.
+  // under a "↓" sit kills, deaths, objective, points, and the header cell over points holds that map's count
+  // (1 map, or the map's rounds for SnD). Unplayed maps are skipped. Values as the sheet shows them.
   var breakdown = {};
   var sc = s.scoring || [];
   for (var hr = 0; hr < sc.length; hr++) {
@@ -196,6 +198,7 @@ function toFeed(s) {
       if (hv === '↓') blocks.push({ col: c3, opp: opp });
       else if (hv && hv.indexOf("·") < 0 && !/^[\d.]+$/.test(hv)) opp = hv;  // opponent code, e.g. M8G
     }
+    var teamN = num((sc[hr + 1] || [])[2]);
     for (var pr = hr + 1; pr < sc.length; pr++) {
       var prow = sc[pr] || [], pname = String(prow[1] || '').trim();
       if (!pname) break;
@@ -203,10 +206,11 @@ function toFeed(s) {
       blocks.forEach(function (b) {
         var k = num(prow[b.col]), dth = num(prow[b.col + 1]), pts = num(prow[b.col + 3]);
         if (k === null && dth === null) return;
-        maps.push([b.opp, k, dth, num(prow[b.col + 2]), pts]);
+        // [opp code, kills, deaths, objective, points, map count or rounds from the header]
+        maps.push([b.opp, k, dth, num(prow[b.col + 2]), pts, num(hdr[b.col + 3])]);
       });
       var entry = breakdown[key(pname)] || (breakdown[key(pname)] = { player: pname, modes: [] });
-      entry.modes.push({ mode: mode, k: num(prow[3]), d: num(prow[4]), obj: num(prow[5]), avg: num(prow[6]), maps: maps });
+      entry.modes.push({ mode: mode, k: num(prow[3]), d: num(prow[4]), obj: num(prow[5]), avg: num(prow[6]), n: teamN, maps: maps });
     }
   }
 
@@ -224,8 +228,24 @@ function toFeed(s) {
     // Trade Proposals tab, public rows only (Code.gs drops offers that aren't accepted yet), newest first.
     // ID | Proposed | From | To | From gives | To gives | Status | Accepted | Review ends | Vetoes | Note
     amPlayers: amPlayers,
+    // Projections, power rankings and playoff odds, worked out by the feed script (Estimates.gs). Passed through as is.
+    estimates: s.estimates || null,
+    // Weekly manager grades (feed/Grades.gs): finished values for Final weeks, for fun. Only player spellings change here.
+    grades: s.grades && s.grades.v ? (function (g) {
+      var fix = function (a) { return (a || []).map(canon); };
+      (g.weeks || []).forEach(function (w) { (w.teams || []).forEach(function (t) {
+        t.bestLineup = fix(t.bestLineup); t.missed = fix(t.missed); t.benchedFor = fix(t.benchedFor);
+        [t.waiver, t.trade].forEach(function (x) { ((x || {}).moves || []).forEach(function (m) { m.add = fix(m.add); m.drop = fix(m.drop); }); });
+      }); });
+      return g;
+    })(s.grades) : null,
+    // All-play records and schedule luck, worked out by the feed script (AllPlay.gs) from Final weeks. Not official.
+    allPlay: s.allPlay || null,
     // Rosters col U (commissioner's Waivers list); null when the feed script doesn't send it yet.
     waivers: s.waivers == null ? null : s.waivers.map(function (n) { return canon(String(n || '').trim()); }).filter(String),
+    // Lineup Submissions: owner → last save time as the sheet shows it ("Sat Dec 12, 3:10 PM ET"). No picks. null = script not updated yet.
+    lineupSaved: s.lineupSaved == null ? null : s.lineupSaved.reduce(function (o, r) { if (r[0] && r[1]) o[teamId(r[0])] = String(r[1]).trim(); return o; }, {}),
+    tradeInbox: Object.keys(s.tradeInbox || {}).reduce(function (o, k) { o[teamId(k)] = Number(s.tradeInbox[k]) || 0; return o; }, {}),
     trades: s.trades == null ? null : s.trades.filter(function (r) { return r[0] && r[2] && r[3]; }).map(function (r) {
       var names = function (v) { return String(v || '').split(',').map(function (x) { return canon(x.trim()); }).filter(String); };
       return { id: String(r[0]).trim(), proposed: String(r[1] || '').trim() || null, from: teamId(r[2]), to: teamId(r[3]),
@@ -256,5 +276,28 @@ function parseDates(v) {
   return { start: y1 + '-' + pad(m1) + '-' + pad(+m[2]), end: y2 + '-' + pad(m2) + '-' + pad(+m[4]) };
 }
 
+// Draft board (Draft tab rows 26–32). Row 1 = owners, one per draft slot, in every other column from C.
+// Each later row is a round; the sheet writes "Round N" on the left when the round runs left→right and on the
+// right when it runs right→left (snake), so the pick order is read from where the sheet put the label.
+function toDraft(rows) {
+  if (!rows || rows.length < 2) return null;
+  var head = rows[0] || [], slots = [];
+  for (var c = 2; c < head.length; c += 2) if (String(head[c] || '').trim()) slots.push({ col: c, owner: String(head[c]).trim() });
+  if (!slots.length) return null;
+  var picks = [], n = 0;
+  for (var r = 1; r < rows.length; r++) {
+    var row = rows[r] || [], left = String(row[0] || '').trim(), right = String(row[row.length - 1] || '').trim();
+    var label = /round/i.test(left) ? left : /round/i.test(right) ? right : '';
+    var rm = label.match(/(\d+)/), round = rm ? Number(rm[1]) : r;
+    var order = /round/i.test(left) || !label ? slots : slots.slice().reverse();
+    order.forEach(function (sl, i) {
+      var name = String(row[sl.col] || '').trim(); if (!name) return;
+      picks.push({ round: round, inRound: i + 1, pick: ++n, owner: sl.owner, slot: slots.indexOf(sl) + 1, player: canon(name), snakeKnown: !!label });
+    });
+  }
+  return picks.length ? { owners: slots.map(function (s) { return s.owner; }), picks: picks } : null;
+}
+
 window.FGBF_TOFEED = toFeed;
+window.FGBF_DRAFT = toDraft;
 })();
