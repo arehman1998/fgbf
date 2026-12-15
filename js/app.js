@@ -619,35 +619,52 @@
   }
 
   // Power rankings and playoff odds: finished numbers from the feed (feed/Estimates.gs), redone once a week after it goes
-  // Final. Kept in their own dashed "Estimate" section so they never read as official standings.
-  function estimatesView() {
-    const e = EST(); if (!e || !e.power || !e.odds) return "";
+  // Final. Each has its own League sub-tab (#power, #odds) and dashed "Estimate" box so it never reads as official standings.
+  // Through the first 3 Final weeks the sample is tiny, so both carry an "Early estimate" badge (week = Final weeks so far).
+  const EARLY_WEEKS = 3;
+  const earlyOf = x => !x || x.week == null || x.week <= EARLY_WEEKS;
+  const earlyTag = x => earlyOf(x) ? `<span class="earlytag" title="Only ${Number(x && x.week) || 0} Final week${Number(x && x.week) === 1 ? "" : "s"} so far">Early estimate</span>` : "";
+  const earlyNote = x => earlyOf(x) ? `<p class="earlynote"><b>Early estimate.</b> ${x && x.week ? `Only ${x.week} Final week${x.week === 1 ? "" : "s"} so far` : "No Final weeks yet"}, so this leans on roster strength and will move a lot. It settles after week ${EARLY_WEEKS}.</p>` : "";
+  const leagueSeg = cur => `<nav class="lseg" aria-label="Standings views">${[["league", "Standings"], ["power", "Power Rankings"], ["odds", "Playoff Odds"]].map(([id, l]) =>
+    `<a href="#${id}"${id === cur ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
+  const estMissing = what => `<p class="empty">${what} show here once the league's feed script has worked them out.</p>`;
+  function powerView() {
+    const e = EST(); if (!e || !e.power || !(e.power.rows || []).length) return estMissing("Power rankings");
     const me = myTeam(), wk = e.power.week ? `after week ${e.power.week}` : "before week 1";
     const pr = e.power.rows.map(r => { const t = team(r.teamId); if (!t) return "";
       const bits = [r.roster != null ? `Roster ${pts(r.roster)}` : "", r.form != null ? `Form ${pts(r.form)}` : "", r.swing != null ? `Swing ±${r.swing.toFixed(1)}` : ""].filter(Boolean).join(" · ");
       return `<li class="${t.id === me ? "mine" : ""}"><span class="sd">${r.rank}</span>${crest(t)}<span class="pn">${tname(t)}<span class="sub">${bits}</span></span><span class="pmv">${moveTag(r.move)}</span></li>`; }).join("");
+    return `<section class="estbox" aria-labelledby="esth"><div class="mhead"><h2 id="esth">Power rankings</h2><span class="tags">${earlyTag(e.power)}${estTag}</span></div>
+      ${earlyNote(e.power)}
+      <p class="fine top">How strong each team looks ${wk}. Not the official table: that's <a href="#league">Standings</a>. <b>Roster</b> = the 4 best season averages on the roster (50%). <b>Form</b> = average weekly total over the last 3 Final weeks (35%). <b>Swing</b> = how much weekly totals move, lower is steadier (15%, from week 3). Arrows show the change since last week.</p>
+      <ol class="pol pr">${pr}</ol>
+      <p class="fine">Redone each week once it's Final, by the league's feed script.</p></section>`;
+  }
+  function oddsView() {
+    const e = EST(); if (!e || !e.odds || !(e.odds.rows || []).length) return estMissing("Playoff odds");
+    const me = myTeam();
     const pctTxt = o => o.official ? o.official : o.pct >= 99.95 ? ">99.9%" : o.pct > 0 && o.pct < 0.05 ? "<0.1%" : `${o.pct.toFixed(1)}%`;
     const od = e.odds.rows.map(o => { const t = team(o.teamId); if (!t) return "";
       const ch = o.change == null || Math.abs(o.change) < 0.05 ? "" : `<span class="mv ${o.change > 0 ? "up" : "dn"}">${o.change > 0 ? "▲" : "▼"}${Math.abs(o.change).toFixed(1)}</span>`;
       return `<li class="${t.id === me ? "mine" : ""}">${crest(t)}<span class="pn">${tname(t)}<span class="sub">proj. ${o.projW.toFixed(1)}–${o.projL.toFixed(1)}</span></span>
         <span class="obar" aria-hidden="true"><span style="width:${Math.max(0, Math.min(100, o.pct))}%"></span></span><span class="opct"><b>${pctTxt(o)}</b>${ch}</span></li>`; }).join("");
-    return `<section class="estbox" aria-labelledby="esth"><div class="mhead"><h2 id="esth">Power rankings</h2>${estTag}</div>
-      <p class="fine top">How strong each team looks ${wk}. Not the official table. <b>Roster</b> = the 4 best season averages on the roster (50%). <b>Form</b> = average weekly total over the last 3 Final weeks (35%). <b>Swing</b> = how much weekly totals move, lower is steadier (15%, from week 3). Arrows show the change since last week.</p>
-      <ol class="pol pr">${pr}</ol>
-      <div class="mhead odh"><h2 id="oddh">Playoff odds</h2>${estTag}</div>
+    return `<section class="estbox" aria-labelledby="oddh"><div class="mhead"><h2 id="oddh">Playoff odds</h2><span class="tags">${earlyTag(e.odds)}${estTag}</span></div>
+      ${earlyNote(e.odds)}
       <ol class="pol odds" aria-labelledby="oddh">${od}</ol>
-      <p class="fine">The rest of the regular season (to week 19) played ${Number(e.odds.sims || 0).toLocaleString("en-US")} times from today's official records. Scores are drawn around each roster's strength on the sheet's 35-point win curve, and the top 4 by record, then points for, make it. “Clinched” and “Eliminated” come from Standings 2.0. Both lists are redone each week once it's Final, by the league's feed script.</p></section>`;
+      <p class="fine">The rest of the regular season (to week 19) played ${Number(e.odds.sims || 0).toLocaleString("en-US")} times from today's official records. Scores are drawn around each roster's strength on the sheet's 35-point win curve, and the top 4 by record, then points for, make it. “Clinched” and “Eliminated” come from Standings 2.0. Redone each week once it's Final, by the league's feed script.</p></section>`;
   }
+  const powerPage = () => { $("#picker").innerHTML = ""; return leagueSeg("power") + powerView(); };
+  const oddsPage = () => { $("#picker").innerHTML = ""; return leagueSeg("odds") + oddsView() + playoffView(); };
 
   function leagueView() {
     $("#picker").innerHTML = "";
     const dash = v => v == null ? "—" : v;
-    let h = `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
+    let h = leagueSeg("league") + `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
       <table class="stand"><thead><tr><th class="rk">Rank</th><th>Team</th><th class="num wv">Waiver</th><th class="num">PF</th><th class="num">PA</th></tr></thead><tbody>${D.teams.map((t, i) =>
       `${i === 4 ? `<tr class="cutrow"><td colspan="5"><span>Playoff line · top 4 make it</span></td></tr>` : ""}<tr class="${[t.id === myTeam() ? "mine" : "", i < 4 ? "in" : ""].filter(Boolean).join(" ")}"><td class="rk"><b>${esc(t.standing)}</b>${moveTag(t.move)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}<span class="tinfo"><span class="tnm">${tname(t)}</span>${t.name && t.ownerName ? `<span class="oname">${esc(t.ownerName)}</span>` : ""}<span class="wl">${record(t.record)}${stk(t.streak) ? ` · ${stk(t.streak)}` : ""}</span></span></a></td>
         <td class="num wv">${dash(t.waiver)}</td><td class="num">${t.pf == null ? "—" : pts(t.pf)}</td><td class="num">${t.pa == null ? "—" : pts(t.pa)}</td></tr>`).join("")}</tbody></table>
       <p class="fine">Rank, arrows (change since last week), streak, waiver order and points for/against come straight from Standings 2.0. The top 4 make the playoffs.</p></section>
-      ${playoffView()}${estimatesView()}
+      <p class="lnext"><a href="#power">Power Rankings ›</a><a href="#odds">Playoff Odds ›</a></p>
       <section aria-labelledby="txh"><div class="mhead"><h2 id="txh">Transactions</h2><span class="sub">adds, drops, waivers</span></div>${txList(30, myTeam())}</section>`;
     h += `<section aria-labelledby="mu"><div class="mhead"><h2 id="mu">${esc(D.period.label)} matchups</h2><span class="sub">Live totals</span></div>${D.matchups.filter(m => m.periodId === D.period.id).map(m => {
       const row = s => { const x = team(s.teamId), ld = m.status === "final" ? m.winnerTeamId === x.id : m.leaderTeamId === x.id;
@@ -1533,12 +1550,13 @@
   const rdot = on => on ? `<span class="rdot" aria-label="new"></span>` : "";
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
   // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
-  const GROUPS = { home: "home", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", recap: "league", history: "league", lineup: "manage", trades: "manage", moves: "manage" };
+  const GROUPS = { home: "home", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", recap: "league", history: "league", lineup: "manage", trades: "manage", moves: "manage" };
   const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["recap", "Recap"], ["history", "History"]],
                  manage: [["lineup", "Lineup"], ["trades", "Trades"], ["moves", "Moves"]] };
   const lastSub = {};
   function navRender(tab, k) {
     const grp = GROUPS[tab]; if (SUBS[grp]) lastSub[grp] = tab;
+    const cur = tab === "power" || tab === "odds" ? "league" : tab; // Power Rankings and Playoff Odds sit under Standings
     const keys = dotKeys(); if (tab === "moves") markSeen(keys.moves); if (tab === "lineup") markSeen(keys.lineup);
     const dots = { moves: dotOn("moves", keys), lineup: dotOn("lineup", keys) };
     document.querySelectorAll(".bnav a").forEach(a => {
@@ -1552,16 +1570,16 @@
       else if (g === "manage" && (dots.moves || dots.lineup)) { a.insertAdjacentHTML("beforeend", rdot(true)); a.setAttribute("aria-label", "Manage, something new"); }
       else a.removeAttribute("aria-label");
     });
-    $("#subtabs").innerHTML = SUBS[grp] ? `<nav class="subtabs" aria-label="${esc(grp)} sections">${SUBS[grp].map(([id, label]) => `<a href="#${id}"${id === tab ? ' aria-current="page"' : ""}>${label}${id === "trades" ? badge(tradeCount()) : id === "moves" ? rdot(dots.moves) : id === "lineup" ? rdot(dots.lineup) : ""}</a>`).join("")}</nav>` : "";
+    $("#subtabs").innerHTML = SUBS[grp] ? `<nav class="subtabs" aria-label="${esc(grp)} sections">${SUBS[grp].map(([id, label]) => `<a href="#${id}"${id === cur ? ' aria-current="page"' : ""}>${label}${id === "trades" ? badge(tradeCount()) : id === "moves" ? rdot(dots.moves) : id === "lineup" ? rdot(dots.lineup) : ""}</a>`).join("")}</nav>` : "";
   }
   function route() {
     const k = location.hash.slice(1) || "home";
-    const tab = k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "alerts", "league", "recap", "history", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    const tab = k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "alerts", "league", "power", "odds", "recap", "history", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
     navRender(tab, k);
     sideView();
     bellRender();
-    $("#view").innerHTML = tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    $("#view").innerHTML = tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
   }
 
   // Desktop sidebar (shown at 1100px and wider, hidden on phones): standings, waiver order, latest moves. Same finished values as the main column.
