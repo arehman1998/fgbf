@@ -916,6 +916,27 @@
   }
   document.addEventListener("click", e => { const a = e.target.closest("[data-jump]"); if (!a) return; e.preventDefault(); const el = document.getElementById(a.dataset.jump + "-s"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); });
 
+  // Weekly manager grades (feed/Grades.gs): finished values from Final weeks only, for fun. The site only displays them,
+  // in their own box apart from the standings; nothing here is a result.
+  function gradesView(pid, fin) {
+    const G = D.grades, me = myTeam(), tn = id => team(id) ? tname(team(id)) : esc(id), cr = id => team(id) ? crest(team(id)) : "";
+    const head = `<div class="mhead gh"><h3 class="pm" id="mgh">Manager grades</h3><span class="funtag">For fun</span></div>`;
+    if (!fin) return `<section class="gradebox" aria-labelledby="mgh">${head}<p class="fine top">Grades appear once Standings 2.0 marks this week Final.</p></section>`;
+    const w = G && (G.weeks || []).find(x => x.periodId === pid);
+    if (!w) return `<section class="gradebox" aria-labelledby="mgh">${head}<p class="fine top">This week's grades aren't in the feed yet.</p></section>`;
+    const signed = v => (v > 0 ? "+" : v < 0 ? "−" : "") + pts(Math.abs(v));
+    const lcls = l => "g" + l.charAt(0).toLowerCase();
+    const moveTxt = (lbl, x) => !x || !x.moves.length ? "" : `<span class="gm">${lbl} ${signed(x.net)}: ${x.moves.map(m => `${esc(m.add.join(", ") || "—")} for ${esc(m.drop.join(", ") || "—")}`).join("; ")}</span>`;
+    const rows = w.teams.map(t => `<li class="${t.teamId === me ? "mine" : ""}"><span class="glet ${lcls(t.letter)}">${esc(t.letter)}</span>${cr(t.teamId)}<span class="pn">${tn(t.teamId)}
+        <span class="sub">${t.eff == null ? "—" : t.eff.toFixed(1) + "%"} efficient · ${pts(t.left)} left on bench${t.missed.length ? ` · sat ${t.missed.map(esc).join(", ")}` : ""}</span>${moveTxt("Pickups", t.waiver)}${moveTxt("Trades", t.trade)}</span><span class="gsc">${t.score.toFixed(1)}</span></li>`).join("");
+    const season = (G.season || []).length && (G.weeks || []).length > 1 ? `<h3 class="pm">Season grades</h3><ol class="pol grades">${G.season.map(s => `<li class="${s.teamId === me ? "mine" : ""}"><span class="glet ${lcls(s.letter)}">${esc(s.letter)}</span>${cr(s.teamId)}<span class="pn">${tn(s.teamId)}<span class="sub">${s.weeks} week${s.weeks === 1 ? "" : "s"} · ${pts(s.left)} left on bench</span></span><span class="gsc">${s.score.toFixed(1)}</span></li>`).join("")}</ol>` : "";
+    const m = G.method || {};
+    return `<section class="gradebox" aria-labelledby="mgh">${head}
+      <p class="fine top">How well each manager used their roster this week. Not part of the standings or any result.</p>
+      <ol class="pol grades">${rows}</ol>${season}
+      <p class="fine">Best lineup = the 4 highest scorers on the roster that week (at most one AM). Grade starts at 100, minus ${m.bench === 0.5 ? "half" : m.bench + "×"} the points left on the bench and ${m.missed} per best-lineup player who sat, plus pickup and trade net points ÷ ${m.moveDiv} (each capped at ±${m.moveCap}). Pickups compare the added player's score with the dropped player's that week. Worked out by the league's feed script once the week is Final.</p></section>`;
+  }
+
   // Weekly recap: every number is a sheet value (Standings 2.0 points, Lineup Center scores, scoring-tab stats);
   // the site only sorts, adds and subtracts them for display. Win/loss comes only from Standings 2.0's Result column.
   let recapWeek = null;
@@ -960,7 +981,7 @@
       if (u) aw.push(award("🎁", "Biggest upset", `${cr(u.r.owner)}${tn(u.r.owner)} (${recIn(u.r.owner)}) <span class="v">beat</span> ${cr(u.r.opp)}${tn(u.r.opp)} (${recIn(u.r.opp)})`, pts(u.r.points), "records going in"));
     }
     // Player awards: only for the week whose lineups are in the feed (the current period).
-    let players = "", eff = "";
+    let players = "";
     if (pid === D.period.id && D.lineups.length) {
       const all = D.lineups.flatMap(l => [...l.starters.map(p => ({ ...p, teamId: l.teamId, bench: false })), ...(l.bench || []).map(p => ({ ...p, teamId: l.teamId, bench: true }))]).filter(p => typeof p.score === "number");
       const st = all.filter(p => !p.bench), bn = all.filter(p => p.bench);
@@ -979,14 +1000,6 @@
       const kds = st.map(p => ({ p, kd: kdOf(p.player) })).filter(x => x.kd != null);
       if (kds.length) { const t = by(kds, x => x.kd)[0]; pa.push(award("🎯", "Best K/D (starters)", pl(t.p), t.kd.toFixed(2))); }
       players = `<h3 class="pm">Players</h3><ul class="awards">${pa.join("")}</ul>`;
-      // Lineup efficiency: starters' total vs the best 4 of the 6 on the roster.
-      const effRows = D.lineups.map(l => { const sc = [...l.starters, ...(l.bench || [])].map(p => p.score).filter(v => typeof v === "number").sort((a, b) => b - a);
-        const best = sc.slice(0, 4).reduce((a, b) => a + b, 0), mine = rows.find(r => r.owner === l.teamId);
-        const got = mine && typeof mine.points === "number" ? mine.points : l.starters.reduce((a, p) => a + (p.score || 0), 0);
-        return { id: l.teamId, got, best, left: Math.max(0, best - got), pct: best ? got / best * 100 : null }; }).sort((a, b) => b.pct - a.pct);
-      eff = `<h3 class="pm">Lineup efficiency</h3><table class="eff"><thead><tr><th>Team</th><th class="num">Score</th><th class="num">Best 4</th><th class="num">Left</th><th class="num">Eff</th></tr></thead><tbody>${effRows.map(r =>
-        `<tr><td><a class="tcell" href="#${esc(r.id)}">${cr(r.id)}${tn(r.id)}</a></td><td class="num">${pts(r.got)}</td><td class="num">${pts(r.best)}</td><td class="num">${pts(r.left)}</td><td class="num"><b>${r.pct == null ? "—" : r.pct.toFixed(1) + "%"}</b></td></tr>`).join("")}</tbody></table>
-        <p class="fine">Best 4 is the highest-scoring 4 of each team's 6 players; Left is what the bench would have added.</p>`;
     }
     const games = pairs.map(p => { const side = r => `<span class="r">${cr(r.owner)}${tn(r.owner)}${r.result ? ` <span class="res ${r.result.toLowerCase()}">${word[r.result] || ""}</span>` : ""}</span><span class="s">${pts(r.points)}</span>`;
       return `<a class="mini" href="#${esc(p.a.owner)}">${side(p.a)}${side(p.b)}<span class="mg">Margin ${pts(p.margin)}</span></a>`; }).join("");
@@ -994,7 +1007,7 @@
       <p class="sub">${esc(periodName(pid))}${fin ? "" : " · live, updates as scores come in"}</p>
       <div class="weeks" role="tablist">${weeks.map(w => `<button type="button" data-week="${w}" aria-pressed="${w === wk}">Wk ${w}</button>`).join("")}</div>
       <h3 class="pm">Awards</h3><ul class="awards">${aw.join("")}</ul>${players}
-      <h3 class="pm">Results</h3>${games}${eff}
+      <h3 class="pm">Results</h3>${games}${gradesView(pid, fin)}
       <p class="fine">${fin ? "Final results from Standings 2.0." : "Provisional: results can change until Standings 2.0 marks the week Final."}</p></section>`;
   }
 

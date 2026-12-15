@@ -13,7 +13,8 @@
  * names only), Season Setup A2:H24 (period name, event id, dates, tab, status), the current scoring tab
  * (named in Lineup Center A2), Transactions, Lineup Submissions A and F (owner + save time, never the picks), the optional Player Status tab
  * (commissioner's roster notes), List2.0 B:C (player season averages, only for the estimates in Estimates.gs), Standings 2.0 M:T unrounded (all-play, AllPlay.gs), and Draft rows 26–32
- * (owner header + picks by round; added 2026-12-14 for the draft recap).
+ * (owner header + picks by round; added 2026-12-14 for the draft recap). Grades.gs adds weekly manager grades (for fun) from
+ * Final weeks: scoring-tab summaries, Transactions and processed Trade Proposals rows (all already public).
  * Never read: Commissioner Waivers, Private Lineups, Roster Log, Copy of
  * average2.0, owner emails, waiver responses, Commissioner Desk.
  *
@@ -102,6 +103,8 @@ function buildRaw() {
       standingsHead: standingsHead,
       standings: standings,
       estimates: estimates,
+      // Weekly manager grades (Grades.gs): for fun, Final weeks only, finished values kept in Script Properties.
+      grades: (function () { try { return gradesFeed_(ss, standings); } catch (e) { console.error('grades: ' + e); return null; } })(),
       allPlay: allPlay,
       // List2.0 U:Z: Player | Role | Role source | Pro/AM (the AM column is found by its header on the site).
       roleHead: read('List2.0', 1, 21, 1, 6)[0] || [],
