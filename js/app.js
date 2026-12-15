@@ -2004,7 +2004,7 @@
   }
   // Seasonal look on/off (kept on this device). Off also stops the snow.
   (function () {
-    const on = () => localStorage.getItem("fgbf-season") === "on";
+    const on = () => { try { return localStorage.getItem("fgbf-season") !== "off"; } catch (_) { return true; } };
     try { if (!on()) document.body.classList.remove("xmas"); } catch (e) {}
     document.addEventListener("click", e => { const b = e.target.closest("#seasonbtn"); if (!b) return;
       try { localStorage.setItem("fgbf-season", on() ? "off" : "on"); } catch (x) {}
