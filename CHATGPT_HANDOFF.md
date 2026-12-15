@@ -229,7 +229,7 @@ off Jekyll). Plain HTML, CSS and JavaScript, no framework, no tracking, no third
 
 ### 3.3 Pages (hash routes)
 
-The five main links sit at the bottom on phones and at the top from 760px. The title links Home. League uses one section selector including Power Rankings and Playoff Odds. Matchup uses a team selector showing each opponent. Dark is the default. Seasonal decorations are opt-in via the footer. Lij is the fourth 2024 playoff qualifier (4.4 semifinal vs AR).
+The five main links sit at the bottom on phones and at the top from 760px. The title links Home. League uses one section selector including Power Rankings and Playoff Odds. Matchup uses a team selector showing each opponent. Dark is the default. Holiday backgrounds and decorations turn on automatically during configured holidays over the dark base. Preserve this default for future holidays. Respect the footer opt-out. Christmas ends January 2, 2027 at 12 AM ET. Lij is the fourth 2024 playoff qualifier (4.4 semifinal vs AR).
 
 - **Home** `#home`: My Team dashboard (owner picked once, `localStorage` `fgbf-myteam`), matchups, lock countdown, alerts.
 - **Matchup** `#<teamid>`: Sleeper-style head-to-head, starters and bench, live totals, Provisional/Final badge, estimates box.
