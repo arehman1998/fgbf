@@ -1,6 +1,6 @@
 # FGBF 2027: technical handoff for ChatGPT
 
-Last updated: **December 15, 2026** (responsive navigation). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
+Last updated: **December 15, 2026** (feed startup and compact stats). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
 
 This file is the single starting point for an assistant (ChatGPT or another AI) that helps the commissioner with
 FGBF 2027, the eight-owner Call of Duty League fantasy league. Read it fully before you touch the workbook, the
@@ -198,7 +198,7 @@ off Jekyll). Plain HTML, CSS and JavaScript, no framework, no tracking, no third
 
 ### 3.1 Data flow
 
-1. `js/adapter.js` shows the last live copy from `localStorage` (`fgbf-last-live`) or `data/sample.json` at once.
+1. `js/adapter.js` starts the feed and static requests before the renderer loads. Only a recent live copy under three hours old may display while loading. `data/sample.json` is for explicit offline previews only. Failed first loads retry after five seconds.
 2. It fetches the feed (`feedUrl`) twice: a plain GET (instant kept copy), then `?fresh=1` in the background.
 3. `js/feedmap.js` turns the raw sheet ranges into one normalized object (teams, matchups, lineups, schedule, …).
    Since feed schema 2 (Dec 10), **all mapping lives on the site**, so most site changes need no script redeploy.
@@ -229,7 +229,7 @@ off Jekyll). Plain HTML, CSS and JavaScript, no framework, no tracking, no third
 
 ### 3.3 Pages (hash routes)
 
-The five main links sit at the bottom on phones and at the top from 760px. The title links Home. League uses one section selector including Power Rankings and Playoff Odds. Matchup uses a team selector showing each opponent. Dark is the default. Holiday backgrounds and decorations turn on automatically during configured holidays over the dark base. Preserve this default for future holidays. Respect the footer opt-out. Christmas ends January 2, 2027 at 12 AM ET. Lij is the fourth 2024 playoff qualifier (4.4 semifinal vs AR).
+Matchup scoring help is expandable. Stats filters start collapsed below 900px. The five main links sit at the bottom on phones and at the top from 760px. The title links Home. League uses one section selector including Power Rankings and Playoff Odds. Matchup uses a team selector showing each opponent. Dark is the default. Holiday backgrounds and decorations turn on automatically during configured holidays over the dark base. Preserve this default for future holidays. Respect the footer opt-out. Christmas ends January 2, 2027 at 12 AM ET. Lij is the fourth 2024 playoff qualifier (4.4 semifinal vs AR).
 
 - **Home** `#home`: My Team dashboard (owner picked once, `localStorage` `fgbf-myteam`), matchups, lock countdown, alerts.
 - **Matchup** `#<teamid>`: Sleeper-style head-to-head, starters and bench, live totals, Provisional/Final badge, estimates box.
