@@ -309,8 +309,10 @@
       h += `<section class="board sl" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${phaseBadge(m.status)}</div>
         <div class="mhs">${half(t, mine, pa, pb, "l")}<span class="vs">VS</span>${half(opp, theirs, pb, pa, "r")}</div>
         ${live ? `<p class="estline">${estTag} Projected: ${marginText(ea, t, opp)}${ea.frozen ? " · set at lock" : ""}</p>` : ""}
+        ${same ? '<p class="fine">Decided on unrounded score.</p>' : ""}
+        <details class="score-help"><summary>ⓘ How scoring works</summary>
         ${ROUND_NOTE}
-        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie." : "Final result.") : `${preEvent() ? "The event hasn't started; scores show once each pro team plays." : "Live totals, not a result."}${live ? " Win % and “proj” are estimates based on each side's 4 starters' season averages." : ""}${preEvent() ? "" : " Gold scores still have a series to play."}`}${same ? " Decided on unrounded score." : ""}</p>
+        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie." : "Final result.") : `${preEvent() ? "The event hasn't started; scores show once each pro team plays." : "Live totals, not a result."}${live ? " Win % and “proj” are estimates based on each side's 4 starters' season averages." : ""}${preEvent() ? "" : " Gold scores still have a series to play."}`}</p></details>
         <button type="button" class="sharebtn" data-share="${esc(t.id)}">Share matchup card</button></section>`;
     }
     if (opp) h += h2hView(t, opp);
@@ -366,6 +368,10 @@
   // A display aggregate only; nothing official is scored here.
   const last5 = p => (p.series || []).filter(x => x.periodId && typeof x.score === "number").slice(-5);
   const last5Avg = p => { const s = last5(p); return s.length ? s.reduce((t, x) => t + x.score, 0) / s.length : null; };
+  let filtersOpen = matchMedia("(min-width:900px)").matches;
+  document.addEventListener("toggle", e => {
+    if (e.target.id === "stats-filters" && e.target.isConnected) filtersOpen = e.target.open;
+  }, true);
   function statsView() {
     $("#picker").innerHTML = "";
     const owner = name => { const l = D.lineups.find(l => [...l.starters, ...(l.bench || [])].some(p => p.player.toLowerCase() === name.toLowerCase()));
@@ -400,8 +406,10 @@
         ${wk ? (isCur ? `<span class="savg"><b class="${wkScore(p) == null ? "dim" : ""}">${wkScore(p) != null ? pts(wkScore(p)) : luScore(p.player) ? pscoreHtml(luScore(p.player)) : "—"}</b><span>Wk ${wk.week}</span></span>`
           : `<span class="savg"><b class="dim">${wkSer(p).length ? wkSer(p).length + "×" : "—"}</b><span>${wkSer(p).length ? "series" : "no games"}</span></span>`)
           : statSort === "last5" ? `<span class="savg"><b>${last5Avg(p) == null ? "—" : pts(last5Avg(p))}</b><span>${last5(p).length && last5(p).length < 5 ? "avg of " + last5(p).length : "L5 avg"}</span></span>` : `<span class="savg"><b>${pts(p.avg)}</b><span>avg</span></span>`}</button>`; }).join("");
-    return `<section aria-labelledby="stt"><div class="mhead"><h2 id="stt">Stats</h2><span class="sub">Season averages</span></div>
-      <p class="fine top">Each player's average fantasy points per series this season. It updates after each day's matches. Tap a player for splits, every series and how they scored this period.</p>${AVG_NOTE}
+    return `<section aria-labelledby="stt"><div class="mhead"><h2 id="stt">Stats</h2><span class="sub">${wk ? "Week " + esc(wk.week) : "Season averages"}</span></div>
+      <details class="score-help"><summary>ⓘ About player stats</summary>
+      <p class="fine top">Each player's average fantasy points per series this season. It updates after each day's matches. Tap a player for splits, every series and how they scored this period.</p>${AVG_NOTE}</details>
+      <details id="stats-filters"${filtersOpen ? " open" : ""}><summary>Filters &amp; sort <span>${[statTeam, ({fa:"Available",ros:"Rostered",watch:"Watchlist"})[statAvail], ({pro:"Pro",am:"Pro-Am"})[statKind], ({avg:wk ? "Week " + wk.week : "Avg",win:"Win",loss:"Loss",last5:"Last 5"})[statSort]].filter(Boolean).map(esc).join(" · ")}</span></summary>
       <div class="sctl"><label class="wsel">Week <select id="st-week"><option value="">Season average</option>${wkList.map(w =>
           `<option value="${w.week}"${String(w.week) === String(statWeek) ? " selected" : ""}>Wk ${w.week} · ${esc(periodName(w.periodId))}${w.periodId === D.period.id ? ` (${phaseWord()})` : ""}</option>`).join("")}</select></label>
         <details class="tpick"><summary>${statTeam ? proBadge(statTeam, logoOf(statTeam)) + `<span>${esc(statTeam)}</span>` : `<span class="pro all" aria-hidden="true">ALL</span><span>All pro teams</span>`}<span class="car" aria-hidden="true">▾</span></summary>
@@ -412,7 +420,7 @@
         <div class="seg" role="group" aria-label="Pro or Pro-Am">${[["", "All"], ["pro", "Pro"], ["am", "Pro-Am"]].map(([k, l]) =>
           `<button type="button" data-skind="${k}" aria-pressed="${k === statKind}">${l}</button>`).join("")}</div>
         <div class="seg" role="group" aria-label="Sort by">${[["avg", wk ? "Wk " + wk.week : "Avg"], ["win", "Win"], ["loss", "Loss"], ["last5", "Last 5"]].map(([k, l]) =>
-          `<button type="button" data-sort="${k}" aria-pressed="${k === statSort}">${l}</button>`).join("")}</div></div>
+          `<button type="button" data-sort="${k}" aria-pressed="${k === statSort}">${l}</button>`).join("")}</div></div></details>
       <p class="fine scount">${!wk && statSort === "last5" ? "Sorted by average points over each player's last 5 series (fewer if they've played fewer). " : ""}${wk ? `Week ${wk.week} · ${esc(periodName(wk.periodId))}: ${isCur ? (preEvent() ? "not started yet, no scores. " : "this week's " + phaseWord() + " score. ") : "each series' points, sorted by best series. "}` : ""}${list.length} player${list.length === 1 ? "" : "s"}${statAvail === "fa" ? " not on any roster" : statAvail === "watch" ? " on your watchlist (this device only)" : ""}</p>${statAvail === "fa" ? phaseLine() : ""}
       ${list.length ? `<div class="slist">${rows}</div>` : `<p class="empty">${statAvail === "watch" && !watchList().length ? "Your watchlist is empty. Open a player and tap ☆ Watch; the list stays on this device only." : D.stats.length ? "No players match these filters." : "No stats yet."}</p>`}</section>`;
   }
@@ -2005,7 +2013,8 @@
   // Seasonal look on/off (kept on this device). Off also stops the snow.
   (function () {
     const on = () => { try { return localStorage.getItem("fgbf-season") !== "off"; } catch (_) { return true; } };
-    try { if (!on()) document.body.classList.remove("xmas"); } catch (e) {}
+    const theme = C.christmas;
+    document.body.classList.toggle("xmas", on() && !!(theme && theme.on && (!theme.until || Date.now() < Date.parse(theme.until))));
     document.addEventListener("click", e => { const b = e.target.closest("#seasonbtn"); if (!b) return;
       try { localStorage.setItem("fgbf-season", on() ? "off" : "on"); } catch (x) {}
       const c = C.christmas; document.body.classList.toggle("xmas", on() && !!(c && c.on && (!c.until || Date.now() < Date.parse(c.until))));
@@ -2064,45 +2073,43 @@
     } catch (err) {
       if (inflight !== me || me.ctl.signal.aborted) return;
       console.warn("Live feed failed", err);
-      if (!D) showFallback("Scores temporarily unavailable.");
+      if (!D) {
+        $("#view").innerHTML = '<section class="down"><h2>Live scores unavailable</h2><p>Retrying automatically. Tap the update time to try again.</p></section>';
+        $("#updated").textContent = "Retry live scores";
+        $("#updated").classList.remove("loading");
+        if (!retried) { retried = true; setTimeout(() => { if (!D && !inflight) pull(false); }, 5000); }
+      }
       else if (!got) setNote(`<b>Scores temporarily unavailable.</b> Showing scores as of ${esc(etTime(D.updatedAt))}. Retrying automatically. <span class="why">(${esc(err.message || err)})</span>`);
     } finally { if (inflight === me) { inflight = null; setBusy(false); } }
   }
 
-  // No flash of old scores (2026-12-14 review). A copy this browser saved in the last few hours is drawn at once, labelled
-  // "Saved copy" until the live feed answers. With no recent copy, the page shows a loading placeholder and waits for the
-  // feed; the older copy (or the bundled snapshot) is drawn only if the feed fails or is still silent after 15 seconds.
-  const SAVED_OK_MS = 3 * 3600e3;
-  const savedNote = d => `<b>Saved copy</b> from ${esc(etTime(d.updatedAt))}. Checking for newer scores…`;
-  let fallback = null;
-  function showFallback(why) {
-    if (D || !fallback) return;
-    fallback.then(d => { if (D || !d) return; lastJson = JSON.stringify({ ...d, builtAt: null }); show(d);
-      setNote(`<b>${why}</b> Saved ${esc(etTime(d.updatedAt))} · Retrying.`); })
-      .catch(() => { if (!D) $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>Please check back shortly.</p></section>`; });
-  }
+  // Bundled sample data is only for explicitly configured offline previews.
+  let retried = false;
   function start() {
-    let cached = null;
-    try { cached = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
-    if (cached && !cached.teams) cached = null;
-    const age = cached ? Date.now() - Date.parse(cached.builtAt || cached.updatedAt) : Infinity;
-    fallback = cached ? Promise.resolve(cached) : window.FGBF_ADAPTER.load({ ...C, feedUrl: "" });
-    if (!C.feedUrl || age < SAVED_OK_MS) {
-      fallback.then(d => {
-        if (lastJson) return; // the live feed already answered
-        lastJson = JSON.stringify({ ...d, builtAt: null }); show(d);
-        if (!C.feedUrl) setNote(`<b>Snapshot, not live.</b> Scores are frozen as of ${esc(etTime(d.updatedAt))}.`);
-        else setNote(savedNote(d), "saved");
-      }).catch(err => {
-        console.warn(err);
-        if (!D) $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>Please check back shortly.</p></section>`;
-      });
-    } else {
+    if (!C.feedUrl) {
+      window.FGBF_ADAPTER.load(C).then(d => {
+        show(d);
+        setNote(`<b>Snapshot, not live.</b> Scores are frozen as of ${esc(etTime(d.updatedAt))}.`);
+      }).catch(() => { $("#view").textContent = "Snapshot unavailable."; });
+      return;
+    }
+    try {
+      const cached = JSON.parse(localStorage.getItem(KEY) || "null");
+      const age = cached ? Date.now() - Date.parse(cached.builtAt || cached.updatedAt) : Infinity;
+      if (cached && cached.live && cached.teams && age >= 0 && age < 3 * 3600e3) {
+        show(cached);
+        lastJson = JSON.stringify({ ...cached, builtAt: null });
+        setNote(`<b>Saved copy</b> from ${esc(etTime(cached.updatedAt))}. Checking for newer scores…`, "saved");
+      }
+    } catch (e) { console.warn("Saved scores unavailable"); }
+    if (!D) {
       $("#updated").textContent = "Loading latest scores"; $("#updated").classList.add("loading");
       $("#view").innerHTML = `<section class="skel" aria-busy="true" aria-label="Loading latest scores"><div class="sk w60"></div><div class="sk big"></div><div class="sk w80"></div><div class="sk big"></div><p>Loading the latest scores…</p></section>`;
-      setTimeout(() => showFallback("Live scores are slow to load."), 15000);
+      setTimeout(() => {
+        const msg = $("#view .skel p");
+        if (!D && msg) msg.textContent = "Still waiting for live scores…";
+      }, 5000);
     }
-    if (!C.feedUrl) return;
     pull(true);
     setInterval(() => pull(false), Math.max(30, C.refreshSeconds || 60) * 1000);
     // Back from the Home Screen / another app: check right away (iOS often resumes the page instead of reloading it).
