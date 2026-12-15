@@ -124,6 +124,8 @@ function auditPeriod_(periods, w, stats, dryRun) {
   });
   SpreadsheetApp.flush();
   st2.getRange(first, 19).setValue('Final');
+  SpreadsheetApp.flush();
+  gradeAfterFinal_(ss, pid);   // Grades.gs: weekly manager grades (for fun), before the handoff repoints Lineup Center
   auditHandoff_(ss, periods, pid);
   SpreadsheetApp.flush();
   try { r.league = rankLeague_(ss); } catch (e) { console.error(e); }   // Standings.gs: League table in Rank order
