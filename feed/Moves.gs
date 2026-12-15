@@ -257,7 +257,17 @@ function freeAgentPlan_(ctx, team, add, drop, until, id) {
   }
   function put(sh, r, c, value) {
     var cell = sh.getRange(r,c);
-    if (cell.getFormula() || !cell.canEdit() || cell.isPartOfMerge()) throw Error('Check ' + sh.getName() + ' ' + cell.getA1Notation());
+    var label = sh.getName() + '!' + cell.getA1Notation();
+    if (cell.getFormula()) throw Error(label + ' contains a formula');
+    if (!cell.canEdit()) throw Error(label + ' is not editable by the executing account');
+    if (cell.isPartOfMerge()) {
+      var block = cell.getMergedRanges()[0];
+      if (!block || block.getRow() !== r || block.getColumn() !== c || block.getNumRows() !== 1 ||
+          ROSTER_TABS.indexOf(sh.getName()) < 0 || ROSTER_COLS.indexOf(c) < 0 || block.getNumColumns() > 3)
+        throw Error(label + ' has an unsupported merge');
+      if (!block.canEdit()) throw Error(label + ' merged range is not editable');
+      console.log(label + ' is the editable anchor of ' + block.getA1Notation());
+    }
     requests.push({updateCells:{start:{sheetId:sh.getSheetId(),rowIndex:r-1,columnIndex:c-1},
       rows:[row([value])],fields:'userEnteredValue'}});
   }
