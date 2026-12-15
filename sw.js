@@ -1,10 +1,10 @@
 // FGBF service worker: makes the site installable and opens offline.
 // It never serves stale scores: the live feed (another origin) is not touched, and
 // pages, code and data are network-first, falling back to the last copy only when offline.
-const VERSION = "202612150810";
+const VERSION = "202612150825";
 const CACHE = "fgbf-" + VERSION;
 const SHELL = ["./", "index.html", "css/site.css", "js/config.js", "js/feedmap.js", "js/flags.js", "js/adapter.js", "js/app.js",
-  "data/sample.json", "data/static.json", "manifest.webmanifest", "icons/icon-192.png"];
+  "data/static.json", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
