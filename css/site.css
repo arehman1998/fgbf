@@ -965,3 +965,11 @@ details.pastst tr.in td{background:light-dark(#eef8f0,#13261a)}
 @media (prefers-reduced-motion:reduce){.pst.now::before{animation:none}}
 .prog .projrow{border:1.5px dashed light-dark(#a58ad8,#6e5aa3);background:light-dark(#fbf9ff,#141320);border-radius:12px;padding:10px;margin-top:12px}
 .chg{font-weight:700;font-size:.9em}.chg.up{color:var(--fin)}.chg.dn{color:light-dark(#a31919,#ff8a8a)}
+
+/* All-play (League > All-play): not official, dashed box like the estimates. */
+.apbox .apspan{margin:2px 0 6px;font-size:12px}
+.aptab td.num .sub{display:block;font-size:10.5px;margin:0}
+.aptab th.num,.aptab td.num{padding-left:4px;padding-right:4px}
+.luck{font-weight:700}.luck.up{color:light-dark(#15803d,#4ade80)}.luck.dn{color:light-dark(#b91c1c,#f87171)}
+.pol.apw li{grid-template-columns:28px minmax(0,1fr) auto}
+.pol.apw .opct b{font:700 16px/1 "Barlow Condensed",sans-serif}
