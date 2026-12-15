@@ -130,10 +130,10 @@ function buildRaw() {
       // "Player Status" tab (Player | Status | Note | Updated). The site flags rostered players from these.
       transfers: cachedTransfers_(),
       playerStatus: read('Player Status', 2, 1, 199, 4),
-      // Waivers list (Rosters col U, typed by the commissioner): players on waivers right now. Names only.
+      // Waivers list (Rosters 2.0 col U, maintained by Moves): players on waivers right now. Names only.
       // Draft board (Draft tab rows 26–32: owner header row + one row per round, names only). History page draft recap.
       draft: read('Draft', 26, 1, 7, 20),
-      waivers: read('Rosters', 2, 21, 199, 1).map(function (r) { return r[0]; }).filter(String),
+      waivers: read('Rosters 2.0', 2, 21, 199, 1).map(function (r) { return r[0]; }).filter(String),
       updatedAt: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"),
       // When this copy was read from the sheet (the site uses it to decide whether to ask for a fresher one).
       builtAt: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX")
