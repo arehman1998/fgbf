@@ -1,6 +1,6 @@
 # FGBF 2027: technical handoff for ChatGPT
 
-Last updated: **December 15, 2026** (free agency patch, deployment pending). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
+Last updated: **December 15, 2026** (early season archive). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
 
 This file is the single starting point for an assistant (ChatGPT or another AI) that helps the commissioner with
 FGBF 2027, the eight-owner Call of Duty League fantasy league. Read it fully before you touch the workbook, the
@@ -221,7 +221,7 @@ off Jekyll). Plain HTML, CSS and JavaScript, no framework, no tracking, no third
 | [`manifest.webmanifest`](manifest.webmanifest), [`icons/`](icons/) | PWA name, icons, colours |
 | [`data/sample.json`](data/sample.json) | Frozen snapshot used when there is no feed |
 | [`data/static.json`](data/static.json) | Crest colours, periods, `proSchedule`, `bp` fallback, `eventPeriods`, `transfers`, `draft` |
-| [`data/history.json`](data/history.json) | FGBF 2024 and 2025 seasons (standings, every game, playoffs, title games, top weeks) |
+| [`data/history.json`](data/history.json) | 2020 DraftBuff championship only plus 2021, 2023, 2024 and 2025 seasons (standings, every game, playoffs, title games, top weeks) |
 | [`logos/pro/`](logos/pro/) | 16 pro-team logos (from Season Setup A29:B44 URLs, saved as files) |
 | [`logos/teams/`](logos/teams/) | Fantasy team logos (AR, Ilya, Shah) |
 | [`tools/bp_refresh.py`](tools/bp_refresh.py) | Refreshes `static.json` BP match + transfer fallback (run by hand) |
@@ -279,7 +279,7 @@ roster; B and D are typed values) and **Commissioner Waivers** (private, retired
 
 Past seasons (read-only, owner Ilya's Drive): FGBF 2024 `1km1pPaB4PIdaVdY80nSBl-neH5R_Vqd6H1xy6IoSp4U`,
 FGBF 2025 `1QQyM3pixKUl1jU80vN7H3M7QQKJ295KzWUlHZMg2ooY`, FGBF 2026 `11zesuDVgC2lrDOCqnYlpPyxJoMhYkHyuylqnlsL5xmU`
-(its Standings tab is an empty template). 2021 and 2023 workbooks exist but aren't used yet.
+(its Standings tab is an empty template). 2021 and 2023 were imported from Standings and the 19 scoring tabs per season. For 2021, Han = Roho. For 2023, GLAM = Ilya. Use Standings for team results and m5 for both finals.
 
 ### 4.2 Protected ranges
 
@@ -482,7 +482,7 @@ Unfinished / open
   site-side `startSit()` ranking in `app.js` is forecast logic that should move to the feed.
 - Fantasy team names/logos exist only for AR (ClaudAR), Ilya (GLAM) and Shah (logo only).
 - Roles unknown for a few players (IconZ, Nate, Manny, Ruper, Prodahh).
-- Hall of Fame: champions of 2024/2025 inferred from playoff finals (needs commissioner confirmation); 2021/2023 not added.
+- Hall of Fame: champions of 2024/2025 inferred from playoff finals (needs commissioner confirmation); 2021 AR and 2023 Ilya verified from finals. The commissioner confirmed Ilya’s 2020 DraftBuff title. Keep titleOnly seasons out of match totals and percentages.
 - Old Google waiver form still accepting responses (unconfirmed).
 
 Known issues / limits

@@ -1,5 +1,5 @@
 {
- "_note": "Past FGBF seasons copied from each season's workbook Standings tab (2026-12-14): regular-season standings, every weekly matchup and the playoff rounds, as the sheet shows them. Regular-season W-L and points for were checked against each sheet's own totals (all match). Champion/runner-up/third = the playoff Final round winners. Nothing here is calculated by the site. Title-game lineups and top player weeks (2026-12-15) come from each season's scoring tabs.",
+ "_note": "2021, 2023, 2024 and 2025 game results and regular season totals come from each workbook’s Standings tab. Title lineups and starter weeks of 115+ use the scoring tabs. Han is Roho and GLAM is Ilya. For team results Standings takes precedence over 2021 sw1.2 (Ilya 310.57 vs 310.65) and 2023 2.2 (Fred 271.31 vs 271.32). The 2020 DraftBuff title is commissioner-confirmed, with no game records.",
  "_format": {
   "seasons": "{ year, champion, runnerUp, third, prize, standings: [{ owner, seed, w, l, pf, pa, playoff }], games: [{ week | round, event, a, b, aPts, bPts, winner }] }",
   "records": "optional extra all-time records the commissioner states: { label, value, owner, season, week, note }",
@@ -917,7 +917,7 @@
      "owner": "Ilya",
      "week": 12,
      "tab": "M2",
-     "score": 121.0
+     "score": 121
     },
     {
      "player": "Deceives",
@@ -1168,7 +1168,7 @@
      "event": "1.4",
      "a": "Lij",
      "b": "Shah",
-     "aPts": 282.0,
+     "aPts": 282,
      "bPts": 253.1,
      "winner": "Lij"
     },
@@ -1927,6 +1927,1736 @@
      "score": 115.55
     }
    ]
+  },
+  {
+   "year": 2023,
+   "champion": "Ilya",
+   "runnerUp": "Lij",
+   "third": "Shah",
+   "workbook": "FGBF 2023",
+   "standings": [
+    {
+     "owner": "Shah",
+     "w": 13,
+     "l": 4,
+     "pf": 5388.02,
+     "pa": 5108.57,
+     "seed": 1,
+     "playoff": true
+    },
+    {
+     "owner": "Lij",
+     "w": 11,
+     "l": 6,
+     "pf": 5454.9,
+     "pa": 5050.6,
+     "seed": 2,
+     "playoff": true
+    },
+    {
+     "owner": "Fred",
+     "w": 10,
+     "l": 7,
+     "pf": 4975.47,
+     "pa": 4991.23,
+     "seed": 3,
+     "playoff": true
+    },
+    {
+     "owner": "Ilya",
+     "w": 8,
+     "l": 9,
+     "pf": 5136.81,
+     "pa": 5069.88,
+     "seed": 4,
+     "playoff": true
+    },
+    {
+     "owner": "AR",
+     "w": 8,
+     "l": 9,
+     "pf": 5109.15,
+     "pa": 4988.98,
+     "seed": 5,
+     "playoff": false
+    },
+    {
+     "owner": "Tan",
+     "w": 8,
+     "l": 9,
+     "pf": 5030.52,
+     "pa": 5040.25,
+     "seed": 6,
+     "playoff": false
+    },
+    {
+     "owner": "Roho",
+     "w": 5,
+     "l": 12,
+     "pf": 4975.85,
+     "pa": 5204.03,
+     "seed": 7,
+     "playoff": false
+    },
+    {
+     "owner": "Huq",
+     "w": 5,
+     "l": 12,
+     "pf": 4768.9,
+     "pa": 5386.08,
+     "seed": 8,
+     "playoff": false
+    }
+   ],
+   "games": [
+    {
+     "week": 1,
+     "event": "1.1",
+     "a": "Ilya",
+     "b": "Lij",
+     "aPts": 266.55,
+     "bPts": 313.34,
+     "winner": "Lij"
+    },
+    {
+     "week": 1,
+     "event": "1.1",
+     "a": "Shah",
+     "b": "Tan",
+     "aPts": 327.28,
+     "bPts": 309.05,
+     "winner": "Shah"
+    },
+    {
+     "week": 1,
+     "event": "1.1",
+     "a": "AR",
+     "b": "Roho",
+     "aPts": 258.23,
+     "bPts": 281.94,
+     "winner": "Roho"
+    },
+    {
+     "week": 1,
+     "event": "1.1",
+     "a": "Fred",
+     "b": "Huq",
+     "aPts": 303.63,
+     "bPts": 295.79,
+     "winner": "Fred"
+    },
+    {
+     "week": 2,
+     "event": "1.2",
+     "a": "Ilya",
+     "b": "Huq",
+     "aPts": 316.47,
+     "bPts": 287.1,
+     "winner": "Ilya"
+    },
+    {
+     "week": 2,
+     "event": "1.2",
+     "a": "Fred",
+     "b": "Lij",
+     "aPts": 267.52,
+     "bPts": 301.2,
+     "winner": "Lij"
+    },
+    {
+     "week": 2,
+     "event": "1.2",
+     "a": "Tan",
+     "b": "AR",
+     "aPts": 256.57,
+     "bPts": 277.31,
+     "winner": "AR"
+    },
+    {
+     "week": 2,
+     "event": "1.2",
+     "a": "Shah",
+     "b": "Roho",
+     "aPts": 362.45,
+     "bPts": 336.13,
+     "winner": "Shah"
+    },
+    {
+     "week": 3,
+     "event": "Major 1",
+     "a": "Ilya",
+     "b": "Fred",
+     "aPts": 306.25,
+     "bPts": 313.21,
+     "winner": "Fred"
+    },
+    {
+     "week": 3,
+     "event": "Major 1",
+     "a": "Lij",
+     "b": "Huq",
+     "aPts": 330.03,
+     "bPts": 272.68,
+     "winner": "Lij"
+    },
+    {
+     "week": 3,
+     "event": "Major 1",
+     "a": "AR",
+     "b": "Shah",
+     "aPts": 297.39,
+     "bPts": 300.13,
+     "winner": "Shah"
+    },
+    {
+     "week": 3,
+     "event": "Major 1",
+     "a": "Roho",
+     "b": "Tan",
+     "aPts": 274.44,
+     "bPts": 332.94,
+     "winner": "Tan"
+    },
+    {
+     "week": 4,
+     "event": "2.1",
+     "a": "Ilya",
+     "b": "Roho",
+     "aPts": 302.44,
+     "bPts": 299.07,
+     "winner": "Ilya"
+    },
+    {
+     "week": 4,
+     "event": "2.1",
+     "a": "AR",
+     "b": "Lij",
+     "aPts": 285.21,
+     "bPts": 306.06,
+     "winner": "Lij"
+    },
+    {
+     "week": 4,
+     "event": "2.1",
+     "a": "Tan",
+     "b": "Fred",
+     "aPts": 283.26,
+     "bPts": 280.52,
+     "winner": "Tan"
+    },
+    {
+     "week": 4,
+     "event": "2.1",
+     "a": "Shah",
+     "b": "Huq",
+     "aPts": 350.92,
+     "bPts": 256.72,
+     "winner": "Shah"
+    },
+    {
+     "week": 5,
+     "event": "2.2",
+     "a": "Ilya",
+     "b": "AR",
+     "aPts": 303.86,
+     "bPts": 297.6,
+     "winner": "Ilya"
+    },
+    {
+     "week": 5,
+     "event": "2.2",
+     "a": "Lij",
+     "b": "Shah",
+     "aPts": 297.01,
+     "bPts": 315.82,
+     "winner": "Shah"
+    },
+    {
+     "week": 5,
+     "event": "2.2",
+     "a": "Roho",
+     "b": "Fred",
+     "aPts": 258.22,
+     "bPts": 271.31,
+     "winner": "Fred"
+    },
+    {
+     "week": 5,
+     "event": "2.2",
+     "a": "Huq",
+     "b": "Tan",
+     "aPts": 328.94,
+     "bPts": 299.13,
+     "winner": "Huq"
+    },
+    {
+     "week": 6,
+     "event": "2.3",
+     "a": "Ilya",
+     "b": "Shah",
+     "aPts": 253.26,
+     "bPts": 299.44,
+     "winner": "Shah"
+    },
+    {
+     "week": 6,
+     "event": "2.3",
+     "a": "Lij",
+     "b": "Tan",
+     "aPts": 326.16,
+     "bPts": 286.98,
+     "winner": "Lij"
+    },
+    {
+     "week": 6,
+     "event": "2.3",
+     "a": "AR",
+     "b": "Fred",
+     "aPts": 310.12,
+     "bPts": 290.08,
+     "winner": "AR"
+    },
+    {
+     "week": 6,
+     "event": "2.3",
+     "a": "Huq",
+     "b": "Roho",
+     "aPts": 278.36,
+     "bPts": 312.97,
+     "winner": "Roho"
+    },
+    {
+     "week": 7,
+     "event": "Major 2",
+     "a": "Ilya",
+     "b": "Tan",
+     "aPts": 295.53,
+     "bPts": 299.04,
+     "winner": "Tan"
+    },
+    {
+     "week": 7,
+     "event": "Major 2",
+     "a": "Lij",
+     "b": "Roho",
+     "aPts": 330.55,
+     "bPts": 282.93,
+     "winner": "Lij"
+    },
+    {
+     "week": 7,
+     "event": "Major 2",
+     "a": "AR",
+     "b": "Huq",
+     "aPts": 310.15,
+     "bPts": 313.18,
+     "winner": "Huq"
+    },
+    {
+     "week": 7,
+     "event": "Major 2",
+     "a": "Fred",
+     "b": "Shah",
+     "aPts": 272.86,
+     "bPts": 292.8,
+     "winner": "Shah"
+    },
+    {
+     "week": 8,
+     "event": "3.1",
+     "a": "Ilya",
+     "b": "Lij",
+     "aPts": 327.56,
+     "bPts": 323.57,
+     "winner": "Ilya"
+    },
+    {
+     "week": 8,
+     "event": "3.1",
+     "a": "Shah",
+     "b": "Tan",
+     "aPts": 316.17,
+     "bPts": 340.01,
+     "winner": "Tan"
+    },
+    {
+     "week": 8,
+     "event": "3.1",
+     "a": "AR",
+     "b": "Roho",
+     "aPts": 309.8,
+     "bPts": 244.69,
+     "winner": "AR"
+    },
+    {
+     "week": 8,
+     "event": "3.1",
+     "a": "Fred",
+     "b": "Huq",
+     "aPts": 322.05,
+     "bPts": 225.16,
+     "winner": "Fred"
+    },
+    {
+     "week": 9,
+     "event": "3.2",
+     "a": "Ilya",
+     "b": "Huq",
+     "aPts": 289.13,
+     "bPts": 213.63,
+     "winner": "Ilya"
+    },
+    {
+     "week": 9,
+     "event": "3.2",
+     "a": "Fred",
+     "b": "Lij",
+     "aPts": 297.73,
+     "bPts": 327.1,
+     "winner": "Lij"
+    },
+    {
+     "week": 9,
+     "event": "3.2",
+     "a": "Tan",
+     "b": "AR",
+     "aPts": 301.15,
+     "bPts": 259.27,
+     "winner": "Tan"
+    },
+    {
+     "week": 9,
+     "event": "3.2",
+     "a": "Shah",
+     "b": "Roho",
+     "aPts": 308.73,
+     "bPts": 302.26,
+     "winner": "Shah"
+    },
+    {
+     "week": 10,
+     "event": "3.3",
+     "a": "Ilya",
+     "b": "Fred",
+     "aPts": 282.88,
+     "bPts": 311.77,
+     "winner": "Fred"
+    },
+    {
+     "week": 10,
+     "event": "3.3",
+     "a": "Lij",
+     "b": "Huq",
+     "aPts": 384.25,
+     "bPts": 276.31,
+     "winner": "Lij"
+    },
+    {
+     "week": 10,
+     "event": "3.3",
+     "a": "AR",
+     "b": "Shah",
+     "aPts": 288.64,
+     "bPts": 290.41,
+     "winner": "Shah"
+    },
+    {
+     "week": 10,
+     "event": "3.3",
+     "a": "Roho",
+     "b": "Tan",
+     "aPts": 294.58,
+     "bPts": 290.48,
+     "winner": "Roho"
+    },
+    {
+     "week": 11,
+     "event": "Major 3",
+     "a": "Ilya",
+     "b": "Roho",
+     "aPts": 312.85,
+     "bPts": 260.81,
+     "winner": "Ilya"
+    },
+    {
+     "week": 11,
+     "event": "Major 3",
+     "a": "AR",
+     "b": "Lij",
+     "aPts": 318.64,
+     "bPts": 314.99,
+     "winner": "AR"
+    },
+    {
+     "week": 11,
+     "event": "Major 3",
+     "a": "Tan",
+     "b": "Fred",
+     "aPts": 298.05,
+     "bPts": 289.76,
+     "winner": "Tan"
+    },
+    {
+     "week": 11,
+     "event": "Major 3",
+     "a": "Shah",
+     "b": "Huq",
+     "aPts": 326.83,
+     "bPts": 290.08,
+     "winner": "Shah"
+    },
+    {
+     "week": 12,
+     "event": "4.1",
+     "a": "Ilya",
+     "b": "AR",
+     "aPts": 297.16,
+     "bPts": 339.02,
+     "winner": "AR"
+    },
+    {
+     "week": 12,
+     "event": "4.1",
+     "a": "Lij",
+     "b": "Shah",
+     "aPts": 355.67,
+     "bPts": 349.02,
+     "winner": "Lij"
+    },
+    {
+     "week": 12,
+     "event": "4.1",
+     "a": "Roho",
+     "b": "Fred",
+     "aPts": 384.82,
+     "bPts": 248.44,
+     "winner": "Roho"
+    },
+    {
+     "week": 12,
+     "event": "4.1",
+     "a": "Huq",
+     "b": "Tan",
+     "aPts": 280,
+     "bPts": 276.27,
+     "winner": "Huq"
+    },
+    {
+     "week": 13,
+     "event": "4.2",
+     "a": "Ilya",
+     "b": "Shah",
+     "aPts": 300.5,
+     "bPts": 261.55,
+     "winner": "Ilya"
+    },
+    {
+     "week": 13,
+     "event": "4.2",
+     "a": "Lij",
+     "b": "Tan",
+     "aPts": 327.9,
+     "bPts": 260.18,
+     "winner": "Lij"
+    },
+    {
+     "week": 13,
+     "event": "4.2",
+     "a": "AR",
+     "b": "Fred",
+     "aPts": 319.71,
+     "bPts": 334.24,
+     "winner": "Fred"
+    },
+    {
+     "week": 13,
+     "event": "4.2",
+     "a": "Huq",
+     "b": "Roho",
+     "aPts": 285.42,
+     "bPts": 265.24,
+     "winner": "Huq"
+    },
+    {
+     "week": 14,
+     "event": "4.3",
+     "a": "Ilya",
+     "b": "Tan",
+     "aPts": 322.93,
+     "bPts": 346.15,
+     "winner": "Tan"
+    },
+    {
+     "week": 14,
+     "event": "4.3",
+     "a": "Lij",
+     "b": "Roho",
+     "aPts": 313.52,
+     "bPts": 331.72,
+     "winner": "Roho"
+    },
+    {
+     "week": 14,
+     "event": "4.3",
+     "a": "AR",
+     "b": "Huq",
+     "aPts": 372.82,
+     "bPts": 304.22,
+     "winner": "AR"
+    },
+    {
+     "week": 14,
+     "event": "4.3",
+     "a": "Fred",
+     "b": "Shah",
+     "aPts": 327.04,
+     "bPts": 278.78,
+     "winner": "Fred"
+    },
+    {
+     "week": 15,
+     "event": "Major 4",
+     "a": "Ilya",
+     "b": "Lij",
+     "aPts": 320.64,
+     "bPts": 334.09,
+     "winner": "Lij"
+    },
+    {
+     "week": 15,
+     "event": "Major 4",
+     "a": "Shah",
+     "b": "Tan",
+     "aPts": 311.02,
+     "bPts": 271.77,
+     "winner": "Shah"
+    },
+    {
+     "week": 15,
+     "event": "Major 4",
+     "a": "AR",
+     "b": "Roho",
+     "aPts": 318.84,
+     "bPts": 253.81,
+     "winner": "AR"
+    },
+    {
+     "week": 15,
+     "event": "Major 4",
+     "a": "Fred",
+     "b": "Huq",
+     "aPts": 272.62,
+     "bPts": 272.4,
+     "winner": "Fred"
+    },
+    {
+     "week": 16,
+     "event": "5.1",
+     "a": "Ilya",
+     "b": "Huq",
+     "aPts": 356.11,
+     "bPts": 285.05,
+     "winner": "Ilya"
+    },
+    {
+     "week": 16,
+     "event": "5.1",
+     "a": "Fred",
+     "b": "Lij",
+     "aPts": 287.25,
+     "bPts": 272,
+     "winner": "Fred"
+    },
+    {
+     "week": 16,
+     "event": "5.1",
+     "a": "Tan",
+     "b": "AR",
+     "aPts": 261.51,
+     "bPts": 264.99,
+     "winner": "AR"
+    },
+    {
+     "week": 16,
+     "event": "5.1",
+     "a": "Shah",
+     "b": "Roho",
+     "aPts": 361.69,
+     "bPts": 328.77,
+     "winner": "Shah"
+    },
+    {
+     "week": 17,
+     "event": "5.2",
+     "a": "Ilya",
+     "b": "Fred",
+     "aPts": 282.69,
+     "bPts": 285.44,
+     "winner": "Fred"
+    },
+    {
+     "week": 17,
+     "event": "5.2",
+     "a": "Lij",
+     "b": "Huq",
+     "aPts": 297.46,
+     "bPts": 303.86,
+     "winner": "Huq"
+    },
+    {
+     "week": 17,
+     "event": "5.2",
+     "a": "AR",
+     "b": "Shah",
+     "aPts": 281.41,
+     "bPts": 334.98,
+     "winner": "Shah"
+    },
+    {
+     "week": 17,
+     "event": "5.2",
+     "a": "Roho",
+     "b": "Tan",
+     "aPts": 263.45,
+     "bPts": 317.98,
+     "winner": "Tan"
+    },
+    {
+     "round": "Semi",
+     "event": "5.3",
+     "a": "Shah",
+     "b": "Ilya",
+     "aPts": 291.28,
+     "bPts": 369.11,
+     "winner": "Ilya"
+    },
+    {
+     "round": "Semi",
+     "event": "5.3",
+     "a": "Lij",
+     "b": "Fred",
+     "aPts": 312.59,
+     "bPts": 214.36,
+     "winner": "Lij"
+    },
+    {
+     "round": "Semi",
+     "event": "5.3",
+     "a": "AR",
+     "b": "Huq",
+     "aPts": 313.95,
+     "bPts": 291.38,
+     "winner": "AR"
+    },
+    {
+     "round": "Semi",
+     "event": "5.3",
+     "a": "Tan",
+     "b": "Roho",
+     "aPts": 253.77,
+     "bPts": 342.06,
+     "winner": "Roho"
+    },
+    {
+     "round": "Finals",
+     "event": "Major 5",
+     "a": "Lij",
+     "b": "Ilya",
+     "aPts": 284.95,
+     "bPts": 285.2,
+     "winner": "Ilya"
+    },
+    {
+     "round": "Finals",
+     "event": "Major 5",
+     "a": "Shah",
+     "b": "Fred",
+     "aPts": 343.92,
+     "bPts": 319.73,
+     "winner": "Shah"
+    },
+    {
+     "round": "Finals",
+     "event": "Major 5",
+     "a": "AR",
+     "b": "Roho",
+     "aPts": 286.96,
+     "bPts": 269.35,
+     "winner": "AR"
+    },
+    {
+     "round": "Finals",
+     "event": "Major 5",
+     "a": "Tan",
+     "b": "Huq",
+     "aPts": 325.82,
+     "bPts": 294.36,
+     "winner": "Tan"
+    }
+   ],
+   "titleGame": {
+    "tab": "m5",
+    "round": "Finals",
+    "event": "Major 5",
+    "champion": {
+     "owner": "Ilya",
+     "total": 285.2,
+     "starters": [
+      {
+       "player": "Shotzzy",
+       "score": 52.68
+      },
+      {
+       "player": "Hydra",
+       "score": 103.44
+      },
+      {
+       "player": "Insight",
+       "score": 86.78
+      },
+      {
+       "player": "Ghosty",
+       "score": 42.31
+      }
+     ]
+    },
+    "runnerUp": {
+     "owner": "Lij",
+     "total": 284.95,
+     "starters": [
+      {
+       "player": "Pred",
+       "score": 46.03
+      },
+      {
+       "player": "Kenny",
+       "score": 82.13
+      },
+      {
+       "player": "Kismet",
+       "score": 92.95
+      },
+      {
+       "player": "Envoy",
+       "score": 63.83
+      }
+     ]
+    }
+   },
+   "topWeeks": [
+    {
+     "player": "Hydra",
+     "owner": "Ilya",
+     "round": "Semi",
+     "tab": "5.3",
+     "score": 127.24
+    },
+    {
+     "player": "Shotzzy",
+     "owner": "Ilya",
+     "round": "Semi",
+     "tab": "5.3",
+     "score": 125.35
+    },
+    {
+     "player": "Standy",
+     "owner": "Roho",
+     "week": 14,
+     "tab": "4.3",
+     "score": 123.43
+    },
+    {
+     "player": "Mack",
+     "owner": "Fred",
+     "week": 8,
+     "tab": "3.1",
+     "score": 119.97
+    },
+    {
+     "player": "Scrappy",
+     "owner": "Shah",
+     "week": 16,
+     "tab": "5.1",
+     "score": 118.76
+    }
+   ]
+  },
+  {
+   "year": 2021,
+   "champion": "AR",
+   "runnerUp": "Ilya",
+   "third": "Fred",
+   "workbook": "FGBF 2021",
+   "standings": [
+    {
+     "owner": "Fred",
+     "w": 13,
+     "l": 4,
+     "pf": 5131.43,
+     "pa": 4893.39,
+     "seed": 1,
+     "playoff": true
+    },
+    {
+     "owner": "Lij",
+     "w": 11,
+     "l": 6,
+     "pf": 4970.22,
+     "pa": 4773.68,
+     "seed": 2,
+     "playoff": true
+    },
+    {
+     "owner": "Ilya",
+     "w": 10,
+     "l": 7,
+     "pf": 5276.77,
+     "pa": 5075.76,
+     "seed": 3,
+     "playoff": true
+    },
+    {
+     "owner": "AR",
+     "w": 10,
+     "l": 7,
+     "pf": 5203.01,
+     "pa": 5052.97,
+     "seed": 4,
+     "playoff": true
+    },
+    {
+     "owner": "Roho",
+     "w": 9,
+     "l": 8,
+     "pf": 4792.7,
+     "pa": 4883.66,
+     "seed": 5,
+     "playoff": false
+    },
+    {
+     "owner": "Tan",
+     "w": 6,
+     "l": 11,
+     "pf": 5052.96,
+     "pa": 5035.83,
+     "seed": 6,
+     "playoff": false
+    },
+    {
+     "owner": "Huq",
+     "w": 6,
+     "l": 11,
+     "pf": 4681.31,
+     "pa": 4869.18,
+     "seed": 7,
+     "playoff": false
+    },
+    {
+     "owner": "Shah",
+     "w": 3,
+     "l": 14,
+     "pf": 4758.8,
+     "pa": 5282.73,
+     "seed": 8,
+     "playoff": false
+    }
+   ],
+   "games": [
+    {
+     "week": 1,
+     "event": "1.1",
+     "a": "Ilya",
+     "b": "AR",
+     "aPts": 351.45,
+     "bPts": 335.64,
+     "winner": "Ilya"
+    },
+    {
+     "week": 1,
+     "event": "1.1",
+     "a": "Fred",
+     "b": "Tan",
+     "aPts": 329.76,
+     "bPts": 298.56,
+     "winner": "Fred"
+    },
+    {
+     "week": 1,
+     "event": "1.1",
+     "a": "Lij",
+     "b": "Shah",
+     "aPts": 338.27,
+     "bPts": 293.74,
+     "winner": "Lij"
+    },
+    {
+     "week": 1,
+     "event": "1.1",
+     "a": "Huq",
+     "b": "Roho",
+     "aPts": 240.9,
+     "bPts": 267.44,
+     "winner": "Roho"
+    },
+    {
+     "week": 2,
+     "event": "1.2",
+     "a": "Ilya",
+     "b": "Huq",
+     "aPts": 310.57,
+     "bPts": 330.57,
+     "winner": "Huq"
+    },
+    {
+     "week": 2,
+     "event": "1.2",
+     "a": "Lij",
+     "b": "Tan",
+     "aPts": 326.86,
+     "bPts": 291.24,
+     "winner": "Lij"
+    },
+    {
+     "week": 2,
+     "event": "1.2",
+     "a": "AR",
+     "b": "Shah",
+     "aPts": 307.84,
+     "bPts": 266.1,
+     "winner": "AR"
+    },
+    {
+     "week": 2,
+     "event": "1.2",
+     "a": "Fred",
+     "b": "Roho",
+     "aPts": 284.67,
+     "bPts": 327.03,
+     "winner": "Roho"
+    },
+    {
+     "week": 3,
+     "event": "Major 1",
+     "a": "Ilya",
+     "b": "Fred",
+     "aPts": 307.4,
+     "bPts": 287.85,
+     "winner": "Ilya"
+    },
+    {
+     "week": 3,
+     "event": "Major 1",
+     "a": "Lij",
+     "b": "Huq",
+     "aPts": 270.64,
+     "bPts": 249.67,
+     "winner": "Lij"
+    },
+    {
+     "week": 3,
+     "event": "Major 1",
+     "a": "Tan",
+     "b": "Shah",
+     "aPts": 312.42,
+     "bPts": 284.61,
+     "winner": "Tan"
+    },
+    {
+     "week": 3,
+     "event": "Major 1",
+     "a": "AR",
+     "b": "Roho",
+     "aPts": 291.32,
+     "bPts": 275.91,
+     "winner": "AR"
+    },
+    {
+     "week": 4,
+     "event": "2.1",
+     "a": "Ilya",
+     "b": "Tan",
+     "aPts": 311.94,
+     "bPts": 278.37,
+     "winner": "Ilya"
+    },
+    {
+     "week": 4,
+     "event": "2.1",
+     "a": "Lij",
+     "b": "Fred",
+     "aPts": 268.96,
+     "bPts": 299.61,
+     "winner": "Fred"
+    },
+    {
+     "week": 4,
+     "event": "2.1",
+     "a": "Shah",
+     "b": "Roho",
+     "aPts": 250,
+     "bPts": 276.13,
+     "winner": "Roho"
+    },
+    {
+     "week": 4,
+     "event": "2.1",
+     "a": "AR",
+     "b": "Huq",
+     "aPts": 287.73,
+     "bPts": 278.65,
+     "winner": "AR"
+    },
+    {
+     "week": 5,
+     "event": "2.2",
+     "a": "Ilya",
+     "b": "Lij",
+     "aPts": 262.96,
+     "bPts": 278.53,
+     "winner": "Lij"
+    },
+    {
+     "week": 5,
+     "event": "2.2",
+     "a": "Roho",
+     "b": "Tan",
+     "aPts": 283.58,
+     "bPts": 267.37,
+     "winner": "Roho"
+    },
+    {
+     "week": 5,
+     "event": "2.2",
+     "a": "Shah",
+     "b": "Huq",
+     "aPts": 247.31,
+     "bPts": 370.4,
+     "winner": "Huq"
+    },
+    {
+     "week": 5,
+     "event": "2.2",
+     "a": "Fred",
+     "b": "AR",
+     "aPts": 262.01,
+     "bPts": 324.53,
+     "winner": "AR"
+    },
+    {
+     "week": 6,
+     "event": "2.3",
+     "a": "Ilya",
+     "b": "Roho",
+     "aPts": 329.35,
+     "bPts": 222.35,
+     "winner": "Ilya"
+    },
+    {
+     "week": 6,
+     "event": "2.3",
+     "a": "Lij",
+     "b": "AR",
+     "aPts": 296.45,
+     "bPts": 294.67,
+     "winner": "Lij"
+    },
+    {
+     "week": 6,
+     "event": "2.3",
+     "a": "Fred",
+     "b": "Shah",
+     "aPts": 265.9,
+     "bPts": 260.16,
+     "winner": "Fred"
+    },
+    {
+     "week": 6,
+     "event": "2.3",
+     "a": "Huq",
+     "b": "Tan",
+     "aPts": 258.08,
+     "bPts": 311.08,
+     "winner": "Tan"
+    },
+    {
+     "week": 7,
+     "event": "Major 2",
+     "a": "Ilya",
+     "b": "AR",
+     "aPts": 284.09,
+     "bPts": 222.84,
+     "winner": "Ilya"
+    },
+    {
+     "week": 7,
+     "event": "Major 2",
+     "a": "Lij",
+     "b": "Shah",
+     "aPts": 259.95,
+     "bPts": 241.13,
+     "winner": "Lij"
+    },
+    {
+     "week": 7,
+     "event": "Major 2",
+     "a": "Huq",
+     "b": "Roho",
+     "aPts": 265.88,
+     "bPts": 272.73,
+     "winner": "Roho"
+    },
+    {
+     "week": 7,
+     "event": "Major 2",
+     "a": "Fred",
+     "b": "Tan",
+     "aPts": 269.74,
+     "bPts": 249.51,
+     "winner": "Fred"
+    },
+    {
+     "week": 8,
+     "event": "3.1",
+     "a": "Ilya",
+     "b": "Huq",
+     "aPts": 305.38,
+     "bPts": 282.12,
+     "winner": "Ilya"
+    },
+    {
+     "week": 8,
+     "event": "3.1",
+     "a": "Lij",
+     "b": "Tan",
+     "aPts": 247.76,
+     "bPts": 330.44,
+     "winner": "Tan"
+    },
+    {
+     "week": 8,
+     "event": "3.1",
+     "a": "AR",
+     "b": "Shah",
+     "aPts": 342.98,
+     "bPts": 309.39,
+     "winner": "AR"
+    },
+    {
+     "week": 8,
+     "event": "3.1",
+     "a": "Fred",
+     "b": "Roho",
+     "aPts": 370.36,
+     "bPts": 314.9,
+     "winner": "Fred"
+    },
+    {
+     "week": 9,
+     "event": "3.2",
+     "a": "Ilya",
+     "b": "Shah",
+     "aPts": 358.32,
+     "bPts": 280.54,
+     "winner": "Ilya"
+    },
+    {
+     "week": 9,
+     "event": "3.2",
+     "a": "Lij",
+     "b": "Roho",
+     "aPts": 269.36,
+     "bPts": 253.37,
+     "winner": "Lij"
+    },
+    {
+     "week": 9,
+     "event": "3.2",
+     "a": "AR",
+     "b": "Tan",
+     "aPts": 313.14,
+     "bPts": 276.29,
+     "winner": "AR"
+    },
+    {
+     "week": 9,
+     "event": "3.2",
+     "a": "Huq",
+     "b": "Fred",
+     "aPts": 207.88,
+     "bPts": 282.48,
+     "winner": "Fred"
+    },
+    {
+     "week": 10,
+     "event": "3.3",
+     "a": "Ilya",
+     "b": "Fred",
+     "aPts": 300.98,
+     "bPts": 348.01,
+     "winner": "Fred"
+    },
+    {
+     "week": 10,
+     "event": "3.3",
+     "a": "Lij",
+     "b": "Huq",
+     "aPts": 302.32,
+     "bPts": 238.2,
+     "winner": "Lij"
+    },
+    {
+     "week": 10,
+     "event": "3.3",
+     "a": "Shah",
+     "b": "Tan",
+     "aPts": 279.32,
+     "bPts": 298.25,
+     "winner": "Tan"
+    },
+    {
+     "week": 10,
+     "event": "3.3",
+     "a": "AR",
+     "b": "Roho",
+     "aPts": 302.78,
+     "bPts": 269.37,
+     "winner": "AR"
+    },
+    {
+     "week": 11,
+     "event": "Major 3",
+     "a": "Ilya",
+     "b": "Tan",
+     "aPts": 315.78,
+     "bPts": 290.73,
+     "winner": "Ilya"
+    },
+    {
+     "week": 11,
+     "event": "Major 3",
+     "a": "Lij",
+     "b": "Fred",
+     "aPts": 330.1,
+     "bPts": 272.76,
+     "winner": "Lij"
+    },
+    {
+     "week": 11,
+     "event": "Major 3",
+     "a": "AR",
+     "b": "Huq",
+     "aPts": 266.02,
+     "bPts": 273.98,
+     "winner": "Huq"
+    },
+    {
+     "week": 11,
+     "event": "Major 3",
+     "a": "Roho",
+     "b": "Shah",
+     "aPts": 274.41,
+     "bPts": 232.91,
+     "winner": "Roho"
+    },
+    {
+     "week": 12,
+     "event": "4.1",
+     "a": "Ilya",
+     "b": "Lij",
+     "aPts": 226.54,
+     "bPts": 322.65,
+     "winner": "Lij"
+    },
+    {
+     "week": 12,
+     "event": "4.1",
+     "a": "Huq",
+     "b": "Shah",
+     "aPts": 261.85,
+     "bPts": 327.59,
+     "winner": "Shah"
+    },
+    {
+     "week": 12,
+     "event": "4.1",
+     "a": "AR",
+     "b": "Fred",
+     "aPts": 272.93,
+     "bPts": 313.85,
+     "winner": "Fred"
+    },
+    {
+     "week": 12,
+     "event": "4.1",
+     "a": "Roho",
+     "b": "Tan",
+     "aPts": 299.41,
+     "bPts": 311.57,
+     "winner": "Tan"
+    },
+    {
+     "week": 13,
+     "event": "4.2",
+     "a": "Ilya",
+     "b": "Roho",
+     "aPts": 329.05,
+     "bPts": 331.67,
+     "winner": "Roho"
+    },
+    {
+     "week": 13,
+     "event": "4.2",
+     "a": "Lij",
+     "b": "AR",
+     "aPts": 339.4,
+     "bPts": 339.74,
+     "winner": "AR"
+    },
+    {
+     "week": 13,
+     "event": "4.2",
+     "a": "Fred",
+     "b": "Shah",
+     "aPts": 332.04,
+     "bPts": 267.09,
+     "winner": "Fred"
+    },
+    {
+     "week": 13,
+     "event": "4.2",
+     "a": "Huq",
+     "b": "Tan",
+     "aPts": 301.74,
+     "bPts": 292.69,
+     "winner": "Huq"
+    },
+    {
+     "week": 14,
+     "event": "4.3",
+     "a": "Ilya",
+     "b": "AR",
+     "aPts": 365.17,
+     "bPts": 335.73,
+     "winner": "Ilya"
+    },
+    {
+     "week": 14,
+     "event": "4.3",
+     "a": "Lij",
+     "b": "Shah",
+     "aPts": 321.26,
+     "bPts": 324.74,
+     "winner": "Shah"
+    },
+    {
+     "week": 14,
+     "event": "4.3",
+     "a": "Fred",
+     "b": "Tan",
+     "aPts": 338.85,
+     "bPts": 336.09,
+     "winner": "Fred"
+    },
+    {
+     "week": 14,
+     "event": "4.3",
+     "a": "Huq",
+     "b": "Roho",
+     "aPts": 251.19,
+     "bPts": 264.47,
+     "winner": "Roho"
+    },
+    {
+     "week": 15,
+     "event": "Major 4",
+     "a": "Ilya",
+     "b": "Huq",
+     "aPts": 311.14,
+     "bPts": 336.33,
+     "winner": "Huq"
+    },
+    {
+     "week": 15,
+     "event": "Major 4",
+     "a": "Lij",
+     "b": "Tan",
+     "aPts": 269.56,
+     "bPts": 259.34,
+     "winner": "Lij"
+    },
+    {
+     "week": 15,
+     "event": "Major 4",
+     "a": "AR",
+     "b": "Shah",
+     "aPts": 304.73,
+     "bPts": 322.18,
+     "winner": "Shah"
+    },
+    {
+     "week": 15,
+     "event": "Major 4",
+     "a": "Fred",
+     "b": "Roho",
+     "aPts": 273.3,
+     "bPts": 267.81,
+     "winner": "Fred"
+    },
+    {
+     "week": 16,
+     "event": "5.1",
+     "a": "Ilya",
+     "b": "Shah",
+     "aPts": 327.51,
+     "bPts": 294.27,
+     "winner": "Ilya"
+    },
+    {
+     "week": 16,
+     "event": "5.1",
+     "a": "Lij",
+     "b": "Roho",
+     "aPts": 281.24,
+     "bPts": 341.98,
+     "winner": "Roho"
+    },
+    {
+     "week": 16,
+     "event": "5.1",
+     "a": "Fred",
+     "b": "Huq",
+     "aPts": 302.68,
+     "bPts": 280.32,
+     "winner": "Fred"
+    },
+    {
+     "week": 16,
+     "event": "5.1",
+     "a": "AR",
+     "b": "Tan",
+     "aPts": 327.98,
+     "bPts": 318.54,
+     "winner": "AR"
+    },
+    {
+     "week": 17,
+     "event": "5.2",
+     "a": "Ilya",
+     "b": "Fred",
+     "aPts": 279.14,
+     "bPts": 297.56,
+     "winner": "Fred"
+    },
+    {
+     "week": 17,
+     "event": "5.2",
+     "a": "Lij",
+     "b": "Huq",
+     "aPts": 246.91,
+     "bPts": 253.55,
+     "winner": "Huq"
+    },
+    {
+     "week": 17,
+     "event": "5.2",
+     "a": "Tan",
+     "b": "Shah",
+     "aPts": 330.47,
+     "bPts": 277.72,
+     "winner": "Tan"
+    },
+    {
+     "week": 17,
+     "event": "5.2",
+     "a": "AR",
+     "b": "Roho",
+     "aPts": 332.41,
+     "bPts": 250.14,
+     "winner": "AR"
+    },
+    {
+     "round": "Semi",
+     "event": "5.3",
+     "a": "Fred",
+     "b": "AR",
+     "aPts": 251.33,
+     "bPts": 315.21,
+     "winner": "AR"
+    },
+    {
+     "round": "Semi",
+     "event": "5.3",
+     "a": "Lij",
+     "b": "Ilya",
+     "aPts": 300.08,
+     "bPts": 355.54,
+     "winner": "Ilya"
+    },
+    {
+     "round": "Semi",
+     "event": "5.3",
+     "a": "Roho",
+     "b": "Shah",
+     "aPts": 352.49,
+     "bPts": 218.88,
+     "winner": "Roho"
+    },
+    {
+     "round": "Semi",
+     "event": "5.3",
+     "a": "Huq",
+     "b": "Tan",
+     "aPts": 261.8,
+     "bPts": 327.14,
+     "winner": "Tan"
+    },
+    {
+     "round": "Finals",
+     "event": "Major 5",
+     "a": "Ilya",
+     "b": "AR",
+     "aPts": 299.64,
+     "bPts": 334.67,
+     "winner": "AR"
+    },
+    {
+     "round": "Finals",
+     "event": "Major 5",
+     "a": "Lij",
+     "b": "Fred",
+     "aPts": 306.27,
+     "bPts": 308.39,
+     "winner": "Fred"
+    },
+    {
+     "round": "Finals",
+     "event": "Major 5",
+     "a": "Roho",
+     "b": "Tan",
+     "aPts": 287.61,
+     "bPts": 243.54,
+     "winner": "Roho"
+    },
+    {
+     "round": "Finals",
+     "event": "Major 5",
+     "a": "Huq",
+     "b": "Shah",
+     "aPts": 261.34,
+     "bPts": 314.17,
+     "winner": "Shah"
+    }
+   ],
+   "titleGame": {
+    "tab": "m5",
+    "round": "Finals",
+    "event": "Major 5",
+    "champion": {
+     "owner": "AR",
+     "total": 334.67,
+     "starters": [
+      {
+       "player": "Shotzzy",
+       "score": 80.9
+      },
+      {
+       "player": "Insight",
+       "score": 81.57
+      },
+      {
+       "player": "Mack",
+       "score": 72.86
+      },
+      {
+       "player": "Afro",
+       "score": 99.35
+      }
+     ]
+    },
+    "runnerUp": {
+     "owner": "Ilya",
+     "total": 299.64,
+     "starters": [
+      {
+       "player": "Cammy",
+       "score": 74.55
+      },
+      {
+       "player": "Abezy",
+       "score": 73.24
+      },
+      {
+       "player": "Priestahh",
+       "score": 72.52
+      },
+      {
+       "player": "Dashy",
+       "score": 79.34
+      }
+     ]
+    }
+   },
+   "topWeeks": [
+    {
+     "player": "Simp",
+     "owner": "Tan",
+     "round": "Semi",
+     "tab": "w5.3",
+     "score": 125.64
+    },
+    {
+     "player": "Bance",
+     "owner": "Fred",
+     "week": 13,
+     "tab": "w4.2",
+     "score": 123.08
+    },
+    {
+     "player": "Scump",
+     "owner": "Roho",
+     "week": 13,
+     "tab": "w4.2",
+     "score": 119.6
+    },
+    {
+     "player": "Assualt",
+     "owner": "AR",
+     "week": 8,
+     "tab": "w3.1",
+     "score": 119.5
+    },
+    {
+     "player": "Standy",
+     "owner": "Lij",
+     "week": 13,
+     "tab": "w4.2",
+     "score": 117.4
+    },
+    {
+     "player": "Dashy",
+     "owner": "Ilya",
+     "week": 9,
+     "tab": "w3.2",
+     "score": 116.15
+    },
+    {
+     "player": "Abezy",
+     "owner": "Ilya",
+     "week": 14,
+     "tab": "w4.3",
+     "score": 115.41
+    }
+   ]
+  },
+  {
+   "year": 2020,
+   "champion": "Ilya",
+   "titleOnly": true,
+   "source": "DraftBuff",
+   "note": "Ilya won the 2020 championship on DraftBuff. The app shut down after the season, and no scores or lineups survive.",
+   "games": [],
+   "standings": [],
+   "topWeeks": []
   }
  ],
  "records": []

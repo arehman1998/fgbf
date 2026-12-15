@@ -798,7 +798,7 @@
     games.forEach(g => { g.margin = Math.abs(g.aPts - g.bPts); g.total = g.aPts + g.bPts; g.loser = g.winner ? (g.winner === g.a ? g.b : g.a) : null; });
     const sides = games.flatMap(g => [{ g, owner: g.a, opp: g.b, points: g.aPts, against: g.bPts }, { g, owner: g.b, opp: g.a, points: g.bPts, against: g.aPts }])
       .map(s => ({ ...s, result: s.g.winner ? (ownerId(s.g.winner) === ownerId(s.owner) ? "W" : "L") : "T" }));
-    const yl = [...seasons.map(x => x.year).sort(), D.season].filter(Boolean), yrs = yl.length > 1 ? yl.slice(0, -1).join(", ") + " and " + yl[yl.length - 1] : String(yl[0] || "");
+    const yl = [...seasons.filter(x => x.games?.length).map(x => x.year).sort(), D.season].filter(Boolean), yrs = yl.length > 1 ? yl.slice(0, -1).join(", ") + " and " + yl[yl.length - 1] : String(yl[0] || "");
     return { H, seasons, titles, fr, games, sides, yrs };
   }
   // Every win streak inside one regular season, in week order (a loss or tie ends it), longest first.
@@ -825,6 +825,14 @@
       recs.push(hAward("📈", "Longest win streak", lead.map(x => hWho(x.owner)).join(", "), `${st[0].n}W`, lead.length === 1 ? hWeeks(lead[0]) : `${lead.length} share it`)); } }
     return recs;
   }
+  function historicalTeams(seasons) {
+    const clubs = new Map(D.teams.map(t => [t.id,t]));
+    for (const season of seasons) for (const {owner} of season.standings || []) {
+      const id = ownerId(owner);
+      if (!clubs.has(id)) clubs.set(id, {id, owner, name: owner});
+    }
+    return [...clubs.values()];
+  }
   function historyView() {
     $("#picker").innerHTML = "";
     loadHistory();
@@ -836,7 +844,7 @@
     const plist = x => (x.games || []).filter(g => g.round).map(g => { const w = g.winner, l = w === g.a ? g.b : g.a, wp = w === g.a ? g.aPts : g.bPts, lp = w === g.a ? g.bPts : g.aPts;
       return `<li><span class="as">${esc(g.round)}</span> ${who(w)} <span class="v">beat</span> ${who(l)} <b>${pts(wp)}–${pts(lp)}</b></li>`; }).join("");
     const past = seasons.length ? `<p class="sub">Champions, title-game lineups and all-time records are in the <a href="#hof">Hall of Fame</a>.</p>
-        ${seasons.filter(x => (x.standings || []).length).map(x => `<details class="pastst"><summary>${esc(x.year)} standings and playoffs${x.champion ? ` <span class="as">🏆 ${tn(x.champion)}</span>` : ""}</summary><table class="stand"><thead><tr><th class="rk">Seed</th><th>Team</th><th class="num">W–L</th><th class="num">PF</th></tr></thead><tbody>${x.standings.slice().sort((a, b) => a.seed - b.seed).map(r =>
+        ${seasons.map(x => x.titleOnly ? `<details class="pastst"><summary>${esc(x.year)} · ${esc(x.source)} <span class="as">🏆 ${esc(x.champion)}</span></summary><p class="fine">${esc(x.note)}</p></details>` : `<details class="pastst"><summary>${esc(x.year)} standings and playoffs${x.champion ? ` <span class="as">🏆 ${tn(x.champion)}</span>` : ""}</summary><table class="stand"><thead><tr><th class="rk">Seed</th><th>Team</th><th class="num">W–L</th><th class="num">PF</th></tr></thead><tbody>${x.standings.slice().sort((a, b) => a.seed - b.seed).map(r =>
           `<tr${r.playoff ? ' class="in"' : ""}><td class="rk"><b>${esc(r.seed)}</b></td><td><span class="tcell">${who(r.owner)}${r.owner === x.champion ? " 🏆" : ""}</span></td><td class="num">${record({ w: r.w || 0, l: r.l || 0, t: r.t || 0 })}</td><td class="num">${typeof r.pf === "number" ? pts(r.pf) : "—"}</td></tr>`).join("")}</tbody></table>
           ${plist(x) ? `<h3 class="pm">Playoffs</h3><ul class="poff">${plist(x)}</ul>` : ""}</details>`).join("")}`
       : `<p class="empty">Past seasons will show here once they're added.</p>`;
@@ -846,9 +854,10 @@
     const book = nowRecs.length ? `<ul class="awards">${nowRecs.join("")}</ul>` : `<p class="empty">This season's records start once a week is marked Final.</p>`;
 
     // Rivalries: one team against each of the others, every game on record (regular season and playoffs).
-    const me = histTeam && team(histTeam) ? histTeam : myTeam() || D.teams[0].id;
-    const chips = `<div class="rpick" role="group" aria-label="Pick a team">${D.teams.map(t => `<button type="button" data-rival="${esc(t.id)}" aria-pressed="${t.id === me}">${crest(t)}<span>${tname(t)}</span></button>`).join("")}</div>`;
-    const riv = D.teams.filter(t => t.id !== me).map(t => { const m = sides.filter(s => ownerId(s.owner) === me && ownerId(s.opp) === t.id).sort((a, b) => (b.g.season - a.g.season) || ((b.g.round ? 99 : b.g.week) - (a.g.round ? 99 : a.g.week)));
+    const clubs = historicalTeams(seasons);
+    const me = clubs.some(t => t.id === histTeam) ? histTeam : myTeam() || D.teams[0].id;
+    const chips = `<div class="rpick" role="group" aria-label="Pick a team">${clubs.map(t => `<button type="button" data-rival="${esc(t.id)}" aria-pressed="${t.id === me}">${crest(t)}<span>${tname(t)}</span></button>`).join("")}</div>`;
+    const riv = clubs.filter(t => t.id !== me).map(t => { const m = sides.filter(s => ownerId(s.owner) === me && ownerId(s.opp) === t.id).sort((a, b) => (b.g.season - a.g.season) || ((b.g.round ? 99 : b.g.week) - (a.g.round ? 99 : a.g.week)));
       const c = (arr, k) => arr.filter(s => s.result === k).length, now = m.filter(s => s.g.cur);
       const life = { w: c(m, "W"), l: c(m, "L"), t: c(m, "T") }, cur = { w: c(now, "W"), l: c(now, "L"), t: c(now, "T") };
       const po = m.filter(s => s.g.round && /semi|final/i.test(s.g.round) && seasons.some(x => x.year === s.g.season && (x.standings || []).some(r => r.playoff && ownerId(r.owner) === me) && (x.standings || []).some(r => r.playoff && ownerId(r.owner) === t.id)));
@@ -907,8 +916,8 @@
     const tl = Object.entries(titles).sort((a, b) => b[1] - a[1]);
     const champs = `<ul class="hofch">${seasons.map(x => { const t = x.titleGame;
       return `<li><h3><span class="yr">${esc(x.year)}</span> <span class="ch">${who(x.champion)}</span>${titles[ownerId(x.champion)] > 1 ? ` <span class="as">${titles[ownerId(x.champion)]}× champ</span>` : ""}</h3>
-        <p class="as">${x.runnerUp ? `Beat ${who(x.runnerUp)}` : ""}${t ? ` in the ${esc(t.round)}${t.event ? " (" + esc(t.event) + ")" : ""}` : ""}${x.third ? ` · 3rd ${who(x.third)}` : ""}${x.prize && x.prize["1st"] ? ` · Prize ${esc(x.prize["1st"])}` : ""}</p>
-        ${t ? `<div class="hlg">${lineup(t.champion, true)}${lineup(t.runnerUp, false)}</div>` : `<p class="empty">That season's title-game lineup wasn't recorded.</p>`}</li>`; }).join("")}</ul>
+        <p class="as">${x.titleOnly ? esc(x.source) : ""}${x.runnerUp ? `Beat ${who(x.runnerUp)}` : ""}${t ? ` in the ${esc(t.round)}${t.event ? " (" + esc(t.event) + ")" : ""}` : ""}${x.third ? ` · 3rd ${who(x.third)}` : ""}${x.prize && x.prize["1st"] ? ` · Prize ${esc(x.prize["1st"])}` : ""}</p>
+        ${t ? `<div class="hlg">${lineup(t.champion, true)}${lineup(t.runnerUp, false)}</div>` : `<p class="empty">${esc(x.note || "No title-game lineup is available.")}</p>`}</li>`; }).join("")}</ul>
       ${tl.length ? `<p class="sub hoft">Most titles: ${tl.filter(x => x[1] === tl[0][1]).map(x => who(x[0])).join(", ")} (${tl[0][1]})</p>` : ""}`;
 
     // All-time standings: each season's final regular-season W–L (the sheets' own totals) plus this season's official record.
@@ -923,9 +932,10 @@
       `<tr${o.id === myTeam() ? ' class="mine"' : ""}><td class="rk"><b>${i + 1}</b></td><td><span class="tcell">${who(o.name)}${team(o.id) ? "" : ' <span class="as">former</span>'}</span><span class="as">${o.n} season${o.n === 1 ? "" : "s"}</span></td><td class="num">${record(o)}</td><td class="num"><b>${(pct(o) * 100).toFixed(1)}%</b></td><td class="num">${titles[o.id] || "—"}</td><td class="num">${o.po || "—"}</td></tr>`).join("")}</tbody></table></div>`;
 
     // Head-to-head grid: read across, row team's record against the column team (every game on record).
-    const ids = D.teams.map(t => t.id);
+    const pastTeams = historicalTeams(seasons);
+    const ids = pastTeams.map(t => t.id);
     const cell = (a, b) => { const m = sides.filter(s => ownerId(s.owner) === a && ownerId(s.opp) === b), c = k => m.filter(s => s.result === k).length; return { w: c("W"), l: c("L"), t: c("T"), n: m.length }; };
-    const short = id => esc(team(id).owner || team(id).name || id);
+    const short = id => esc(pastTeams.find(t => t.id === id)?.owner || id);
     const grid = `<div class="tscroll"><table class="h2h"><caption class="sr">Lifetime head-to-head records, row team against column team</caption><thead><tr><th scope="col"><span class="sr">Team</span></th>${ids.map(id => `<th scope="col">${short(id)}</th>`).join("")}</tr></thead><tbody>${ids.map(a =>
       `<tr${a === myTeam() ? ' class="mine"' : ""}><th scope="row">${hCr(a)}<span>${short(a)}</span></th>${ids.map(b => { if (a === b) return `<td class="self" aria-label="same team">—</td>`; const r = cell(a, b);
         return `<td class="${r.w > r.l ? "up" : r.w < r.l ? "dn" : ""}" aria-label="${short(a)} against ${short(b)}: ${r.n ? record(r) : "no games"}">${r.n ? record(r) : "·"}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -947,9 +957,9 @@
       recs.push(hAward("🥇", "Most wins in a season", who(mw.owner), `${mw.w}–${mw.l}`, `${mw.yr} regular season`), hAward("💰", "Most points in a season", who(mp.owner), pts(mp.pf), `${mp.yr} regular season`)); }
     const extra = (H.records || []).map(r => hAward("📜", esc(r.label), r.owner ? who(r.owner) : "", esc(r.value), [r.season, r.week ? "Week " + r.week : "", r.note].filter(Boolean).map(esc).join(" · ")));
 
-    return `<section aria-labelledby="hf" class="hofhead"><div class="mhead"><h2 id="hf">🏆 Hall of Fame</h2><span class="sub">Seasons ${esc(yrs)}</span></div>${nav}</section>
+    return `<section aria-labelledby="hf" class="hofhead"><div class="mhead"><h2 id="hf">🏆 Hall of Fame</h2><span class="sub">${seasons.length} championship seasons</span></div>${nav}</section>
       <section aria-labelledby="fch" id="fch-s"><div class="mhead"><h2 id="fch">Champions</h2><span class="sub">title-game lineups</span></div>${champs}
-        <p class="fine">Lineups are the four starters and their scores in each season's title game. Past seasons didn't record player roles, so names aren't colour-coded here.</p></section>
+        <p class="fine">The 2020 title counts toward championships only. Game records cover ${esc(yrs)}. Past seasons didn't record player roles, so names aren't colour-coded here.</p></section>
       <section aria-labelledby="fst" id="fst-s"><div class="mhead"><h2 id="fst">All-time standings</h2><span class="sub">regular season</span></div>${stand}
         <p class="fine">Each past season's final W–L, plus this season's official record. Win % counts a tie as half a win. PO = playoff appearances (past seasons).</p></section>
       <section aria-labelledby="fh2h" id="fh2h-s"><div class="mhead"><h2 id="fh2h">Head-to-head</h2><span class="sub">read across</span></div>${grid}
@@ -957,7 +967,7 @@
       <section aria-labelledby="fbig" id="fbig-s"><div class="mhead"><h2 id="fbig">Biggest wins</h2><span class="sub">by margin</span></div>${bigs}</section>
       <section aria-labelledby="fstk" id="fstk-s"><div class="mhead"><h2 id="fstk">Longest win streaks</h2><span class="sub">one season</span></div>${stks}</section>
       <section aria-labelledby="fpl" id="fpl-s"><div class="mhead"><h2 id="fpl">Best player weeks</h2><span class="sub">starters</span></div>${pws}
-        <p class="fine">A starter's score for one week, regular season and playoffs. Past seasons only for now; this season joins once its weeks are kept.</p></section>
+        <p class="fine">A starter's score for one week, regular season and playoffs. Past seasons only.</p></section>
       <section aria-labelledby="frec" id="frec-s"><div class="mhead"><h2 id="frec">Record book</h2><span class="sub">all-time</span></div><ul class="awards">${[...recs, ...extra].join("")}</ul>
         <p class="fine">Past seasons from each year's final standings; ${esc(D.season || "this season")} counts Final weeks only.</p></section>`;
   }
