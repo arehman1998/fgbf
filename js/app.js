@@ -1461,13 +1461,68 @@
   const isAm = n => (D.amPlayers || []).some(x => x.toLowerCase() === String(canonName(n) || "").toLowerCase());
   const amTag = n => isAm(n) ? ` <span class="tag am" title="Pro-Am player">AM</span>` : "";
   const trName = n => { const r = roleOf(canonName(n)), c = roleCls(r); return `<li><span class="nm ${c}" data-player="${esc(canonName(n))}">${esc(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span>${amTag(n)}</li>`; };
+  // Confirmed counts only increase within a review. Ignore out-of-order feed responses.
+  const confirmedVotes = new Map();
+  function reconcileVotes(rows) {
+    let changed = false;
+    for (const x of rows || []) {
+      if (!["Under review","Vetoed"].includes(x.status)) continue;
+      const n = Math.max(Number(x.vetoes)||0, confirmedVotes.get(x.id)||0);
+      confirmedVotes.set(x.id, n);
+      if (n !== Number(x.vetoes) || (n >= VETOES && x.status !== "Vetoed")) changed = true;
+      x.vetoes = n;
+      if (n >= VETOES) x.status = "Vetoed";
+    }
+    return changed;
+  }
+  function applyVoteTotals(rows) {
+    reconcileVotes(rows);
+    let changed = reconcileVotes(D.trades);
+    if (TR.view && TR.view.reviews) {
+      changed = reconcileVotes(TR.view.reviews) || changed;
+      TR.view.reviews = TR.view.reviews.filter(x => x.status === "Under review");
+    }
+    return changed;
+  }
+  let checkingVotes = false, checkedVotesAt = 0;
+  async function checkVoteTotals() {
+    if (!D || !C.lineupUrl || document.hidden || checkingVotes || Date.now()-checkedVotesAt < 8000 ||
+        !(D.trades || []).some(x=>x.status==="Under review")) return;
+    checkingVotes = true; checkedVotesAt = Date.now();
+    const ctl = new AbortController(), timer = setTimeout(()=>ctl.abort(),15000);
+    try {
+      const url = new URL(C.lineupUrl);
+      url.searchParams.set("voteTotals","1");
+      url.searchParams.set("at",String(checkedVotesAt));
+      const data = await (await fetch(url,{signal:ctl.signal,cache:"no-store"})).json();
+      if (Array.isArray(data.totals) && applyVoteTotals(data.totals)) {
+        // Updating just the counters preserves any form input on unrelated pages.
+        document.querySelectorAll("[data-vote-count]").forEach(el=>{
+          const count = confirmedVotes.get(el.dataset.voteCount);
+          if (count != null) el.textContent = count + " of " + VETOES + " vetoes";
+        });
+        if (location.hash === "#trades" && !document.activeElement?.closest("form")) route();
+        else if (document.querySelector(".league-review") && !document.activeElement?.closest("form"))
+          document.querySelectorAll(".league-review[data-review-id]").forEach(el=>{
+            if (confirmedVotes.get(el.dataset.reviewId) >= VETOES) el.remove();
+          });
+      }
+    } catch (_) { /* Keep the confirmed count until the next check. */ }
+    finally { clearTimeout(timer); checkingVotes = false; }
+  }
+  setInterval(checkVoteTotals,10000);
+  document.addEventListener("visibilitychange",checkVoteTotals);
+  function voteCount(x) {
+    return TR.sendingVeto === x.id ? "Saving veto…" :
+      `<span data-vote-count="${esc(x.id)}">${x.vetoes || 0} of ${VETOES} vetoes</span>`;
+  }
   function tradeCard(x, extra) {
     const a = team(x.from), b = team(x.to); if (!a || !b) return "";
     const side = (t, list) => `<div class="trside"><div class="trwho">${crest(t)}<b>${tname(t)}</b><span class="sub">sends</span></div><ul class="trp">${list.map(trName).join("")}</ul></div>`;
     let foot = "";
     if (x.status === "Under review") {
       const over = x.ends && Date.parse(x.ends) <= Date.now();
-      foot = over ? "Review ended. The result posts within a few minutes." : `Veto window ends <b>${x.ends ? etFull(x.ends) : "—"}</b> · <b>${x.vetoes || 0} of ${VETOES}</b> vetoes`;
+      foot = over ? "Review ended. The result posts within a few minutes." : `Veto window ends <b>${x.ends ? etFull(x.ends) : "—"}</b> · <b>${voteCount(x)}</b>`;
     } else if (x.status === "Approved") foot = "Approved. Roster updates are automatic.";
     else if (x.status === "Processed") foot = "Done. The players have moved.";
     else if (x.status === "Vetoed") foot = `Vetoed by the league (${x.vetoes || VETOES} vetoes).`;
@@ -1547,7 +1602,7 @@
       if (sent.length) h += `<h3 class="pm">Your offers</h3>` + sent.map(x => tradeCard(x, (x.saving ? "" : anBox(x.from, x.to, x.give, x.get)) + `<div class="trbtns">${btn("trade_cancel", x.id, "Cancel offer", "ghost")}</div>`)).join("");
       const revs = v.reviews || [];
       if (revs.length) h += `<h3 class="pm">Vote on trades</h3>` + revs.map(x => tradeCard(x, `<div class="trbtns">${x.mine ? `<span class="fine">Your trade. You can't veto it.</span>`
-        : x.voted ? `<span class="fine">You vetoed this trade.</span>` : btn("trade_veto", x.id, "Veto this trade", "warn")}</div>`)).join("");
+        : x.voted ? `<span class="fine">You vetoed this trade.</span>` : btn("trade_veto", x.id, TR.sendingVeto === x.id ? "Saving veto…" : "Veto this trade", "warn")}</div>`)).join("");
       if (w.canAccept && !elim.includes(me) && !v.rosters) h += `<p class="lumsg err">Current trade rosters unavailable. Reload Trades before making an offer.</p>`;
       if (w.canAccept && !elim.includes(me) && v.rosters) {
         const others = D.teams.filter(t => t.id !== me && !elim.includes(t.id));
@@ -1571,12 +1626,18 @@
     return h + `</section>` + history;
   }
   async function tradeCall(body) {
+    TR.sendingVeto = body.action === "trade_veto" ? body.id : null;
     TR.busy = true; TR.msg = body.action === "trade_load" ? "Opening…" : "Sending…"; TR.err = false; route();
     try {
       const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
       const res = await fetch(C.lineupUrl, { method: "POST", body: JSON.stringify({ ...body, team: TR.team, pin: TR.pin }), headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: ctl.signal });
       clearTimeout(tm);
       const r = await res.json();
+      if (r.ok && r.vote && TR.sendingVeto === r.vote.id) {
+        applyVoteTotals([r.vote]);
+        const mine = TR.view?.reviews?.find(x=>x.id===r.vote.id);
+        if (mine) mine.voted = true;
+      }
       if (r.view) {
         TR.view = r.view;
         if (Array.isArray(r.view.reviews)) {
@@ -1587,7 +1648,7 @@
       if (r.ok && body.action === "trade_propose") { TR.give = []; TR.get = []; }
       TR.err = !r.ok; TR.msg = r.ok ? r.msg || "" : r.error || "Couldn't reach the trade service.";
     } catch (e) { TR.err = true; TR.msg = "Couldn't reach the trade service. Check your connection and try again."; }
-    TR.busy = false; route();
+    TR.sendingVeto = null; TR.busy = false; route();
   }
   TR.reload = () => tradeCall({ action: "trade_load" });
   document.addEventListener("submit", e => {
@@ -2073,9 +2134,9 @@
       const voted = TR.view && TR.team === me && (TR.view.reviews || []).some(r => r.id === x.id && r.voted);
       const action = mine ? "Your trade" : voted ? "Veto recorded" : tab === "trades" ? "Vote with your PIN below" : "Review & vote →";
       const tag = tab === "trades" ? "div" : 'a href="#trades"';
-      return `<${tag} class="league-review"><span><strong>TRADE UNDER REVIEW · ${esc(x.id)}</strong>
+      return `<${tag} class="league-review" data-review-id="${esc(x.id)}"><span><strong>TRADE UNDER REVIEW · ${esc(x.id)}</strong>
         <b>${name(x.from)} sends ${esc(x.give.join(", "))} · ${name(x.to)} sends ${esc(x.get.join(", "))}</b>
-        ${x.ends ? "Ends " + etFull(x.ends) + " · " : ""}${Number(x.vetoes)||0} of ${VETOES} vetoes</span>
+        ${x.ends ? "Ends " + etFull(x.ends) + " · " : ""}${voteCount(x)}</span>
         <em>${action}</em></${tab === "trades" ? "div" : "a"}>`;
     }).join("");
   }
@@ -2083,6 +2144,9 @@
   function route() {
     const k = location.hash.slice(1) || "home";
     const tab = k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "alerts", "league", "power", "odds", "allplay", "recap", "history", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    if (TR.view) reconcileVotes(TR.view.reviews);
+    applyVoteTotals(D.trades);
+    checkVoteTotals();
     document.body.dataset.view = tab;
     navRender(tab, k);
     sideView();
