@@ -16,9 +16,9 @@
  * The claim run uses a rolling waiver order (commissioner, 2026-12-14): a team that wins a claim drops to the back,
  * and when several teams win in one run the first winner ends up last (8th), the next 7th, and so on.
  *
- * Writes (approved): the private "Waiver Claims" tab, the dropped player's cell in "Rosters 2.0" and "Rosters",
- * the Waivers (U) and F/A (R) lists in "Rosters", the owner's Private Lineup (Lineup!B7:D12), their row in
- * "Lineup Submissions", "Transactions", and the waiver order (Standings 2.0 "Waiver", Rosters 2.0 / Rosters
+ * Writes (approved): the private "Waiver Claims" tab, the dropped player's cell in "Rosters 2.0",
+ * the Waivers (U) and F/A (R) lists in "Rosters 2.0", the owner's Private Lineup (Lineup!B7:D12), their row in
+ * "Lineup Submissions", "Transactions", and the waiver order (Standings 2.0 "Waiver", Rosters 2.0
  * "Waiver Order" list). Never scores, scoring tabs, Lineup Center or "FGBF 2027 — Commissioner Waivers".
  * The public feed (Code.gs) never reads the Waiver Claims tab.
  */
@@ -29,7 +29,7 @@ var MAX_CLAIMS = 10, WAIVER_HOURS = 24, CLAIM_HOURS = 24;
 // Claims windows that start before this used the Google Form. Kickoff's window (Mon Dec 14) runs here too
 // (commissioner, 2026-12-14); claims already sent on the form are copied into the Waiver Claims tab.
 var MOVES_SINCE = new Date('2026-12-13T00:00:00-05:00');
-var ROSTER_TABS = ['Rosters 2.0', 'Rosters'];
+var ROSTER_TABS = ['Rosters 2.0'];
 var ROSTER_COLS = [2, 6, 10, 14];   // owner blocks B / F / J / N; the owner's name is the header, 6 players below it
 
 function handleMoves(req) {
@@ -44,7 +44,7 @@ function handleMoves(req) {
   try {
     var now = new Date(), act = String(req.action || ''), ctx = movesCtx_(now);
     settleMoves_(ctx);
-    snapDrop_('moves:snap');   // any write changes what the tab shows; the next open rebuilds it
+    snapDrop_('moves:v2:snap');   // any write changes what the tab shows; the next open rebuilds it
     var out;
     if (act === 'moves_claim') out = enterClaim_(ctx, team, req);
     else if (act === 'moves_cancel') out = cancelClaim_(ctx, team, req.id);
@@ -54,13 +54,13 @@ function handleMoves(req) {
     else out = { ok: true };
     if (out.uncertain) return out;
     if (act === 'moves_add') {
-      try { snapDrop_('moves:snap'); } catch (e) { console.error('Moves cache refresh failed'); }
+      try { snapDrop_('moves:v2:snap'); } catch (e) { console.error('Moves cache refresh failed'); }
       try { CacheService.getScriptCache().remove('raw:n'); } catch (e) { console.error('Feed cache refresh failed'); }
       try { out.view = movesView_(ctx, team); } catch (e) { if (out.ok) out.msg += ' Reload Moves to refresh.'; }
       return out;
     }
     SpreadsheetApp.flush();
-    snapDrop_('moves:snap');
+    snapDrop_('moves:v2:snap');
     if (!out.ok) { out.view = movesView_(ctx, team); return out; }
     if (out.changed) CacheService.getScriptCache().remove('raw:n');   // public feed rebuilds on its next read
     out.view = movesView_(ctx, team);   // same copy, already updated: no second read
@@ -85,11 +85,11 @@ function movesSnapPut_(ctx, now) {
   if (k === 'unknown') return;   // failed closed: never keep it
   var until = new Date(now.getTime() + (k === 'running' || (k === 'locked' && !p.changeAt) ? 60000 : 330000));
   [p.changeAt, p.claimsFrom, p.claimsTo, p.lockAt].forEach(function (d) { d = d && new Date(d); if (d && d > now && d < until) until = d; });
-  snapPut_('moves:snap', { rows: ctx.rows, phase: p, rosters: ctx.rosters, waivers: ctx.waivers,
+  snapPut_('moves:v2:snap', { rows: ctx.rows, phase: p, rosters: ctx.rosters, waivers: ctx.waivers,
     pool: k === 'claims' || k === 'fa' ? ctx.pool : [], order: waiverOrder_(ctx.ss) }, until);
 }
 function movesCtxCached_(now) {
-  var s = snapGet_('moves:snap', now);
+  var s = snapGet_('moves:v2:snap', now);
   if (!s) {
     var c = movesCtx_(now, true); movesSnapPut_(c, now);
     s = { rows: c.rows, phase: c.phase, rosters: c.rosters, waivers: c.waivers, pool: (c.phase.kind === 'claims' || c.phase.kind === 'fa') ? c.pool : [], order: waiverOrder_(c.ss) };
@@ -217,7 +217,7 @@ function freeAgentAdd_(ctx, team, req) {
   } catch (e) {
     // Transport timeouts are ambiguous. Do not retry a potentially committed append.
     console.error('Free agent batch failed: ' + String(e.message).split('\n')[0].slice(0,180));
-    try { snapDrop_('moves:snap'); CacheService.getScriptCache().remove('raw:n'); } catch (ignored) {}
+    try { snapDrop_('moves:v2:snap'); CacheService.getScriptCache().remove('raw:n'); } catch (ignored) {}
     return {ok:false, uncertain:true, error:'Could not confirm pickup. Check Transactions and reload before trying again.'};
   }
   ctx.waivers.push(drop);
@@ -249,7 +249,7 @@ function freeAgentAdd_(ctx, team, req) {
 function freeAgentPlan_(ctx, team, add, drop, until, id) {
   var ss = ctx.ss, owner = OWNER_NAMES[team], requests = [];
   var tx = ss.getSheetByName('Transactions'), subs = ss.getSheetByName(SUBMISSIONS_TAB);
-  var roster = ss.getSheetByName('Rosters');
+  var roster = ss.getSheetByName('Rosters 2.0');
   if (!tx || !tx.getLastRow() || !subs || !roster || !ctx.tab || !ctx.phase.periodId ||
       typeof Sheets === 'undefined') throw Error('Required sheet, period or Sheets service missing');
   function row(values) {
@@ -417,7 +417,7 @@ function writeWaiverOrder_(ss, order) {
   var col = -1; v[0].forEach(function (h, i) { if (col < 0 && String(h).toLowerCase().indexOf('waiver') >= 0) col = i; });
   var ids = teamIds_();
   if (col >= 0) v.slice(1).forEach(function (r, i) { var id = ids[String(r[0]).trim().toLowerCase()]; if (id) sh.getRange(i + 2, col + 1).setValue(order.indexOf(id) + 1); });
-  // The "Waiver Order" lists under the rosters (N17 header, N18:N25), when present.
+  // The "Waiver Order" lists under the rosters (N18 header, N19:N26), when present.
   ROSTER_TABS.forEach(function (tab) {
     var r = ss.getSheetByName(tab); if (!r) return;
     var head = r.getRange(1, 14, 30, 1).getDisplayValues().map(function (x) { return String(x[0]).trim().toLowerCase(); }).indexOf('waiver order');
@@ -426,7 +426,7 @@ function writeWaiverOrder_(ss, order) {
   });
 }
 
-// Players dropped more than 24 hours ago leave the Waivers list (Rosters U) once free agency is open.
+// Players dropped more than 24 hours ago leave the Waivers list (Rosters 2.0 U) once free agency is open.
 function clearExpiredWaivers_(ctx) {
   var expired = {};
   ctx.rows.forEach(function (c) { if ((c.status === 'Won' || c.status === 'Done') && c.until && c.until <= ctx.now) expired[key_(c.drop)] = 1; });
@@ -463,7 +463,7 @@ function applyMove_(ctx, team, add, drop, type) {
   var owner = OWNER_NAMES[team], cells = [];
   for (var i = 0; i < ROSTER_TABS.length; i++) {
     var hit = (readRosters_(ctx.ss, ROSTER_TABS[i])[team] || []).filter(function (p) { return key_(p.name) === key_(drop); })[0];
-    if (!hit) return { error: drop + " isn't in " + owner + "'s block in " + ROSTER_TABS[i] + ', so the rosters disagree. Ask the commissioner.' };
+    if (!hit) return { error: drop + " isn't in " + owner + "'s block in " + ROSTER_TABS[i] + ', so the roster changed. Ask the commissioner.' };
     cells.push({ tab: ROSTER_TABS[i], row: hit.row, col: hit.col });
   }
   cells.forEach(function (c) { ctx.ss.getSheetByName(c.tab).getRange(c.row, c.col).setValue(add); });
@@ -511,19 +511,46 @@ function movesCtx_(now, cached) {
       period: String(r[3]).trim(), rank: Number(r[4]) || 0, add: String(r[5]).trim(), drop: String(r[6]).trim(),
       status: String(r[7]).trim(), note: String(r[8] || '').trim(), processed: when_(r[9]), until: when_(r[10]) };
   }).filter(function (c) { return c.id; });
-  var poolCache = null;   // the Free Agents & Waivers tab is slow (formulas): read it only when a move or the list needs it
+  var poolCache = null;
   var ctx = { now: now, ss: ss, tab: tab, rows: rows, phase: movesPhase_(now, cached), rosters: readRosters_(ss, 'Rosters 2.0'),
            waivers: readList_(ss, 21) };
   Object.defineProperty(ctx, 'pool', { get: function () {
     if (poolCache) return poolCache;
-    poolCache = [];
-    var fa = ss.getSheetByName('Free Agents & Waivers');
-    if (fa) fa.getRange(5, 2, Math.max(1, fa.getLastRow() - 4), 5).getDisplayValues().forEach(function (r) {
-      if (String(r[0]).trim()) poolCache.push({ name: String(r[0]).trim(), pro: r[1], role: r[2], avg: r[3], status: String(r[4]).trim() });
-    });
+    poolCache = activePlayerPool_(ss, ctx.waivers);
     return poolCache;
   } });
   return ctx;
+}
+
+// The archived availability sheet references the retired roster. Rebuild its
+// candidate list directly. movesView_ and moveCheck_ enforce current ownership.
+function activePlayerPool_(ss, waivers) {
+  var sh = ss.getSheetByName('List2.0');
+  if (!sh) throw Error('List2.0 missing');
+  var count = Math.min(999, Math.max(1, sh.getLastRow()-1));
+  var stats = sh.getRange(2,2,count,9).getValues();
+  var roles = Object.create(null), info = Object.create(null), seen = Object.create(null);
+  var pool = [], agents = readList_(ss,18);
+  sh.getRange(2,21,count,2).getDisplayValues().forEach(function(r) {
+    if (r[0]) roles[key_(r[0])] = r[1];
+  });
+  function add(name) {
+    name = String(name || '').trim();
+    var k = key_(name);
+    if (!k || seen[k]) return;
+    seen[k] = true;
+    var r = info[k] || [];
+    pool.push({name:name, pro:r[8] || '', role:roles[k] || 'Unverified',
+      avg:typeof r[1] === 'number' ? r[1].toFixed(2) : '',
+      status:waivers.some(function(w){return key_(w)===k;}) ? 'Waivers' : 'Free agent'});
+  }
+  stats.forEach(function(r) {
+    if (r[0] && typeof r[1] === 'number') { info[key_(r[0])] = r; add(r[0]); }
+  });
+  agents.concat(waivers).forEach(add);
+  return pool.sort(function(a,b) {
+    return (b.avg === '' ? -Infinity : Number(b.avg)) - (a.avg === '' ? -Infinity : Number(a.avg)) || a.name.localeCompare(b.name);
+  });
 }
 
 // {teamId: [{name, row, col}]} from a roster tab: owner name as a header in B/F/J/N, 6 players under it.
@@ -546,13 +573,13 @@ function rosteredBy_(ctx, name) {
 }
 function onWaivers_(ctx, name) { var k = key_(name); return ctx.waivers.some(function (n) { return key_(n) === k; }); }
 
-// Rosters col R (18, F/A) or U (21, Waivers), rows 2–200.
+// Rosters 2.0 col R (18, F/A) or U (21, Waivers), rows 2–200.
 function readList_(ss, col) {
-  var sh = ss.getSheetByName('Rosters'); if (!sh) return [];
+  var sh = ss.getSheetByName('Rosters 2.0'); if (!sh) return [];
   return sh.getRange(2, col, 199, 1).getDisplayValues().map(function (r) { return String(r[0]).trim(); }).filter(String);
 }
 function writeList_(ss, col, list) {
-  var sh = ss.getSheetByName('Rosters'), rows = [];
+  var sh = ss.getSheetByName('Rosters 2.0'), rows = [];
   for (var i = 0; i < 199; i++) rows.push([list[i] || '']);
   sh.getRange(2, col, 199, 1).setValues(rows);
 }
