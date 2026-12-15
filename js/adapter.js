@@ -102,12 +102,20 @@ window.FGBF_ADAPTER = (() => {
 
   // opts.fresh: ask the feed to re-read the sheet if its kept copy is over a minute old (slower).
   // Without it the feed answers at once with the copy it already has. opts.signal cancels the request.
+  // Start network I/O before the renderer and mapping scripts finish loading.
+  const initial = window.FGBF_CONFIG;
+  const request = (cfg, url, ms, signal) => Promise.all([
+    getJson(url, ms, signal), getJson(cfg.staticUrl, 20000, signal).catch(() => ({}))
+  ]);
+  let early = initial && initial.feedUrl && !document.hidden ? request(initial, initial.feedUrl, 25000) : null;
+  if (early) early.catch(() => {}); // load handles rejection once the renderer is ready
   async function load(cfg, opts = {}) {
     let d, builtAt = null, periods = [];
     if (cfg.feedUrl) {
       const url = opts.fresh ? withParam(cfg.feedUrl, "fresh", "1") : cfg.feedUrl;
-      const [feed, st] = await Promise.all([getJson(url, opts.fresh ? 60000 : 25000, opts.signal),
-        getJson(cfg.staticUrl, 20000, opts.signal).catch(() => ({}))]);
+      const pending = cfg === initial && !opts.fresh && early;
+      if (pending) early = null;
+      const [feed, st] = await (pending || request(cfg, url, opts.fresh ? 60000 : 25000, opts.signal));
       builtAt = (feed && feed.raw && feed.raw.builtAt) || null;
       // Raw feed (schema 2): the site maps the sheet ranges itself. Older feeds arrive already mapped.
       // Periods from Season Setup (feed), else static.json. A Breaking Point match belongs to the period whose
