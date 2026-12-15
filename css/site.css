@@ -945,3 +945,54 @@ details.pastst tr.in td{background:light-dark(#eef8f0,#13261a)}
 .pc>.tgw>.tag{font-size:9.5px;padding:0 3px;white-space:nowrap}
 .pc>.tgw>.pst{margin-left:0;font-size:9px;padding:1px 4px}
 .pc>.sc>.pst{font-size:9.5px;padding:2px 5px;letter-spacing:0;vertical-align:2px}
+
+/* Hall of Fame (#hof): champions with title-game lineups, all-time standings, head-to-head grid, top lists. 360px first. */
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -2px}
+ul.hofch{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+ul.hofch>li{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+ul.hofch h3{margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:18px}
+ul.hofch h3 .yr{font:700 24px "Barlow Condensed",Inter,sans-serif;color:var(--hot,inherit)}
+ul.hofch h3 .ch{display:inline-flex;align-items:center;gap:6px}
+ul.hofch>li>p.as{margin:2px 0 8px;font-size:12.5px;color:var(--mute);display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+ul.hofch .crest{width:22px;height:22px;font-size:9px}
+.hlg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hl{border:1px solid var(--line);border-radius:10px;padding:6px 8px;min-width:0}
+.hl.win{border-color:#d4a017;background:light-dark(#fff8e1,#2a2410)}
+.hl h4{margin:0 0 4px;font-size:13px;display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hl ol{list-style:none;margin:0;padding:0;font-size:13px}
+.hl li{display:flex;justify-content:space-between;gap:6px;padding:2px 0}
+.hl li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hl li b,.hl .hlt b{font-variant-numeric:tabular-nums;font-weight:600}
+.hl .hlt{margin:4px 0 0;padding-top:4px;border-top:1px dashed var(--line);font-size:12px;color:var(--mute);display:flex;justify-content:space-between}
+.hl .hlt b{color:var(--ink)}
+table.hofst td .as{display:block;font-size:11px;color:var(--mute);margin-top:1px}
+table.hofst .tcell .as{display:inline;margin:0}
+table.h2h{border-collapse:collapse;width:100%;font-size:11px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+table.h2h th,table.h2h td{padding:6px 1px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+table.h2h thead th{font-size:10px;color:var(--mute);font-weight:600;max-width:40px;overflow:hidden;text-overflow:ellipsis}
+table.h2h tbody th{text-align:left;font-weight:600;padding-right:4px}
+table.h2h tbody th{display:flex;align-items:center;gap:3px;font-size:10.5px}
+table.h2h tbody th .crest{width:18px;height:18px;font-size:8px}
+table.h2h td.up{color:var(--fin);font-weight:700}
+table.h2h td.dn{color:light-dark(#b42318,#ff8a80)}
+table.h2h td.self{color:var(--line)}
+table.h2h tr.mine th,table.h2h tr.mine td{background:light-dark(#fff4ec,#2a1d16)}
+ol.hofl{list-style:none;margin:0;padding:0;counter-reset:hof}
+ol.hofl li{counter-increment:hof;display:grid;grid-template-columns:22px minmax(0,1fr) auto;grid-template-areas:"n w v" "n s v";gap:1px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+ol.hofl li:first-child{border-top:0}
+ol.hofl li::before{content:counter(hof);grid-area:n;font:700 16px "Barlow Condensed",Inter,sans-serif;color:var(--mute);text-align:center}
+ol.hofl li:first-child::before{content:"🥇";font-size:15px}
+ol.hofl .hw{grid-area:w;display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-weight:600;min-width:0}
+ol.hofl .hw .v{color:var(--mute);font-weight:500;font-size:12px}
+ol.hofl .hw .crest{width:20px;height:20px;font-size:8px}
+ol.hofl b{grid-area:v;font:600 20px "Barlow Condensed",Inter,sans-serif;font-variant-numeric:tabular-nums}
+ol.hofl .as{grid-area:s;font-size:11.5px;color:var(--mute)}
+ol.hofl .hw .nm{color:var(--ink);font-weight:700}
+p.hoft{display:flex;align-items:center;gap:5px;flex-wrap:wrap}p.hoft .crest{width:20px;height:20px;font-size:8px}
+/* All-play (League > All-play): not official, dashed box like the estimates. */
+.apbox .apspan{margin:2px 0 6px;font-size:12px}
+.aptab td.num .sub{display:block;font-size:10.5px;margin:0}
+.aptab th.num,.aptab td.num{padding-left:4px;padding-right:4px}
+.luck{font-weight:700}.luck.up{color:light-dark(#15803d,#4ade80)}.luck.dn{color:light-dark(#b91c1c,#f87171)}
+.pol.apw li{grid-template-columns:28px minmax(0,1fr) auto}
+.pol.apw .opct b{font:700 16px/1 "Barlow Condensed",sans-serif}
