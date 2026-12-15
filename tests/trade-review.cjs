@@ -43,6 +43,8 @@ console.log('PASS review retry, deadline, lock, veto, failed batch, swap, replay
 const app=fs.readFileSync('js/app.js','utf8');
 const env={D:{trades:[{...t,status:'Under review',ends:new Date(Date.now()+3600000).toISOString()}]},TR:{},
  team:x=>x,tname:x=>x,myTeam:()=>null,esc:x=>x,etFull:()=>'12:12 PM ET',VETOES:4};
+env.setInterval=()=>{};env.document={addEventListener(){}};
+vm.runInNewContext(app.slice(app.indexOf('  const confirmedVotes'),app.indexOf('  function tradeCard')),env);
 vm.runInNewContext(app.slice(app.indexOf('  function reviewBanner'),app.indexOf('  function route() {')),env);
 assert.match(env.reviewBanner('home'),/href="#trades".*TRADE UNDER REVIEW/);
 assert.match(env.reviewBanner('league'),/Spart.*Mamba/);
@@ -54,3 +56,30 @@ assert.equal(env.reviewBanner('home'),'');
 env.D.trades[0].status='Under review';env.D.trades[0].ends=new Date(0).toISOString();
 assert.equal(env.reviewBanner('home'),'');
 console.log('PASS banner link, players, PIN, owner, privacy, expiry');
+
+const sample={id:'T-009',status:'Under review',vetoes:0};
+env.D.trades=[{...sample}];env.TR.view={reviews:[{...sample}]};
+env.TR.sendingVeto=sample.id;
+assert.match(env.voteCount(sample),/Saving veto/);
+env.TR.sendingVeto=null;
+env.applyVoteTotals([{...sample,vetoes:1}]);
+assert.equal(env.D.trades[0].vetoes,1);
+assert.equal(env.TR.view.reviews[0].vetoes,1);
+env.D.trades=[{...sample}];env.applyVoteTotals([sample]);
+assert.match(env.voteCount(env.D.trades[0]),/1 of 4/);
+env.applyVoteTotals([{...sample,status:'Vetoed',vetoes:4}]);
+assert.equal(env.D.trades[0].status,'Vetoed');assert.equal(env.TR.view.reviews.length,0);
+const data=[['T-009','','AR','Huq','Spart','Mamba','Under review','accepted',new Date(Date.now()+60000).toISOString(),0],
+ ['secret','','AR','Huq','x','y','Proposed']];
+c.Sheets.Spreadsheets.Values={get:()=>({values:data}),update:({values},book,range)=>{
+ assert.match(range,/G2:L2$/);data[0].splice(6,6,...values[0]);
+}};
+c.CacheService.getScriptCache=()=>({get(){},put(){},remove(){}});
+assert.equal(c.submitVeto_('ar','T-009').ok,false);
+for(const [i,owner] of ['a','b','c','d'].entries()){
+ const result=c.submitVeto_(owner,'T-009');
+ assert.equal(result.vote.vetoes,i+1);
+ assert.equal(c.submitVeto_(owner,'T-009').ok,false);
+}
+assert.deepEqual(JSON.parse(c.voteTotals_()).totals,[{id:'T-009',status:'Vetoed',vetoes:4}]);
+console.log('PASS fast vote, stale refresh, pending, duplicate, privacy and fourth veto');
