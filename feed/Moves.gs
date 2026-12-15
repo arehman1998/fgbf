@@ -52,6 +52,13 @@ function handleMoves(req) {
     else if (act === 'moves_add') out = freeAgentAdd_(ctx, team, req);
     else if (act === 'moves_setdrop') out = setDrop_(ctx, team, req.id, req.drop);
     else out = { ok: true };
+    if (out.uncertain) return out;
+    if (act === 'moves_add') {
+      try { snapDrop_('moves:snap'); } catch (e) { console.error('Moves cache refresh failed'); }
+      try { CacheService.getScriptCache().remove('raw:n'); } catch (e) { console.error('Feed cache refresh failed'); }
+      try { out.view = movesView_(ctx, team); } catch (e) { if (out.ok) out.msg += ' Reload Moves to refresh.'; }
+      return out;
+    }
     SpreadsheetApp.flush();
     snapDrop_('moves:snap');
     if (!out.ok) { out.view = movesView_(ctx, team); return out; }
@@ -188,16 +195,129 @@ function reorderClaims_(ctx, team, ids) {
   return { ok: true, msg: 'Claim order saved.' };
 }
 
+// Free agency only. The caller holds the same user lock as discordTick.
+// One Sheets request commits every change in the league workbook. Never fall
+// back to sequential writes, even if the Advanced Sheets service is disabled.
 function freeAgentAdd_(ctx, team, req) {
   if (ctx.phase.kind !== 'fa') return { ok: false, error: phaseError_(ctx.phase, 'fa') };
   var chk = moveCheck_(ctx, team, String(req.add || '').trim(), String(req.drop || '').trim(), true);
   if (chk.error) return { ok: false, error: chk.error };
-  var done = applyMove_(ctx, team, chk.add, chk.drop, 'Free agent');
-  if (done.error) return { ok: false, error: done.error };
+  var add = chk.add, drop = chk.drop, owner = OWNER_NAMES[team];
   var until = new Date(ctx.now.getTime() + WAIVER_HOURS * 3600000);
-  logClaim_(ctx, team, { id: nextId_(ctx, 'F'), rank: 0, add: chk.add, drop: chk.drop, status: 'Done', note: 'Free agent add', processed: ctx.now, until: until });
-  notify_('🆕 ' + OWNER_NAMES[team] + ' added **' + chk.add + '** (free agent) and dropped ' + chk.drop + '. ' + chk.drop + ' is on waivers until ' + fmtEt_(until) + '.', false);
-  return { ok: true, changed: true, msg: chk.add + ' is on your roster. ' + chk.drop + ' is on waivers for 24 hours.' };
+  var id = nextId_(ctx, 'F'), plan;
+  try {
+    SpreadsheetApp.flush();
+    plan = freeAgentPlan_(ctx, team, add, drop, until, id);
+  } catch (e) {
+    console.error('Free agent preflight failed: ' + e.message);
+    return { ok: false, error: 'Pickup blocked before saving. Ask the commissioner to check the roster and move settings.' };
+  }
+  try {
+    Sheets.Spreadsheets.batchUpdate({requests: plan.requests}, ctx.ss.getId());
+  } catch (e) {
+    // Transport timeouts are ambiguous. Do not retry a potentially committed append.
+    console.error('Free agent batch failed: ' + String(e.message).split('\n')[0].slice(0,180));
+    try { snapDrop_('moves:snap'); CacheService.getScriptCache().remove('raw:n'); } catch (ignored) {}
+    return {ok:false, uncertain:true, error:'Could not confirm pickup. Check Transactions and reload before trying again.'};
+  }
+  ctx.waivers.push(drop);
+  ctx.rosters[team].forEach(function(p) { if (key_(p.name) === key_(drop)) p.name = add; });
+  var msg = add + ' is on your roster. ' + drop + ' is on waivers for 24 hours.';
+  // Discord and the separate private workbook cannot be part of the Sheets batch.
+  try {
+    post_('🆕 ' + owner + ' added **' + add + '** (free agent) and dropped ' + drop + '. ' + drop + ' is on waivers until ' + fmtEt_(until) + '.', true);
+  } catch (e) {
+    console.error('Discord delivery unconfirmed for ' + id);
+    msg += ' Discord delivery unconfirmed. Tell the commissioner. Do not resubmit.';
+  }
+  try {
+    var sh = SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup');
+    sh.getRange('B7:D12').getDisplayValues().forEach(function(r, ri) {
+      r.forEach(function(x, ci) {
+        if (x && key_(x) === key_(drop)) sh.getRange(7 + ri, 2 + ci).setValue(add);
+      });
+    });
+    SpreadsheetApp.flush();
+    snapDrop_('lu:' + team);
+  } catch (e) {
+    console.error('Private lineup sync unconfirmed for ' + id);
+    msg += ' Private lineup sync needs commissioner review. Do not resubmit.';
+  }
+  return {ok:true, changed:true, msg:msg};
+}
+
+function freeAgentPlan_(ctx, team, add, drop, until, id) {
+  var ss = ctx.ss, owner = OWNER_NAMES[team], requests = [];
+  var tx = ss.getSheetByName('Transactions'), subs = ss.getSheetByName(SUBMISSIONS_TAB);
+  var roster = ss.getSheetByName('Rosters');
+  if (!tx || !tx.getLastRow() || !subs || !roster || !ctx.tab || !ctx.phase.periodId ||
+      typeof Sheets === 'undefined') throw Error('Required sheet, period or Sheets service missing');
+  function row(values) {
+    return {values:values.map(function(x) { return {userEnteredValue:{stringValue:String(x)}}; })};
+  }
+  function put(sh, r, c, value) {
+    var cell = sh.getRange(r,c);
+    if (cell.getFormula() || !cell.canEdit() || cell.isPartOfMerge()) throw Error('Check ' + sh.getName() + ' ' + cell.getA1Notation());
+    requests.push({updateCells:{start:{sheetId:sh.getSheetId(),rowIndex:r-1,columnIndex:c-1},
+      rows:[row([value])],fields:'userEnteredValue'}});
+  }
+  function append(sh, values) {
+    requests.push({appendCells:{sheetId:sh.getSheetId(),rows:[row(values)],fields:'userEnteredValue'}});
+  }
+  ROSTER_TABS.forEach(function(name) {
+    var all = readRosters_(ss, name), hits = [];
+    Object.keys(OWNER_NAMES).forEach(function(t) {
+      if (!all[t] || all[t].length !== 6) throw Error('Incomplete roster in ' + name);
+      all[t].forEach(function(p) {
+        if (key_(p.name) === key_(add)) throw Error('Already rostered in ' + name);
+        if (key_(p.name) === key_(drop)) {
+          if (t !== team) throw Error('Different owner in ' + name);
+          hits.push(p);
+        }
+      });
+    });
+    if (hits.length !== 1) throw Error('Roster mismatch in ' + name);
+    put(ss.getSheetByName(name), hits[0].row, hits[0].col, add);
+  });
+  // R is the underlying pool, including rostered names. U is the waiver list.
+  [21,18].forEach(function(col) {
+    var range = roster.getRange(2,col,199,1), names = range.getDisplayValues(), formulas = range.getFormulas();
+    var free = -1, found = false;
+    names.forEach(function(r,i) {
+      var n = String(r[0]).trim();
+      if (n && key_(n) === key_(drop)) found = true;
+      if (col === 21 && n && key_(n) === key_(add)) throw Error('Player now on waivers');
+      if (!n && !formulas[i][0] && free < 0) free = i;
+    });
+    if (found && col === 21) throw Error('Drop already on waivers');
+    if (found) return;
+    if (free < 0) throw Error('Player list full');
+    put(roster,free+2,col,drop);
+  });
+  if (subs.getLastRow() > 1) {
+    subs.getRange(2,1,subs.getLastRow()-1,5).getDisplayValues().forEach(function(r,i) {
+      if (String(r[0]).trim().toLowerCase() !== owner.toLowerCase()) return;
+      r.slice(1).forEach(function(x,j) { if (x && key_(x) === key_(drop)) put(subs,i+2,j+2,add); });
+    });
+  }
+  var now = iso_(ctx.now);
+  append(tx,[Utilities.formatDate(ctx.now,'America/New_York','yyyy-MM-dd h:mm a'),owner,'Free agent',add,drop,'Free agent add (site)']);
+  append(ctx.tab,[id,now,owner,ctx.phase.periodId,'',add,drop,'Done','Free agent add',now,iso_(until)]);
+  return {requests:requests};
+}
+
+// Editor-only read check. No pickup, settlement, private lineup read or webhook call.
+function previewFreeAgentSetup() {
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  if (!ss.getSheetByName(CLAIMS_TAB)) throw Error('Missing move history');
+  Sheets.Spreadsheets.get(ss.getId(), {fields:'spreadsheetId'});
+  var ctx = movesCtx_(new Date());
+  if (ctx.phase.kind !== 'fa') throw Error('Free agency is not open: ' + ctx.phase.kind);
+  var chk = moveCheck_(ctx, 'ar', 'Spart', 'Skyz', true);
+  if (chk.error) throw Error(chk.error);
+  freeAgentPlan_(ctx,'ar',chk.add,chk.drop,new Date(ctx.now.getTime()+86400000),'PREVIEW');
+  if (!PropertiesService.getScriptProperties().getProperty('DISCORD_WEBHOOK')) throw Error('Discord is not configured');
+  console.log('PASS: AR pickup preflight. No changes or Discord messages. Delivery not tested.');
 }
 
 // ── Claim run ─────────────────────────────────────────────────────────────
