@@ -27,9 +27,9 @@ function run(mode) {
     Sheets:{Spreadsheets:{batchUpdate(p){events.push('batch');requests=p.requests;if(mode==='reject')throw Error();}}},
     post_(msg,ping){events.push(ping?'ping':'silent');if(mode==='discord')throw Error();},
     snapDrop_(){},CacheService:{getScriptCache:()=>({remove(){}})},checkPin_:()=>null,
-    LockService:{getUserLock:()=>({waitLock(){},releaseLock(){}})}};
+    LockService:{getUserLock:()=>({tryLock(){return true;},waitLock(){},releaseLock(){}})}};
   vm.runInNewContext(source,env);
-  env.movesCtx_=()=>ctx;env.settleMoves_=()=>{};env.movesView_=()=>{if(mode==='view')throw Error();return {};};
+  env.pickupSnapshot_=()=>ctx;env.movesCtx_=()=>ctx;env.settleMoves_=()=>{};env.movesView_=()=>{if(mode==='view')throw Error();return {};};
   env.readRosters_=(_,tab)=>({ar:mode==='split'&&tab==='Rosters 2.0'?[]:roster()});
   const submit=()=>env.handleMoves({action:'moves_add',team:'ar',add:'Spart',drop:'Skyz'});
   if(mode==='waiver')ctx.waivers.push('Spart');
@@ -67,3 +67,69 @@ assert.deepEqual(Array.from(pool,p=>p.name),['Spart','Skyz','Extra']);
 assert.equal(pool[1].status,'Waivers');
 assert.equal(pool[0].role,'Flex');
 console.log('PASS active sheets only');
+
+// Exercise the production snapshot path with Sheets API-shaped sparse rows.
+function grid(title, rows, sheetId) {
+  return {properties:{title,sheetId},data:[{rowData:rows.map(row=>({values:row.map(v=>({
+    effectiveValue:typeof v==='number'?{numberValue:v}:{stringValue:v}
+  }))}))}]};
+}
+const roster=[['','AR','Avg 2.0'],...['A','B','C','D','E','Skyz'].map(n=>['',n])];
+roster[1][17]='Spart';
+const players=[[],[]];players[0][22]='Pro/AM';players[1][1]='Spart';players[1][2]=73.48;
+const league=[['Team'],['AR']];league[0][20]='Waiver';league[1][20]=5;
+const sheets=[grid('Rosters 2.0',roster,0),grid('List2.0',players,2),
+  grid('Lineup Center',[[],[],[],[],['Open']],3),grid('Waiver Claims',[['ID']],4),
+  grid('Transactions',[['Date']],5),grid('Lineup Submissions',[['Owner'],['AR','Skyz']],6),
+  grid('Standings 2.0',league,7)];
+let writes=0, reads=0, notifications=0;
+const cache=new Map();
+Object.assign(env,{OWNER_NAMES:{ar:'AR'},SUBMISSIONS_TAB:'Lineup Submissions',
+  console:{error(){},log(){}},checkPin_:()=>null,LockService:{getUserLock:()=>({tryLock:()=>true,releaseLock(){}})},
+  movesPhase_:()=>({kind:'fa',periodId:'test'}),PropertiesService:{getScriptProperties:()=>({getProperty:()=>1})},
+  CacheService:{getScriptCache:()=>({get:k=>cache.get(k),put:(k,v)=>cache.set(k,v),remove(){}})},
+  Sheets:{Spreadsheets:{get:()=>{reads++;return {sheets}},batchUpdate:({requests})=>{
+    writes++;assert.equal(requests.length,6);assert.equal(requests[0].updateCells.start.sheetId,0);
+    assert.equal(requests[4].appendCells.sheetId,5);
+  }}},Utilities:{formatDate:()=>''},post_:()=>notifications++,iso_:d=>d.toISOString(),fmtEt_:String,snapDrop_(){}});
+const request={action:'moves_add',team:'ar',add:'Spart',drop:'Skyz',requestId:'a'.repeat(32)};
+const ok=env.handleMoves(request);
+assert.equal(ok.ok,true,JSON.stringify(ok));
+assert.equal(ok.view.roster[5],'Spart');
+assert.equal(ok.view.available.some(x=>x.name==='Spart'),false);
+assert.equal(env.handleMoves({...request,action:'moves_receipt'}).ok,true);
+assert.equal(env.handleMoves(request).ok,true);
+assert.deepEqual([reads,writes,notifications],[1,1,1]);
+sheets[0].data[0].rowData[6].values[1].userEnteredValue={formulaValue:'=test'};
+assert.equal(env.handleMoves({...request,requestId:'b'.repeat(32)}).ok,false);
+assert.equal(writes,1);
+console.log('PASS one batch read, one commit, repeat receipt, formula guard');
+
+const js=fs.readFileSync('js/app.js','utf8');
+const submit=js.slice(js.indexOf('async function submitPickup'),js.indexOf('async function movesCall'));
+async function browser(mode) {
+  let posts=0, lookups=0;
+  const timers=[];
+  const b={performance,crypto:require('node:crypto').webcrypto,AbortController,console:{info(){}},
+    MV:{team:'ar',pin:'test',view:{roster:['Skyz'],available:[{name:'Spart'}]}},C:{lineupUrl:'mock'},route(){},pull(){},
+    setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},
+    fetch:async(_,opts)=>{
+      const body=JSON.parse(opts.body);
+      if(body.action==='moves_add'){
+        posts++;
+        if(mode==='slow')return new Promise(()=>{});
+        if(mode!=='normal')throw Error();
+      }else lookups++;
+      return {ok:true,json:async()=>mode==='unknown'?{pending:true}:{ok:true,msg:'Recorded'}};
+    }};
+  vm.runInNewContext(submit,b);
+  const p=b.submitPickup({action:'moves_add'});
+  await b.submitPickup({action:'moves_add'});
+  if(mode==='slow')await timers.find(t=>t.ms===2200).fn();
+  await p;
+  assert.equal(posts,1);assert.equal(b.MV.busy,false);
+  assert.equal(lookups,mode==='normal'?0:1);
+  assert.match(b.MV.msg,mode==='unknown'?/unconfirmed/:/Recorded/);
+  console.log('PASS browser',mode);
+}
+(async()=>{for(const mode of ['normal','slow','lost','unknown'])await browser(mode)})().catch(e=>{console.error(e);process.exitCode=1});
