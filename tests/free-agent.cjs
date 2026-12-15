@@ -8,8 +8,8 @@ function run(mode) {
     getName:()=>name,getSheetId:()=>i,getLastRow:()=>2,
     getRange:(r,c)=>({
       getDisplayValues:()=>i===3?[['AR','Skyz']]:[['']],
-      getFormulas:()=>[['']],getFormula:()=>'',canEdit:()=>!(i===1 && mode==='protected'),
-      isPartOfMerge:()=>i===1 && c===2 && mode.startsWith('merge'),
+      getFormulas:()=>[['']],getFormula:()=>'',canEdit:()=>!(i===0 && mode==='protected'),
+      isPartOfMerge:()=>i===0 && c===2 && mode.startsWith('merge'),
       getMergedRanges:()=>[{getRow:()=>r,getColumn:()=>mode==='mergeInterior'?1:c,getNumRows:()=>mode==='mergeVertical'?2:1,
         getNumColumns:()=>2,canEdit:()=>mode!=='mergeProtected',getA1Notation:()=>'B16:C16'}],getA1Notation:()=>'B16'
     })
@@ -30,7 +30,7 @@ function run(mode) {
     LockService:{getUserLock:()=>({waitLock(){},releaseLock(){}})}};
   vm.runInNewContext(source,env);
   env.movesCtx_=()=>ctx;env.settleMoves_=()=>{};env.movesView_=()=>{if(mode==='view')throw Error();return {};};
-  env.readRosters_=(_,tab)=>({ar:mode==='split'&&tab==='Rosters'?[]:roster()});
+  env.readRosters_=(_,tab)=>({ar:mode==='split'&&tab==='Rosters 2.0'?[]:roster()});
   const submit=()=>env.handleMoves({action:'moves_add',team:'ar',add:'Spart',drop:'Skyz'});
   if(mode==='waiver')ctx.waivers.push('Spart');
   if(mode==='locked')ctx.phase.kind='locked';
@@ -41,15 +41,29 @@ function run(mode) {
   if(mode==='reject'){assert.equal(result.ok,false);assert.deepEqual(events,['batch']);return;}
   assert.equal(result.ok,true);
   assert.deepEqual(events,['batch','ping','private']);
-  assert.equal(requests.length,7);
-  assert.deepEqual(Array.from(requests.slice(0,5),r=>[r.updateCells.start.sheetId,r.updateCells.start.columnIndex,
-    r.updateCells.rows[0].values[0].userEnteredValue.stringValue]),[[0,1,'Spart'],[1,1,'Spart'],[1,20,'Skyz'],[1,17,'Skyz'],[3,1,'Spart']]);
+  assert.equal(requests.length,6);
+  assert.deepEqual(Array.from(requests.slice(0,4),r=>[r.updateCells.start.sheetId,r.updateCells.start.columnIndex,
+    r.updateCells.rows[0].values[0].userEnteredValue.stringValue]),[[0,1,'Spart'],[0,20,'Skyz'],[0,17,'Skyz'],[3,1,'Spart']]);
   const values=i=>Array.from(requests[i].appendCells.rows[0].values,x=>x.userEnteredValue.stringValue);
-  assert.deepEqual(values(5).slice(1,5),['AR','Free agent','Spart','Skyz']);
-  assert.equal(Date.parse(values(6)[10])-now.getTime(),86400000);
+  assert.deepEqual(values(4).slice(1,5),['AR','Free agent','Spart','Skyz']);
+  assert.equal(Date.parse(values(5)[10])-now.getTime(),86400000);
   if(mode==='discord'||mode==='private')assert.match(result.msg,/Do not resubmit/);
   assert.equal(submit().ok,false);assert.equal(events.length,3);
 }
 for(const mode of ['ok','mergeAnchor','mergeProtected','mergeInterior','mergeVertical','split','protected','missing','locked','waiver','reject','discord','private','view']){
   run(mode);console.log('PASS',mode);
 }
+
+const env={key_:s=>s.toLowerCase()};
+vm.runInNewContext(source,env);
+assert.deepEqual(Array.from(env.ROSTER_TABS),['Rosters 2.0']);
+const pool=env.activePlayerPool_({getSheetByName(n){
+  assert.ok(['List2.0','Rosters 2.0'].includes(n));
+  return {getLastRow:()=>4,getRange:(r,c)=>({
+    getValues:()=>[['Spart',73.48],['Skyz',52.13],['Blank','']],
+    getDisplayValues:()=>c===21?[['Spart','Flex']]:[['spart'],['Extra']]})};
+}},['Skyz']);
+assert.deepEqual(Array.from(pool,p=>p.name),['Spart','Skyz','Extra']);
+assert.equal(pool[1].status,'Waivers');
+assert.equal(pool[0].role,'Flex');
+console.log('PASS active sheets only');
