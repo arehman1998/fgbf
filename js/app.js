@@ -639,6 +639,28 @@
       <p class="fine">The rest of the regular season (to week 19) played ${Number(e.odds.sims || 0).toLocaleString("en-US")} times from today's official records. Scores are drawn around each roster's strength on the sheet's 35-point win curve, and the top 4 by record, then points for, make it. “Clinched” and “Eliminated” come from Standings 2.0. Both lists are redone each week once it's Final, by the league's feed script.</p></section>`;
   }
 
+  // All-play records and schedule luck: finished numbers from the feed (feed/AllPlay.gs), Final weeks only, unrounded
+  // scores. Not official. Its own page under League, in a dashed "Not official" box; nothing here is worked out on the site.
+  function allPlayView() {
+    $("#picker").innerHTML = "";
+    const a = D.allPlay, me = myTeam(), tag = `<span class="esttag">Not official</span>`;
+    const intro = `<p class="fine top">How each team would have done if it played <b>all 7 other teams</b> every week, from Final weekly totals. Ties are decided on unrounded scores. The official standings stay on the <a href="#league">Standings</a> page.</p>`;
+    if (!a) return `<section class="estbox apbox" aria-labelledby="aph"><div class="mhead"><h2 id="aph">All-play standings</h2>${tag}</div>${intro}<p class="empty">All-play numbers start after the feed script update.</p></section>`;
+    if (!a.rows.length) return `<section class="estbox apbox" aria-labelledby="aph"><div class="mhead"><h2 id="aph">All-play standings</h2>${tag}</div>${intro}<p class="empty">No Final weeks yet. The table fills in once week 1 is Final.</p></section>`;
+    const luck = v => { const z = Math.abs(v) < 0.005; return `<span class="luck ${z ? "" : v > 0 ? "up" : "dn"}">${z ? "0.00" : (v > 0 ? "+" : "−") + Math.abs(v).toFixed(2)}</span>`; };
+    const rows = a.rows.map(r => { const t = team(r.teamId); if (!t) return "";
+      return `<tr class="${r.teamId === me ? "mine" : ""}"><td class="rk"><b>${r.rank}</b></td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}<span class="tinfo"><span class="tnm">${tname(t)}</span><span class="wl">Actual ${record(r.actual)}</span></span></a></td>
+        <td class="num"><b>${record(r)}</b><span class="sub">${r.pct == null ? "" : r.pct.toFixed(1) + "%"}</span></td><td class="num">${r.expW.toFixed(2)}</td><td class="num">${luck(r.luck)}</td></tr>`; }).join("");
+    const lw = a.lastWeek, wkList = lw ? lw.rows.map(r => { const t = team(r.teamId); if (!t) return "";
+      return `<li class="${r.teamId === me ? "mine" : ""}">${crest(t)}<span class="pn">${tname(t)}<span class="sub">${pts(r.points)} pts</span></span><span class="opct"><b>${record(r)}</b></span></li>`; }).join("") : "";
+    const span = a.weeks.length === 1 ? `week ${a.weeks[0]}` : `weeks ${a.weeks[0]}–${a.through} (${a.weeks.length} Final)`;
+    return `<section class="estbox apbox" aria-labelledby="aph"><div class="mhead"><h2 id="aph">All-play standings</h2>${tag}</div>${intro}
+      <p class="sub apspan">Through ${esc(span)}</p>
+      <table class="stand aptab"><thead><tr><th class="rk">#</th><th>Team</th><th class="num">All-play</th><th class="num">Exp. W</th><th class="num">Luck</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="fine"><b>All-play</b> = wins and losses against every other team's score each Final week. <b>Exp. W</b> = the wins those scores were worth (all-play win share each week, added up). <b>Luck</b> = actual wins minus expected wins: plus means the schedule helped, minus means it hurt. Actual records come from Standings 2.0. Worked out by the league's feed script.</p>
+      ${lw ? `<div class="mhead odh"><h2 id="apw">Week ${esc(lw.week)} all-play</h2>${tag}</div><ol class="pol apw" aria-labelledby="apw">${wkList}</ol>` : ""}</section>`;
+  }
+
   function leagueView() {
     $("#picker").innerHTML = "";
     const dash = v => v == null ? "—" : v;
@@ -1546,8 +1568,8 @@
   const rdot = on => on ? `<span class="rdot" aria-label="new"></span>` : "";
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
   // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
-  const GROUPS = { home: "home", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", recap: "league", history: "league", lineup: "manage", trades: "manage", moves: "manage" };
-  const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["recap", "Recap"], ["history", "History"]],
+  const GROUPS = { home: "home", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", allplay: "league", recap: "league", history: "league", lineup: "manage", trades: "manage", moves: "manage" };
+  const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["allplay", "All-play"], ["recap", "Recap"], ["history", "History"]],
                  manage: [["lineup", "Lineup"], ["trades", "Trades"], ["moves", "Moves"]] };
   const lastSub = {};
   function navRender(tab, k) {
@@ -1569,12 +1591,12 @@
   }
   function route() {
     const k = location.hash.slice(1) || "home";
-    const tab = k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "alerts", "league", "recap", "history", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    const tab = k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "alerts", "league", "allplay", "recap", "history", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
     navRender(tab, k);
     sideView();
     bellRender();
-    $("#view").innerHTML = tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    $("#view").innerHTML = tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
   }
 
   // Desktop sidebar (shown at 1100px and wider, hidden on phones): standings, waiver order, latest moves. Same finished values as the main column.

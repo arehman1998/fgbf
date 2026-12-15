@@ -144,7 +144,8 @@ window.FGBF_ADAPTER = (() => {
       periodNames: d.periodNames || {}, proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || [], transactions: d.transactions || null,
       draft: d.draft || null, trades: d.trades || null, tradeInbox: d.tradeInbox || {}, lineupSaved: d.lineupSaved || null, amPlayers: d.amPlayers || null, waivers: d.waivers || null, periods, transfers: d.transfers || [], playerStatus: d.playerStatus || [],
       estimates: d.estimates && d.estimates.v ? d.estimates : null,
-      grades: d.grades && d.grades.v ? d.grades : null
+      grades: d.grades && d.grades.v ? d.grades : null,
+      allPlay: d.allPlay && d.allPlay.v ? d.allPlay : null
     };
   }
   return { load };

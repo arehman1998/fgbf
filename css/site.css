@@ -943,3 +943,10 @@ details.pastst tr.in td{background:light-dark(#eef8f0,#13261a)}
 .pol.grades .gsc{font:700 17px/28px "Barlow Condensed",sans-serif;text-align:right}
 .glet{display:grid;place-items:center;height:28px;border-radius:8px;font:800 15px/1 "Barlow Condensed",sans-serif;color:#fff;background:#6b7280}
 .glet.ga{background:#15803d}.glet.gb{background:#1d4ed8}.glet.gc{background:#a16207}.glet.gd{background:#c2410c}.glet.gf{background:#b91c1c}
+/* All-play (League > All-play): not official, dashed box like the estimates. */
+.apbox .apspan{margin:2px 0 6px;font-size:12px}
+.aptab td.num .sub{display:block;font-size:10.5px;margin:0}
+.aptab th.num,.aptab td.num{padding-left:4px;padding-right:4px}
+.luck{font-weight:700}.luck.up{color:light-dark(#15803d,#4ade80)}.luck.dn{color:light-dark(#b91c1c,#f87171)}
+.pol.apw li{grid-template-columns:28px minmax(0,1fr) auto}
+.pol.apw .opct b{font:700 16px/1 "Barlow Condensed",sans-serif}

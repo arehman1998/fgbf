@@ -2903,5 +2903,203 @@
     }
    ]
   }
- ]
+ ],
+ "allPlay": {
+  "v": 1,
+  "weeks": [
+   1
+  ],
+  "through": 1,
+  "rows": [
+   {
+    "teamId": "chin",
+    "w": 7,
+    "l": 0,
+    "t": 0,
+    "pct": 100,
+    "actual": {
+     "w": 1,
+     "l": 0,
+     "t": 0
+    },
+    "expW": 1,
+    "luck": 0,
+    "weeks": 1,
+    "rank": 1
+   },
+   {
+    "teamId": "huq",
+    "w": 6,
+    "l": 1,
+    "t": 0,
+    "pct": 85.71,
+    "actual": {
+     "w": 1,
+     "l": 0,
+     "t": 0
+    },
+    "expW": 0.86,
+    "luck": 0.14,
+    "weeks": 1,
+    "rank": 2
+   },
+   {
+    "teamId": "lij",
+    "w": 5,
+    "l": 2,
+    "t": 0,
+    "pct": 71.43,
+    "actual": {
+     "w": 1,
+     "l": 0,
+     "t": 0
+    },
+    "expW": 0.71,
+    "luck": 0.29,
+    "weeks": 1,
+    "rank": 3
+   },
+   {
+    "teamId": "ar",
+    "w": 4,
+    "l": 3,
+    "t": 0,
+    "pct": 57.14,
+    "actual": {
+     "w": 1,
+     "l": 0,
+     "t": 0
+    },
+    "expW": 0.57,
+    "luck": 0.43,
+    "weeks": 1,
+    "rank": 4
+   },
+   {
+    "teamId": "roho",
+    "w": 3,
+    "l": 4,
+    "t": 0,
+    "pct": 42.86,
+    "actual": {
+     "w": 0,
+     "l": 1,
+     "t": 0
+    },
+    "expW": 0.43,
+    "luck": -0.43,
+    "weeks": 1,
+    "rank": 5
+   },
+   {
+    "teamId": "ilya",
+    "w": 2,
+    "l": 5,
+    "t": 0,
+    "pct": 28.57,
+    "actual": {
+     "w": 0,
+     "l": 1,
+     "t": 0
+    },
+    "expW": 0.29,
+    "luck": -0.29,
+    "weeks": 1,
+    "rank": 6
+   },
+   {
+    "teamId": "tan",
+    "w": 1,
+    "l": 6,
+    "t": 0,
+    "pct": 14.29,
+    "actual": {
+     "w": 0,
+     "l": 1,
+     "t": 0
+    },
+    "expW": 0.14,
+    "luck": -0.14,
+    "weeks": 1,
+    "rank": 7
+   },
+   {
+    "teamId": "shah",
+    "w": 0,
+    "l": 7,
+    "t": 0,
+    "pct": 0,
+    "actual": {
+     "w": 0,
+     "l": 1,
+     "t": 0
+    },
+    "expW": 0,
+    "luck": 0,
+    "weeks": 1,
+    "rank": 8
+   }
+  ],
+  "lastWeek": {
+   "week": 1,
+   "rows": [
+    {
+     "teamId": "chin",
+     "w": 7,
+     "l": 0,
+     "t": 0,
+     "points": 332.82
+    },
+    {
+     "teamId": "huq",
+     "w": 6,
+     "l": 1,
+     "t": 0,
+     "points": 330.04
+    },
+    {
+     "teamId": "lij",
+     "w": 5,
+     "l": 2,
+     "t": 0,
+     "points": 314.6
+    },
+    {
+     "teamId": "ar",
+     "w": 4,
+     "l": 3,
+     "t": 0,
+     "points": 311.34
+    },
+    {
+     "teamId": "roho",
+     "w": 3,
+     "l": 4,
+     "t": 0,
+     "points": 308.07
+    },
+    {
+     "teamId": "ilya",
+     "w": 2,
+     "l": 5,
+     "t": 0,
+     "points": 297.38
+    },
+    {
+     "teamId": "tan",
+     "w": 1,
+     "l": 6,
+     "t": 0,
+     "points": 291.33
+    },
+    {
+     "teamId": "shah",
+     "w": 0,
+     "l": 7,
+     "t": 0,
+     "points": 289.2
+    }
+   ]
+  }
+ }
 }
