@@ -1,6 +1,6 @@
 # FGBF 2027: technical handoff for ChatGPT
 
-Last updated: **December 15, 2026** (player profiles and league dashboard). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
+Last updated: **December 15, 2026** (PIN roster consistency). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
 
 This file is the single starting point for an assistant (ChatGPT or another AI) that helps the commissioner with
 FGBF 2027, the eight-owner Call of Duty League fantasy league. Read it fully before you touch the workbook, the
@@ -340,6 +340,8 @@ The text of these formulas is also in `js/config.js` → `scoring` for explanati
 ---
 
 ## 7. Waivers and free agency workflow
+
+Dec 15 roster fix supersedes older cache notes. Moves.gs loads a fresh context on PIN open. Lineups.gs reads eligibility from Rosters 2.0 on open and again under the save lock. Only selections come from the owner file. Missing starters require explicit selection. Site discards stale forms on roster changes. Deploy both files together to the existing web app. Rollback version 33. Never replay AR or Huq pickups.
 
 **Dec 15 speed revision, pending deployment.** AR already acquired Spart for Skyz at 1:46 AM ET. Transactions and Rosters 2.0 confirmed the pickup with Skyz in U and priority 5. Commissioner reported Discord arrival despite a browser error. Do not replay. Use previewPickupSpeed for read-only timing, not previewFreeAgentSetup which expects the old roster. Record live commit time from the next legitimate pickup. The browser asks moves_receipt for the signed-in team's request ID if the response lags. A receipt confirms the atomic workbook commit only. Discord and private sync finish separately. No new triggers. Deploy the existing web app as a new version and merge the matching site change through PR. Roll back to the prior deployed version, restore checked backup if needed and revert web assets via PR. Never reverse a roster move as part of a code rollback.
 

@@ -53,13 +53,27 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
+// Ownership is always read from Rosters 2.0. Private files supply selections only.
+function currentLineup_(team, sh) {
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  var names = (readRosters_(ss, 'Rosters 2.0')[team] || []).map(function(x){return x.name;});
+  var keys = names.map(function(n){return key_(n);});
+  if (keys.length !== 6 || new Set(keys).size !== 6 || keys.some(function(k){return !k;})) throw Error('Roster incomplete');
+  var v = readLineup(sh || SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup'));
+  function owned(n){return n && names[keys.indexOf(key_(n))] || '';}
+  v.eligible = names;
+  v.defaults = v.defaults.map(owned);
+  v.changes = v.changes.map(owned);
+  return v;
+}
+
 function handleLineup(req) {
   var team = String(req.team || '').toLowerCase();
   var bad = checkPin_(team, req.pin);
   if (bad) return { ok: false, error: bad };
 
   // Opening the form reads only short-lived copies (no spreadsheet, no script lock): the lock check and this owner's file.
-  if (req.action !== 'save') return { ok: true, lineup: lineupFor_(team), lock: lockState(new Date(), true) };
+  if (req.action !== 'save') return { ok: true, lineup: currentLineup_(team), lock: lockState(new Date(), true) };
   var sh = SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup');
   var lock = lockState(new Date());
   if (req.action === 'save') {
@@ -68,7 +82,7 @@ function handleLineup(req) {
     var guard = LockService.getUserLock();   // not the script lock: the stats run and Discord tick hold that for up to a minute
     guard.waitLock(45000);
     try {
-      var view = readLineup(sh);
+      var view = currentLineup_(team, sh);
       var bad = checkPicks(picks, view.eligible);
       if (bad) return { ok: false, error: bad };
       sh.getRange('C7:C10').setValues(picks.map(function (p) { return [p]; }));
@@ -79,7 +93,9 @@ function handleLineup(req) {
     } finally { guard.releaseLock(); }
     console.log('Lineup saved for ' + team + ': ' + picks.join(', '));
     var after = readLineup(sh);
-    snapPut_('lu:' + team, after, new Date(Date.now() + LINEUP_KEEP_MS));
+    after.eligible = view.eligible;
+    after.defaults = view.defaults;
+    snapDrop_('lu:' + team);
     return { ok: true, saved: true, lineup: after, lock: lock };
   }
   return { ok: true, lineup: readLineup(sh), lock: lock };

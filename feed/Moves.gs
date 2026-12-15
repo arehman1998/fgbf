@@ -39,7 +39,7 @@ function handleMoves(req) {
   if (req.action === 'moves_receipt') return pickupReceipt_(team,req) || {pending:true};
   // Opening the tab only reads: no script lock (the 15-minute stats run and the 5-minute Discord tick hold it for up to a
   // minute, and waiting on them made opening slow) and no settling (the 5-minute trigger runs claims and clears waivers).
-  if (String(req.action || '') === 'moves_load') return { ok: true, view: movesView_(movesCtxCached_(new Date()), team) };
+  if (String(req.action || '') === 'moves_load') return { ok: true, view: movesView_(movesCtx_(new Date(), false), team) };
   var guard = LockService.getUserLock();   // not the script lock: the stats run and Discord tick hold that for up to a minute
   var pickup=req.action==='moves_add', started=Date.now();
   if (pickup) {
