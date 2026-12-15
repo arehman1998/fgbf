@@ -99,6 +99,7 @@
 
   document.querySelectorAll("[data-waiver]").forEach(a => { a.href = waiverHref(); if (C.movesOn) { a.removeAttribute("target"); a.removeAttribute("rel"); } });
   $("#league").textContent = C.leagueName;
+  $("#league").addEventListener("click", () => window.scrollTo(0, 0));
 
   let D;
   const team = id => D.teams.find(t => t.id === id);
@@ -282,9 +283,11 @@
 
   function teamView(id) {
     const t = team(id) || D.teams[0];
-    $("#picker").innerHTML = `<nav aria-label="Choose a team"><div class="chips">${D.teams.map(x =>
-      `<a class="chip" href="#${esc(x.id)}" aria-current="${x.id === t.id}">${crest(x)}<span>${tname(x)}</span></a>`).join("")}</div></nav>`;
-    const cur = $(".chip[aria-current=true]"); if (cur) cur.scrollIntoView({ block: "nearest", inline: "center" });
+    $("#picker").innerHTML = routeMenu("Matchup", D.teams.map(x => {
+      const game = matchOf(x.id);
+      const opponent = game && team(game.home.teamId === x.id ? game.away.teamId : game.home.teamId);
+      return [x.id, tname(x) + (opponent ? " vs " + tname(opponent) : "")];
+    }), t.id);
     const m = matchOf(t.id), luOf = x => x && D.lineups.find(l => l.teamId === x.id && l.periodId === D.period.id);
     const lu = luOf(t);
     let h = "", opp = null;
@@ -690,8 +693,6 @@
   const earlyOf = x => !x || x.week == null || x.week <= EARLY_WEEKS;
   const earlyTag = x => earlyOf(x) ? `<span class="earlytag" title="Only ${Number(x && x.week) || 0} Final week${Number(x && x.week) === 1 ? "" : "s"} so far">Early estimate</span>` : "";
   const earlyNote = x => earlyOf(x) ? `<p class="earlynote"><b>Early estimate.</b> ${x && x.week ? `Only ${x.week} Final week${x.week === 1 ? "" : "s"} so far` : "No Final weeks yet"}, so this leans on roster strength and will move a lot. It settles after week ${EARLY_WEEKS}.</p>` : "";
-  const leagueSeg = cur => `<nav class="lseg" aria-label="Standings views">${[["league", "Standings"], ["power", "Power Rankings"], ["odds", "Playoff Odds"]].map(([id, l]) =>
-    `<a href="#${id}"${id === cur ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
   const estMissing = what => `<p class="empty">${what} show here once the league's feed script has worked them out.</p>`;
   function powerView() {
     const e = EST(); if (!e || !e.power || !(e.power.rows || []).length) return estMissing("Power rankings");
@@ -740,13 +741,13 @@
       <p class="fine"><b>All-play</b> = wins and losses against every other team's score each Final week. <b>Exp. W</b> = the wins those scores were worth (all-play win share each week, added up). <b>Luck</b> = actual wins minus expected wins: plus means the schedule helped, minus means it hurt. Actual records come from Standings 2.0. Worked out by the league's feed script.</p>
       ${lw ? `<div class="mhead odh"><h2 id="apw">Week ${esc(lw.week)} all-play</h2>${tag}</div><ol class="pol apw" aria-labelledby="apw">${wkList}</ol>` : ""}</section>`;
   }
-  const powerPage = () => { $("#picker").innerHTML = ""; return leagueSeg("power") + powerView(); };
-  const oddsPage = () => { $("#picker").innerHTML = ""; return leagueSeg("odds") + oddsView() + playoffView(); };
+  const powerPage = () => { $("#picker").innerHTML = ""; return powerView(); };
+  const oddsPage = () => { $("#picker").innerHTML = ""; return oddsView() + playoffView(); };
 
   function leagueView() {
     $("#picker").innerHTML = "";
     const dash = v => v == null ? "—" : v;
-    let h = leagueSeg("league") + `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
+    let h = `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
       <table class="stand"><thead><tr><th class="rk">Rank</th><th>Team</th><th class="num wv">Waiver</th><th class="num">PF</th><th class="num">PA</th></tr></thead><tbody>${D.teams.map((t, i) =>
       `${i === 4 ? `<tr class="cutrow"><td colspan="5"><span>Playoff line · top 4 make it</span></td></tr>` : ""}<tr class="${[t.id === myTeam() ? "mine" : "", i < 4 ? "in" : ""].filter(Boolean).join(" ")}"><td class="rk"><b>${esc(t.standing)}</b>${moveTag(t.move)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}<span class="tinfo"><span class="tnm">${tname(t)}</span>${t.name && t.ownerName ? `<span class="oname">${esc(t.ownerName)}</span>` : ""}<span class="wl">${record(t.record)}${stk(t.streak) ? ` · ${stk(t.streak)}` : ""}</span></span></a></td>
         <td class="num wv">${dash(t.waiver)}</td><td class="num">${t.pf == null ? "—" : pts(t.pf)}</td><td class="num">${t.pa == null ? "—" : pts(t.pa)}</td></tr>`).join("")}</tbody></table>
@@ -1857,12 +1858,20 @@
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
   // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
   const GROUPS = { home: "home", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", hof: "league", scoring: "league", lineup: "manage", trades: "manage", moves: "manage" };
-  const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["allplay", "All-play"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["history", "History"], ["scoring", "Scoring"]],
+  const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["power", "Power rankings"], ["odds", "Playoff odds"], ["allplay", "All-play"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["history", "History"], ["scoring", "Scoring"]],
                  manage: [["lineup", "Lineup"], ["trades", "Trades"], ["moves", "Moves"]] };
   const lastSub = {};
+  // Labels are escaped team names or fixed navigation strings.
+  function routeMenu(label, items, selected) {
+    return `<label class="route-menu">${label}<select data-route aria-label="${label}">${items.map(([id, name]) =>
+      `<option value="${esc(id)}"${id === selected ? " selected" : ""}>${name}</option>`).join("")}</select></label>`;
+  }
+  document.addEventListener("change", e => {
+    if (e.target.matches("select[data-route]")) location.hash = e.target.value;
+  });
   function navRender(tab, k) {
     const grp = GROUPS[tab]; if (SUBS[grp]) lastSub[grp] = tab;
-    const cur = tab === "power" || tab === "odds" ? "league" : tab; // Power Rankings and Playoff Odds sit under Standings
+    const cur = tab;
     const keys = dotKeys(); if (tab === "moves") markSeen(keys.moves); if (tab === "lineup") markSeen(keys.lineup);
     const dots = { moves: dotOn("moves", keys), lineup: dotOn("lineup", keys) };
     document.querySelectorAll(".bnav a").forEach(a => {
@@ -1876,7 +1885,7 @@
       else if (g === "manage" && (dots.moves || dots.lineup)) { a.insertAdjacentHTML("beforeend", rdot(true)); a.setAttribute("aria-label", "Manage, something new"); }
       else a.removeAttribute("aria-label");
     });
-    $("#subtabs").innerHTML = SUBS[grp] ? `<nav class="subtabs" aria-label="${esc(grp)} sections">${SUBS[grp].map(([id, label]) => `<a href="#${id}"${id === cur ? ' aria-current="page"' : ""}>${label}${id === "trades" ? badge(tradeCount()) : id === "moves" ? rdot(dots.moves) : id === "lineup" ? rdot(dots.lineup) : ""}</a>`).join("")}</nav>` : "";
+    $("#subtabs").innerHTML = grp === "league" ? routeMenu("League", SUBS.league, cur) : SUBS[grp] ? `<nav class="subtabs" aria-label="${esc(grp)} sections">${SUBS[grp].map(([id, label]) => `<a href="#${id}"${id === cur ? ' aria-current="page"' : ""}>${label}${id === "trades" ? badge(tradeCount()) : id === "moves" ? rdot(dots.moves) : id === "lineup" ? rdot(dots.lineup) : ""}</a>`).join("")}</nav>` : "";
   }
   function route() {
     const k = location.hash.slice(1) || "home";
@@ -1933,7 +1942,7 @@
     const targets = [p && p.lockAt && { at: p.lockAt, label: p.label }, np && np.lockAt && { at: np.lockAt, label: np.label }]
       .filter(t => t && Date.parse(t.at) > now).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     const lockedNow = p && p.locked && !(p.lockAt && Date.parse(p.lockAt) > now);
-    let h = lockedNow ? `<span class="lk on">🔒 Rosters locked · ${esc(p.label)}</span>` : "";
+    let h = lockedNow ? `<span class="lk on">🔒 Locked</span>` : "";
     if (targets[0]) {
       const ms = Date.parse(targets[0].at) - now, s = Math.floor(ms / 1000);
       const d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
@@ -1977,7 +1986,7 @@
       lineups: d.lineups.map(l => ({ ...l, starters: l.starters.map(fix), bench: (l.bench || []).map(fix) })) };
     const dc = $("#discord"); if (dc) { dc.hidden = !C.discordUrl; if (C.discordUrl) dc.href = C.discordUrl; }
     lockbar(); if (!lockTimer) lockTimer = setInterval(lockbar, 1000);
-    $("#updated").textContent = "Last updated " + etTime(d.updatedAt); $("#updated").classList.remove("loading");
+    $("#updated").textContent = "Updated " + etTime(d.updatedAt); $("#updated").classList.remove("loading");
     $("#period").innerHTML = `<span><b>${esc((C.periodNames || {})[d.period.id] || (d.periodNames || {})[d.period.id] || d.period.label || d.period.id)}</b> · <span class="nw">${esc(range(d.period.start, d.period.end))}</span></span>`;
     $("#pstatus").innerHTML = phaseBadge(d.period.status);
     $("#note").textContent = d.source || "";
@@ -1995,7 +2004,7 @@
   }
   // Seasonal look on/off (kept on this device). Off also stops the snow.
   (function () {
-    const on = () => localStorage.getItem("fgbf-season") !== "off";
+    const on = () => localStorage.getItem("fgbf-season") === "on";
     try { if (!on()) document.body.classList.remove("xmas"); } catch (e) {}
     document.addEventListener("click", e => { const b = e.target.closest("#seasonbtn"); if (!b) return;
       try { localStorage.setItem("fgbf-season", on() ? "off" : "on"); } catch (x) {}
@@ -2069,7 +2078,7 @@
   function showFallback(why) {
     if (D || !fallback) return;
     fallback.then(d => { if (D || !d) return; lastJson = JSON.stringify({ ...d, builtAt: null }); show(d);
-      setNote(`<b>${why}</b> Showing the saved copy from ${esc(etTime(d.updatedAt))}, not live. Retrying automatically.`); })
+      setNote(`<b>${why}</b> Saved ${esc(etTime(d.updatedAt))} · Retrying.`); })
       .catch(() => { if (!D) $("#view").innerHTML = `<section class="down"><h2>Scores temporarily unavailable</h2><p>Please check back shortly.</p></section>`; });
   }
   function start() {

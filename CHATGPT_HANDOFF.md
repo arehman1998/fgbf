@@ -1,6 +1,6 @@
 # FGBF 2027: technical handoff for ChatGPT
 
-Last updated: **December 15, 2026** (early season archive). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
+Last updated: **December 15, 2026** (responsive navigation). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
 
 This file is the single starting point for an assistant (ChatGPT or another AI) that helps the commissioner with
 FGBF 2027, the eight-owner Call of Duty League fantasy league. Read it fully before you touch the workbook, the
@@ -229,7 +229,7 @@ off Jekyll). Plain HTML, CSS and JavaScript, no framework, no tracking, no third
 
 ### 3.3 Pages (hash routes)
 
-Bottom navigation has 5 tabs with sub-tabs:
+The five main links sit at the bottom on phones and at the top from 760px. The title links Home. League uses one section selector including Power Rankings and Playoff Odds. Matchup uses a team selector showing each opponent. Dark is the default. Seasonal decorations are opt-in via the footer. Lij is the fourth 2024 playoff qualifier (4.4 semifinal vs AR).
 
 - **Home** `#home`: My Team dashboard (owner picked once, `localStorage` `fgbf-myteam`), matchups, lock countdown, alerts.
 - **Matchup** `#<teamid>`: Sleeper-style head-to-head, starters and bench, live totals, Provisional/Final badge, estimates box.
