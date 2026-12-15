@@ -563,6 +563,45 @@
     cmpGo();
   });
 
+  // Where a player's points came from (Astra review, 2026-12-14): one row per mode with the sheet's mode score, opening to
+  // the sheet's kills, deaths, objective stat, maps or rounds, and the scoring tab's formula written out with those numbers.
+  // Every number, including each "= result", is the sheet's own value; the formula text (config.js scoring) only explains it.
+  const ruleOf = m => (C.scoring || {})[String(m || "").toUpperCase()] || null;
+  const fx = v => String(Number(v));
+  const nv = v => v ?? "—";
+  function calcText(r, k, d, o, n, unit) {
+    if (!r || k == null || d == null) return "";
+    const obj = o == null ? "" : r.o === 0.1 ? ` + ${o} ÷ 10` : ` + ${fx(r.o)} × ${o}`;
+    const sum = `${fx(r.k)} × ${k} − ${r.d === 1 ? d : fx(r.d) + " × " + d}${obj}`;
+    return n == null || (n === 1 && unit === "map") ? sum : `(${sum}) ÷ ${n} ${unit}${n === 1 ? "" : "s"}`;
+  }
+  function breakdownView(bd, score) {
+    const add = (maps, c) => maps.reduce((a, x) => a + (x[c] || 0), 0);
+    const all = bd.modes.flatMap(m => m.maps);
+    const kd = ms => { const k = add(ms, 1), d = add(ms, 2); return d ? (k / d).toFixed(2) : k ? k.toFixed(2) : "—"; };
+    const rows = bd.modes.map(m => {
+      const r = ruleOf(m.mode), per = r ? r.per : "map", name = modeName(m.mode);
+      const K = m.k ?? add(m.maps, 1), Dd = m.d ?? add(m.maps, 2), O = m.obj ?? add(m.maps, 3);
+      const calc = calcText(r, K, Dd, O, m.n, per === "round" ? "team round" : "team map");
+      const snd = per === "round";
+      const mapRows = m.maps.map(x => { const c = calcText(r, x[1], x[2], x[3], snd ? x[5] : 1, snd ? "round" : "map");
+        return `<tr><td>${oppFull(x[0])}</td><td class="num">${nv(x[1])}</td><td class="num">${nv(x[2])}</td><td class="num">${nv(x[3])}</td>${snd ? `<td class="num">${nv(x[5])}</td>` : ""}<td class="num"><b>${pts(x[4])}</b></td></tr>
+          ${c ? `<tr class="clc"><td colspan="${snd ? 6 : 5}"><code>${esc(c)} = ${pts(x[4])}</code></td></tr>` : ""}`; }).join("");
+      return `<details class="bdx"><summary><span class="bdn"><span>${esc(name)}</span><span class="sub">${m.maps.length} map${m.maps.length === 1 ? "" : "s"} played${m.n != null ? ` · team ${m.n} ${per}${m.n === 1 ? "" : "s"}` : ""}</span></span><b>${pts(m.avg)}</b><span class="car" aria-hidden="true">▾</span></summary>
+        <div class="bdin"><div class="kvs"><span class="kv"><span>Kills</span><b>${nv(K)}</b></span><span class="kv"><span>Deaths</span><b>${nv(Dd)}</b></span><span class="kv"><span>${esc(r ? r.obj : "Objective")}</span><b>${nv(O)}</b></span>${m.n != null ? `<span class="kv"><span>Team ${per}s</span><b>${m.n}</b></span>` : ""}</div>
+        ${calc ? `<p class="calc"><span class="sub">${esc(name)} score</span><code>${esc(calc)} = ${pts(m.avg)}</code></p>` : ""}
+        ${m.maps.length ? `<table class="maps bdt"><thead><tr><th>Map vs</th><th class="num">K</th><th class="num">D</th><th class="num">${esc(r ? r.objShort : "Obj")}</th>${snd ? `<th class="num">Rnds</th>` : ""}<th class="num">Pts</th></tr></thead><tbody>${mapRows}</tbody></table>`
+          : `<p class="empty">No ${esc(name)} maps played yet.</p>`}
+        ${snd ? `<p class="fine">S&amp;D counts every round of the period together: the mode score is all S&amp;D points divided by the team's S&amp;D rounds, not an average of the map scores.</p>`
+          : `<p class="fine">The mode score is the total of every ${esc(name)} map divided by the team's ${esc(name)} maps.</p>`}</div></details>`;
+    }).join("");
+    const parts = bd.modes.map(m => `<span>${esc(modeName(m.mode))} <b>${pts(m.avg)}</b></span>`).join(`<span class="op">+</span>`);
+    return `<h3 class="pm">Where the points came from</h3>
+      <div class="kvs kd"><span class="kv all"><span>Overall K/D</span><b>${kd(all)}</b></span>${bd.modes.map(m => `<span class="kv"><span>${esc(modeName(m.mode))}</span><b>${kd(m.maps)}</b></span>`).join("")}</div>
+      <div class="bdl">${rows}</div>
+      <p class="bdsum">${parts}${score != null ? `<span class="op">=</span><span>Score <b>${pts(score)}</b></span>` : ""}</p>
+      <p class="fine">Tap a mode for kills, deaths, objectives and the formula. Every number is the league sheet's; it adds unrounded values, so a sum of the rounded numbers can be off by 0.01. <a href="#scoring" data-close>How scoring works ›</a></p>`;
+  }
   // Player sheet: how a player got their points, using only values the sheet already calculated.
   const MODES = { HP: "Hardpoint", SND: "Search and Destroy", HJ: "Hijack", CTRL: "Control", CTL: "Control" };
   const modeName = m => MODES[String(m || "").toUpperCase()] || m;
@@ -586,33 +625,13 @@
     if (benched) h += `<p class="fine top">Bench: this score doesn't count toward the team total.</p>`;
     if (st && typeof st.avg === "number") h += `<div class="ptot avgline"><span>Season avg per series</span><b>${pts(st.avg)}</b></div>` + AVG_NOTE;
     if (lp && lp.flag) h += `<p class="pflag">${flagTag(lp.flag, true)} <span class="sub">${esc(lp.flag.source)}${lp.flag.date ? ", " + esc(lp.flag.date) : ""}.${benched ? "" : " Still in this lineup; the owner can swap them before the next lock."}</span></p>`;
-    if (bd && bd.modes.length) {
-      // Kills, deaths and objectives are counted from the map rows listed below, so every total visibly adds up.
-      const add = (maps, c) => maps.reduce((a, x) => a + (x[c] || 0), 0);
-      const all = bd.modes.flatMap(m => m.maps.map(x => [m.mode, ...x]));
-      const tot = { Maps: all.length, Kills: add(all, 2), Deaths: add(all, 3), Obj: add(all, 4) };
-      const n = v => v ?? "—";
-      const head = first => `<thead><tr><th>${first}</th><th class="num">Maps</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead>`;
-      const kd = ms => { const k = add(ms, 1), d = add(ms, 2); return d ? (k / d).toFixed(2) : k ? k.toFixed(2) : "—"; };
-      h += `<h3 class="pm">${esc(periodName(D.period.id))} K/D</h3><div class="kvs kd"><span class="kv all"><span>Overall K/D</span><b>${kd(all.map(x => x.slice(1)))}</b></span>${bd.modes.map(m => `<span class="kv"><span>${esc(modeName(m.mode))}</span><b>${kd(m.maps)}</b></span>`).join("")}</div>
-        <table class="maps">${head("Mode")}<tbody>${bd.modes.map(m =>
-          `<tr><td>${esc(modeName(m.mode))}</td><td class="num">${m.maps.length}</td><td class="num">${add(m.maps, 1)}</td><td class="num">${add(m.maps, 2)}</td><td class="num">${add(m.maps, 3)}</td><td class="num"><b>${pts(m.avg)}</b></td></tr>`).join("")}</tbody>
-          <tfoot><tr><td>Total</td><td class="num">${tot.Maps}</td><td class="num">${tot.Kills}</td><td class="num">${tot.Deaths}</td><td class="num">${tot.Obj}</td><td class="num"><b>${lp && pscoreNum(lp) != null ? pts(lp.score) : "—"}</b></td></tr></tfoot></table>
-        <p class="fine">Mode Pts is the player's average across that mode's maps; the mode averages add up to the score.</p>`;
-    } else h += `<p class="empty">Map-by-map stats for this period aren't available yet.</p>`;
+    if (bd && bd.modes.length) h += breakdownView(bd, lp ? pscoreNum(lp) : null);
+    else h += `<p class="empty">Map-by-map stats for this period aren't available yet.</p>`;
     h += gameLog(st || base, bd);
     if (st) {
       const ser = (st.series || []).filter(x => x.periodId);
       h += `<h3 class="pm">Season <span class="sub">avg ${pts(st.avg)}</span></h3><div class="kvs">${cell("Win", st.win)}${cell("Loss", st.loss)}${cell("S1", st.s1)}${cell("S2", st.s2)}${cell("S3", st.s3)}${cell("S4+", st.s4)}${cell("Online", st.online)}${cell("LAN", st.lan)}</div>
         ${ser.length > 1 ? `<div class="trend"><div class="mhead"><span class="sub">Points per series, oldest → newest</span><span class="sub">dashed = season avg</span></div>${spark(ser.map(x => x.score), 300, 70, st.avg)}</div>` : ""}`;
-    }
-    if (bd && bd.modes.length) {
-      const add = (maps, c) => maps.reduce((a, x) => a + (x[c] || 0), 0), n = v => v ?? "—";
-      h += bd.modes.map(m => `<h3 class="pm">${esc(modeName(m.mode))} maps</h3>
-        ${m.maps.length ? `<table class="maps"><thead><tr><th>Opp</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead><tbody>${m.maps.map(x =>
-          `<tr><td>${oppFull(x[0])}</td><td class="num">${n(x[1])}</td><td class="num">${n(x[2])}</td><td class="num">${n(x[3])}</td><td class="num">${pts(x[4])}</td></tr>`).join("")}</tbody>
-          <tfoot><tr><td>Total · avg</td><td class="num">${add(m.maps, 1)}</td><td class="num">${add(m.maps, 2)}</td><td class="num">${add(m.maps, 3)}</td><td class="num"><b>${pts(m.avg)}</b></td></tr></tfoot></table>`
-          : `<p class="empty">No ${esc(modeName(m.mode))} maps played yet.</p>`}`).join("");
     }
     return h;
   }
@@ -969,6 +988,50 @@
   // the site only sorts, adds and subtracts them for display. Win/loss comes only from Standings 2.0's Result column.
   let recapWeek = null;
   document.addEventListener("click", e => { const b = e.target.closest("[data-week]"); if (b) { recapWeek = Number(b.dataset.week); route(); } });
+  // ---- How Scoring Works (Astra review, 2026-12-14): the league's scoring rules in plain words. Formulas come from
+  // config.js scoring (copied from the scoring tabs); the rest is the commissioner's rules as recorded. Explains, never scores.
+  function scoringView() {
+    $("#picker").innerHTML = "";
+    const sc = C.scoring || {}, per1 = r => r.o === 0.1 ? `<b>+1</b> per 10 ${esc(r.objUnit)}` : `<b>+${fx(r.o)}</b> per ${esc(r.objUnit)}`;
+    const card = (code, r) => `<li class="scm"><div class="mhead"><h3>${esc(r.name)}</h3>${r.avg ? `<span class="sub">Kickoff avg ≈ ${r.avg.toFixed(1)} a map</span>` : ""}</div>
+      <ul class="scp"><li><b>+${fx(r.k)}</b> per kill</li><li><b>−${fx(r.d)}</b> per death</li><li>${per1(r)}</li></ul>
+      <p>${r.per === "round"
+        ? `Every S&amp;D round of the period counts together: all of the player's S&amp;D points ÷ the team's S&amp;D rounds. A long map counts for more rounds, so it weighs more.`
+        : `All of the player's ${esc(r.name)} points ÷ the team's ${esc(r.name)} maps, so it works like an average per map.`}</p>
+      <p class="calc"><span class="sub">Per map</span><code>${esc(calcText(r, "K", "D", r.per === "round" ? "plants+defuses" : code === "HP" ? "hill" : "data", r.per === "round" ? "R" : 1, r.per === "round" ? "round" : "map").replace(/ ÷ R rounds$/, " ÷ rounds"))}</code></p></li>`;
+    const cards = Object.entries(sc).map(([c, r]) => card(c, r)).join("");
+    return `<section class="howsc" aria-labelledby="hsh"><h2 id="hsh">How scoring works</h2>
+      <p>Every point starts from Breaking Point's official map stats for Call of Duty League matches. The league sheet does all the math; this page explains it, and the site shows the sheet's numbers as they are.</p>
+      <h3>A player's score</h3>
+      <p>Each period, a player scores in three modes. Their score is the three added together:</p>
+      <p class="bdsum"><span>Hardpoint</span><span class="op">+</span><span>Search and Destroy</span><span class="op">+</span><span>Hijack</span></p>
+      <ul class="scms">${cards}</ul>
+      <h3>Example</h3><p class="fine top">Scrap, Kickoff, one map of each mode vs Gentle Green, numbers from the sheet:</p>
+      <ul class="scl"><li>Hardpoint: 24 kills, 24 deaths, 93 seconds on the hill → <code>2 × 24 − 24 + 93 ÷ 10 = 33.30</code></li>
+        <li>S&amp;D: 6 kills, 7 deaths, no plants or defuses, 11 rounds → <code>(40 × 6 − 10 × 7) ÷ 11 = 15.45</code></li>
+        <li>Hijack: 42 kills, 34 deaths, 0 data → <code>1.5 × 42 − 0.9 × 34 = 32.40</code></li></ul>
+      <p class="fine">Hijack's third stat is Breaking Point's "data" count for each player.</p>
+      <p class="fine">Tap any player for their own numbers: each mode opens to kills, deaths, objectives, maps or rounds and the formula filled in.</p>
+      <h3>Your team's score</h3>
+      <ul class="scl"><li>Your 4 starters' scores add up to your team total. The 2 bench players' scores don't count.</li>
+        <li>If a starter plays no maps in the period, the higher-scoring bench player that period takes the spot, and the owner gets a Discord note. If the bench players played no maps either, that spot scores 0.</li>
+        <li>Lineups lock when the period's first match starts.</li></ul>
+      <h3>Winning the week</h3>
+      <ul class="scl"><li>The higher team total wins. Totals are compared unrounded, so two teams can both show the same score to two decimals and still have a winner.</li>
+        <li>An exact tie in the regular season gives each team half a win, shown as a third number in the record (W–L–T). In the playoffs, an exact tie goes to the higher seed.</li>
+        <li>Wins, losses and ties come from the league's Standings 2.0 sheet. The site never decides a result by comparing scores.</li></ul>
+      <h3>Provisional and Final</h3>
+      <ul class="scl"><li><span class="status prov">Provisional</span> Scores move as series finish and stats come in.</li>
+        <li><span class="status final">Final</span> After the period's last series, the league script checks it against Breaking Point and marks it Final, at or after midnight ET on Monday. Late stats can push that back.</li>
+        <li>If Breaking Point corrects a stat after a week is Final, the score and the result change to match.</li></ul>
+      <h3>Scoring periods</h3>
+      <p>Each pro event is one scoring period, and a period can cover more than one weekend. Kickoff, for example, covered both weekends from Dec 4 to 13.</p>
+      <h3>Standings and playoffs</h3>
+      <ul class="scl"><li>Teams are ranked by win percentage (a tie counts as half a win), then Points For in Final weeks, then head-to-head.</li>
+        <li>The top 4 make the playoffs: seed 1 plays seed 4 and seed 2 plays seed 3, and the winners meet in the final.</li></ul>
+      <p class="fine">Formulas as written in the league sheet's scoring tabs (Hijack updated Dec 13, 2026). Questions or a rule that looks wrong: ask the commissioner.</p></section>`;
+  }
+
   function recapView() {
     $("#picker").innerHTML = "";
     const rs = (D.results || []).filter(r => typeof r.week === "number");
@@ -1707,8 +1770,8 @@
   const rdot = on => on ? `<span class="rdot" aria-label="new"></span>` : "";
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
   // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
-  const GROUPS = { home: "home", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", hof: "league", lineup: "manage", trades: "manage", moves: "manage" };
-  const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["allplay", "All-play"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["history", "History"]],
+  const GROUPS = { home: "home", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", hof: "league", scoring: "league", lineup: "manage", trades: "manage", moves: "manage" };
+  const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["allplay", "All-play"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["history", "History"], ["scoring", "Scoring"]],
                  manage: [["lineup", "Lineup"], ["trades", "Trades"], ["moves", "Moves"]] };
   const lastSub = {};
   function navRender(tab, k) {
@@ -1731,12 +1794,12 @@
   }
   function route() {
     const k = location.hash.slice(1) || "home";
-    const tab = k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "alerts", "league", "power", "odds", "allplay", "recap", "history", "hof", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    const tab = k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "alerts", "league", "power", "odds", "allplay", "recap", "history", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     document.body.dataset.view = tab;
     navRender(tab, k);
     sideView();
     bellRender();
-    $("#view").innerHTML = tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "hof" ? hofView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    $("#view").innerHTML = tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
   }
 
   // Desktop sidebar (shown at 1100px and wider, hidden on phones): standings, waiver order, latest moves. Same finished values as the main column.
