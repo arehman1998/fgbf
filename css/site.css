@@ -1265,4 +1265,7 @@ body[data-view="myteam"] main.wrap>#view{grid-column:1/-1;max-width:940px;width:
 .event-series summary b{float:right}
 .event-table th,.event-table td{padding-inline:5px}
 .event-table .tcell{min-height:34px}
+.event-sort{margin:0 0 10px}
+.event-sort button{min-height:44px}
+.event-table .event-team-heading{background:var(--panel2);color:var(--ink);text-align:left}
 @media(max-width:480px){.event-table{font-size:.8rem}.event-table th{font-size:.67rem}.event-table .playerCrest{display:none}}

@@ -921,8 +921,8 @@
   // Rebuild once per feed so name-only cards follow roster changes and aliases.
   let crestFeed;
   const crestIndex = new Map();
-  function playerCrest(value) {
-    if (!value || !D) return "";
+  function playerTeamInfo(value) {
+    if (!value || !D) return null;
     const key = n => canonName(String(n || "").trim()).toLowerCase();
     if (crestFeed !== D) {
       crestFeed = D;
@@ -935,12 +935,16 @@
       }
     }
     const p = value.proTeam || value.pro ? value : crestIndex.get(key(value.player || value));
-    if (!p) return "";
+    if (!p) return null;
     const raw = p.proTeam || p.pro;
     const name = (C.proCodes || {})[String(raw).toUpperCase()] || raw;
-    if (!name || /^(?:FA|Free Agent|N\/A|Unknown|TBD|—|-)$/i.test(name)) return "";
+    if (!name || /^(?:FA|Free Agent|N\/A|Unknown|TBD|—|-)$/i.test(name)) return null;
     const logo = name === raw && (p.proTeamLogo || p.logo) || "logos/pro/" + proSlug(name) + ".png";
-    return `<span class="playerCrest" role="img" aria-label="${esc(name)}">${proBadge(name,logo)}</span>`;
+    return {name, logo};
+  }
+  function playerCrest(value) {
+    const info = playerTeamInfo(value);
+    return info ? `<span class="playerCrest" role="img" aria-label="${esc(info.name)}">${proBadge(info.name,info.logo)}</span>` : "";
   }
   function roleBadge(player, role) {
     return `<span class="playerRole">${playerCrest(player)}<span class="tag ${roleCls(role)}">${esc(role)}</span></span>`;
@@ -2280,7 +2284,7 @@
     }).join("");
   }
 
-  let eventQuery = "";
+  let eventQuery = "", eventSort = "score";
   function eventView(k) {
     const groups = scoreWeeks();
     const current = groups.find(g => g.id === D.period.id) || groups[0];
@@ -2309,14 +2313,30 @@
       names.set(p.player.toLowerCase(), entry);
     }
     const list = [...names.values()].sort((a,b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || a.name.localeCompare(b.name));
-    const rows = list.map(p => {
+    const query = eventQuery.toLowerCase().trim();
+    const row = p => {
       const count = p.series?.length || 0;
       const avg = count ? p.series.reduce((sum,s) => sum+s.score,0)/count : null;
-      const query = p.name.toLowerCase();
-      return `<tr data-event-name="${esc(query)}"${query.includes(eventQuery.toLowerCase().trim()) ? "" : " hidden"}>
+      const name = p.name.toLowerCase();
+      return `<tr data-event-name="${esc(name)}"${name.includes(query) ? "" : " hidden"}>
         <td><a class="tcell" href="${esc(eventPlayerRoute(g,p.name))}">${playerLabel(p.name)}</a></td>
         <td class="num"><b>${upcoming ? "—" : pts(p.score)}</b></td><td class="num">${upcoming ? "—" : pts(avg)}</td><td class="num">${count || "—"}</td></tr>`;
-    }).join("");
+    };
+    let bodies;
+    if (eventSort === "team") {
+      const byTeam = new Map();
+      for (const p of list) {
+        const name = playerTeamInfo(p.name)?.name || "";
+        if (!byTeam.has(name)) byTeam.set(name, []);
+        byTeam.get(name).push(p);
+      }
+      bodies = [...byTeam].sort(([a],[b]) => a && b ? a.localeCompare(b) : Number(!a) - Number(!b)).map(([name, players]) => {
+        const visible = players.some(p => p.name.toLowerCase().includes(query));
+        return `<tbody data-event-team${visible ? "" : " hidden"}><tr><th class="event-team-heading" scope="rowgroup" colspan="4">${esc(name || "Team unlisted")}</th></tr>${players.map(row).join("")}</tbody>`;
+      }).join("");
+    } else {
+      bodies = `<tbody>${list.map(row).join("")}</tbody>`;
+    }
     const archive = eventArchives.get(g.id);
     const games = eventMatchupScores(g);
     return `<section class="event-week"><div class="mhead"><h2>${esc(periodName(g.id))}</h2>${phaseBadge(g.final ? "final" : "provisional",phase)}</div>
@@ -2324,16 +2344,28 @@
       <h3>Fantasy matchups</h3><div class="event-games">${games || '<p class="empty">Pairings haven’t been posted yet.</p>'}</div></section>
       <section aria-labelledby="event-players"><div class="mhead"><h2 id="event-players">All player scores</h2></div>
       ${g.final && !active && !archive?.data ? `<p class="fine">${archive?.failed ? 'Archived map stats are unavailable. Published scores still appear below.' : 'Loading archived map stats…'}</p>` : ""}
-      ${rows ? `<label class="event-search">Find a player<input type="search" data-event-filter value="${esc(eventQuery)}" placeholder="Search by name"></label>
-        <table class="event-table"><thead><tr><th>Player</th><th class="num">Event pts</th><th class="num">Series avg</th><th class="num">Series</th></tr></thead><tbody>${rows}</tbody></table>`
+      ${list.length ? `<label class="event-search">Find a player<input type="search" data-event-filter value="${esc(eventQuery)}" placeholder="Search by name"></label>
+        <div class="seg event-sort" role="group" aria-label="Sort player scores">
+          <button type="button" data-event-sort="score" aria-pressed="${eventSort === "score"}">Best to worst</button>
+          <button type="button" data-event-sort="team" aria-pressed="${eventSort === "team"}">Sort by team</button>
+        </div>
+        <table class="event-table"><thead><tr><th>Player</th><th class="num">Event pts</th><th class="num">Series avg</th><th class="num">Series</th></tr></thead>${bodies}</table>`
         : '<p class="empty">Player scores appear after the first stats are posted.</p>'}</section>`;
   }
 
+  document.addEventListener("click", e => {
+    const button = e.target.closest("[data-event-sort]");
+    if (!button || button.dataset.eventSort === eventSort) return;
+    eventSort = button.dataset.eventSort;
+    route();
+    $('[data-event-sort="' + eventSort + '"]')?.focus({preventScroll:true});
+  });
   document.addEventListener("input", e => {
     if (!e.target.matches("[data-event-filter]")) return;
     eventQuery = e.target.value;
     const q = eventQuery.toLowerCase().trim();
     document.querySelectorAll("[data-event-name]").forEach(row => { row.hidden = !row.dataset.eventName.includes(q); });
+    document.querySelectorAll("[data-event-team]").forEach(group => { group.hidden = !group.querySelector("[data-event-name]:not([hidden])"); });
   });
 
   function eventPlayerView(k) {
