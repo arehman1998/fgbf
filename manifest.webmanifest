@@ -3,7 +3,7 @@
   "short_name": "FGBF",
   "description": "Live matchups, rosters and standings for the FGBF Call of Duty fantasy league.",
   "id": "./",
-  "start_url": "./#home",
+  "start_url": "./#matchup",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
