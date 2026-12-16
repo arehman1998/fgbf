@@ -1,0 +1,35 @@
+const assert = require("node:assert/strict"), fs = require("node:fs"), vm = require("node:vm");
+const app = fs.readFileSync("js/app.js","utf8");
+const env = {window:{},D:require("../data/sample.json"),esc:String};
+vm.runInNewContext(fs.readFileSync("js/config.js","utf8"),env);
+env.C=env.window.FGBF_CONFIG;
+vm.runInNewContext([
+  app.match(/  const mono = .*/)[0],app.match(/  const proSlug = .*/)[0],
+  app.match(/  const canonName = .*/)[0],app.match(/  const roleCls = .*/)[0],
+  app.slice(app.indexOf("  const proBadge ="),app.indexOf("  const roleCls =")),
+  app.slice(app.indexOf("  const portraits="),app.indexOf('  document.addEventListener("load",e=>'))
+].join("\n"),env);
+for (const [code,name] of Object.entries(env.C.proCodes)) {
+  const html=env.playerCrest({proTeam:code});
+  assert.ok(html.includes('aria-label="'+name+'"'));
+  const path=html.match(/src="([^"]+)"/)[1];
+  assert.equal(fs.readFileSync(path).subarray(1,4).toString(),"PNG");
+}
+const players=["Simp","Ethan","Kremp","Reeal"];
+env.st=players.map(n=>env.D.stats.find(p=>p.player===n));
+const start=app.indexOf('<ul class="myfour">');
+const html=vm.runInNewContext('`'+app.slice(start,app.indexOf('</ul>',start)+5)+'`',env);
+assert.equal((html.match(/class="face"/g)||[]).length,4);
+assert.equal((html.match(/class="playerCrest"/g)||[]).length,4);
+for(const p of env.st){
+  const card=html.split("</li>").find(x=>x.includes(">"+p.player+"<") || x.includes("</span>"+p.player+"<"));
+  assert.ok(card.indexOf(p.proTeamLogo)>card.indexOf(p.player+"<"));
+  assert.ok(card.indexOf('class="tag ')>card.indexOf(p.proTeamLogo));
+}
+assert.equal(env.playerCrest("Unlisted player"),"");
+env.D={stats:[{player:"Scrap",proTeam:"TX"}]};
+assert.match(env.playerLabel("Scrappy"),/optic-texas.png/);
+env.D={lineups:[{bench:[{player:"Scrap",proTeam:"LAT"}]}]};
+assert.match(env.roleBadge("Scrappy","AR/Flex"),/los-angeles-thieves.png.*tag ar/);
+assert.doesNotMatch(env.roleBadge("Scrappy","AR/Flex"),/optic-texas/);
+console.log("PASS team assets, dashboard headshots and role order, aliases, bench, transfers and missing teams");

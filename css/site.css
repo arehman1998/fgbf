@@ -215,7 +215,7 @@ table.maps.ser { margin-top: .25rem; }
 .luslot .sl{grid-area:sl;color:var(--ink);display:flex;gap:8px;align-items:baseline;justify-content:space-between}
 .luslot .sl .sub{font-weight:500;color:var(--mute)}
 .luslot select{grid-area:sel;width:100%;min-width:0;margin:0}
-.luslot .tag{grid-area:tag;justify-self:start;white-space:nowrap}
+.luslot .playerRole{grid-area:tag;justify-self:start;white-space:nowrap}
 .luslot select:disabled{opacity:1;cursor:not-allowed;-webkit-appearance:none;appearance:none}
 .lupicks .benchbox,.lupicks .sitbox{margin-top:4px}
 .lineup button[type=submit]{min-height:46px;border-radius:12px;border:0;background:#c2410c;color:#fff;font:700 16px Inter,sans-serif;cursor:pointer}
@@ -370,8 +370,8 @@ table.eff{width:100%}table.eff th,table.eff td{padding-left:3px;padding-right:3p
 .pc>.nm{grid-area:nm;font:700 16px/1.1 "Barlow Condensed",Inter,sans-serif;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pc>.nm.long{font-size:14px}
 .pc>.sc{grid-area:sc;font-size:20px;line-height:1}
-.pc>.tag{grid-area:tg;justify-self:start;font-size:9.5px;padding:0 3px;white-space:nowrap}
-.pc.r>.tag{justify-self:end}
+.pc>.playerRole{grid-area:tg;justify-self:start}
+.pc.r>.playerRole{justify-self:end}
 .pc>.proj,.pc>span:last-child:empty{grid-area:pj}
 .pc>.proj{font-size:10.5px;color:var(--mute);white-space:nowrap;text-align:right}
 .pc.r>.proj{text-align:left}
@@ -978,7 +978,7 @@ table.bdt tr.clc code{color:var(--mute);font-size:11.5px}
 .pnone{color:var(--mute)}
 .pc>.tgw{grid-area:tg;display:flex;align-items:center;gap:3px;justify-self:start;min-width:0}
 .pc.r>.tgw{justify-self:end;flex-direction:row-reverse}
-.pc>.tgw>.tag{font-size:9.5px;padding:0 3px;white-space:nowrap}
+.pc .playerRole>.tag{font-size:9.5px;padding:0 3px;white-space:nowrap}
 .pc>.tgw>.pst{margin-left:0;font-size:9px;padding:1px 4px}
 .pc>.sc>.pst{font-size:9.5px;padding:2px 5px;letter-spacing:0;vertical-align:2px}
 /* Weekly manager grades (for fun): their own box with a festive dashed border, apart from official results. */
@@ -1175,4 +1175,30 @@ header.top{padding:4px 0 10px}
  .pc>.portrait{width:32px;height:32px}
  .miniFace{width:19px;height:19px;margin-inline-end:3px}
  .plink>.portrait,.lg>.portrait{width:24px;height:24px}
+}
+
+.playerRole,.playerCrest{display:inline-flex;align-items:center;vertical-align:middle;flex:none}
+.playerRole{gap:4px;white-space:nowrap}
+.playerCrest{margin-inline-start:4px}
+.playerRole>.playerCrest{margin:0}
+.playerCrest>.pro,.playerRole .playerCrest>.pro,table.dt .playerCrest>.pro{
+  width:20px;height:20px;box-sizing:border-box;padding:1px;object-fit:contain;
+  border-radius:5px;background:var(--panel2);font-size:8px;line-height:1}
+.pc .playerCrest>.pro,.luslot .playerCrest>.pro{width:17px;height:17px}
+.myfour .playerRole{margin-top:3px}
+.myfour .playerCrest>.pro{width:22px;height:22px}
+table.dt .playerRole>.tag,.rt .playerRole>.tag{margin:0}
+@media(max-width:560px){
+  .playerRole{gap:3px}
+  .pc .playerRole{gap:2px}
+  .pc .playerCrest>.pro{width:15px;height:15px}
+  .pc>.tgw{flex-wrap:wrap}
+  .myfour .playerCrest>.pro{width:19px;height:19px}
+}
+@media(max-width:420px){
+  .pc{grid-template-areas:"lg nm sc" "lg tg tg" "pj pj pj" "os os os"}
+  .pc.r{grid-template-areas:"sc nm lg" "tg tg lg" "pj pj pj" "os os os"}
+  .pc.flagged{grid-template-areas:"lg nm sc" "lg tg tg" "pj pj pj" "fl fl fl" "os os os"}
+  .pc.r.flagged{grid-template-areas:"sc nm lg" "tg tg lg" "pj pj pj" "fl fl fl" "os os os"}
+  .pc>.proj:empty{display:none}
 }

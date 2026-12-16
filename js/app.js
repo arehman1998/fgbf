@@ -176,7 +176,7 @@
     const r = roleCls(p.role), nm = String(p.player || "");
     return `<div class="pc ${side}${bench ? " bench" : ""}${p.flag ? " flagged" : ""}" data-player="${esc(nm)}" tabindex="0" role="button" aria-label="${esc(nm)}${p.flag ? ", " + esc(p.flag.label) : ""}: how they scored">${portrait(p)}${flagTag(p.flag)}
       <span class="nm ${r}${nm.length >= 9 ? " long xl" : nm.length >= 7 ? " long" : ""}">${esc(nm)}</span><span class="sc${p.seriesLeft > 0 && pscoreNum(p) != null ? " on" : ""}">${pscoreParts(p).main}</span>
-      ${pscoreParts(p).extra ? `<span class="tgw"><span class="tag ${r}">${esc(p.role || "No role")}</span>${pscoreParts(p).extra}</span>` : `<span class="tag ${r}">${esc(p.role || "No role")}</span>`}${typeof p.avg === "number" ? `<span class="proj">proj ${pts(p.avg)}</span>` : `<span class="proj"></span>`}${oppStrip(p)}</div>`;
+      ${pscoreParts(p).extra ? `<span class="tgw">${roleBadge(p, p.role || "No role")}${pscoreParts(p).extra}</span>` : `${roleBadge(p, p.role || "No role")}`}${typeof p.avg === "number" ? `<span class="proj">proj ${pts(p.avg)}</span>` : `<span class="proj"></span>`}${oppStrip(p)}</div>`;
   }
   // Roster-news tag: "Benched", "Dropped", … with the full reason on hover and in the player sheet.
   const FLAGWORD = { benched: "Benched", dropped: "Dropped", sub: "Sub", moved: "Moved", dnq: "Didn't qualify", elim: "Knocked out" };
@@ -219,7 +219,7 @@
     const lc = x => String(x).toLowerCase(), cur = current.map(lc), bl = best.map(lc);
     const outs = current.filter(n => !bl.includes(lc(n))), ins = best.filter(n => !cur.includes(lc(n)));
     const tagFor = p => p.flag ? `<span class="ss no">${esc((FLAGWORD[p.flag.kind] || "out").toLowerCase())}</span>` : p.games === 0 ? `<span class="ss no">no series</span>` : p.left > 0 ? `<span class="ss go">${p.left} left</span>` : "";
-    const li = p => { const r = roleCls(p.role); return `<li class="${bl.includes(lc(p.name)) ? "in" : "out"}"><span class="nm ${r}">${playerLabel(p.name)}</span><span class="tag ${r}">${esc(p.role || "No role")}</span>${tagFor(p)}<b>${p.avg == null ? "—" : pts(p.avg)}</b></li>`; };
+    const li = p => { const r = roleCls(p.role); return `<li class="${bl.includes(lc(p.name)) ? "in" : "out"}"><span class="nm ${r}">${playerName(p.name)}</span>${roleBadge(p.name, p.role || "No role")}${tagFor(p)}<b>${p.avg == null ? "—" : pts(p.avg)}</b></li>`; };
     return `<div class="sitbox"><h3>${title}</h3>
       <p class="sitmsg">${outs.length ? outs.map((o, i) => `Suggested swap: start <b>${playerLabel(ins[i])}</b> instead of <b>${playerLabel(o)}</b>`).join(" · ") : "Your four starters are already the best by season average."}</p>
       <ol class="sitl">${[...all].sort((a, b) => (bl.includes(lc(b.name)) - bl.includes(lc(a.name))) || ((b.avg ?? -1) - (a.avg ?? -1))).map(li).join("")}</ol>
@@ -338,7 +338,7 @@
     const order = [...(me ? [me] : []), ...mm.flatMap(m => [m.home.teamId, m.away.teamId]), ...ms.flatMap(m => [m.home.teamId, m.away.teamId]), ...D.teams.map(t => t.id)].filter((id, i, a) => a.indexOf(id) === i && team(id));
     const row = (p, bench) => { const r = roleCls(p.role);
       return `<tr class="${bench ? "bench" : ""}" data-player="${esc(p.player)}" tabindex="0" role="button"><td class="lg">${portrait(p)}</td>
-        <td><span class="nm ${r}">${esc(p.player)}</span> <span class="tag ${r}">${esc(p.role || "Role not set")}</span>${p.flag ? " " + flagTag(p.flag) : ""}</td>
+        <td><span class="nm ${r}">${esc(p.player)}</span> ${roleBadge(p, p.role || "Role not set")}${p.flag ? " " + flagTag(p.flag) : ""}</td>
         <td class="num avg">${pts(p.avg)}</td><td class="num live${p.seriesLeft > 0 && pscoreNum(p) != null ? " on" : ""}">${pscoreHtml(p)}</td></tr>`; };
     const card = id => {
       const t = team(id), lu = D.lineups.find(l => l.teamId === id && l.periodId === D.period.id);
@@ -399,7 +399,7 @@
       return `<button type="button" class="srow" data-player="${esc(p.player)}">
         <span class="sn">${i + 1}</span>${portrait(p)}
         <span class="who"><span class="nm ${r}">${esc(p.player)}${isWatched(p.player) ? ` <span class="wstar" aria-label="on your watchlist">★</span>` : ""}</span>
-          <span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${o ? `<span class="own">${crest(o)}${tname(o)}</span>` : `<span class="fa">${availLabel(p.player)}</span>`}</span>
+          <span class="meta">${roleBadge(p, p.role || "Role not set")}${o ? `<span class="own">${crest(o)}${tname(o)}</span>` : `<span class="fa">${availLabel(p.player)}</span>`}</span>
           ${!wk && statSort === "last5" ? `<span class="l5">${ser.length ? ser.slice(-5).map((x, j, a) => `<span class="${j === a.length - 1 ? "nw" : ""}${typeof p.avg === "number" ? (x.score >= p.avg ? " hi" : " lo") : ""}" title="vs ${esc(x.opp || "")} · ${esc(periodName(x.periodId))}">${pts(x.score)}</span>`).join("") : `<span class="sub">no series yet</span>`}</span>` : ""}
           ${!wk && ser.length > 1 ? spark(ser.map(x => x.score), 90, 18, p.avg, true) : ""}
           ${wk && wkSer(p).length ? `<span class="wser">${wkSer(p).map(x => `<span>${x.oppLogo ? `<img class="pro opp" src="${esc(x.oppLogo)}" alt="vs ${esc(x.opp)}" title="vs ${esc(x.opp)}">` : "vs " + esc(x.opp || "?")}${pts(x.score)}</span>`).join("")}</span>` : ""}</span>
@@ -465,7 +465,7 @@
     const w = watchList(); if (!w.length) return "";
     return `<ul class="wlist">${w.map(n => { const p = statOf(n) || liveOf(n) || { player: n }, r = roleCls(p.role), o = ownerOf(n), l5 = p.series ? last5Avg(p) : null;
       return `<li class="${o && o.id === me ? "mine" : ""}"><button type="button" class="wmain" data-player="${esc(p.player)}">${portrait(p)}
-        <span class="who"><span class="nm ${r}">${esc(p.player)}</span><span class="meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${whereIs(n)}</span></span>
+        <span class="who"><span class="nm ${r}">${esc(p.player)}</span><span class="meta">${roleBadge(p, p.role || "Role not set")}${whereIs(n)}</span></span>
         <span class="wnums"><span><b>${pts(p.avg)}</b> avg</span><span><b>${l5 == null ? "—" : pts(l5)}</b> L5</span></span></button>
         <span class="wact"><a class="pbtn" href="#compare/${encodeURIComponent(p.player)}" aria-label="Compare ${esc(p.player)}">⇄</a><button type="button" class="pbtn star" data-watch="${esc(n)}" aria-pressed="true" aria-label="Remove ${esc(p.player)} from watchlist">★</button></span></li>`; }).join("")}</ul>`;
   }
@@ -526,7 +526,7 @@
       <optgroup label="All players">${list.map(p => `<option value="${esc(p.player)}"${sel && lc(sel.player) === lc(p.player) ? " selected" : ""}>${esc(p.player)}${p.proTeam ? " · " + esc(p.proTeam) : ""}</option>`).join("")}</optgroup>`;
     const head = (p, side) => !p ? `<div class="chd empty">Pick a player</div>` : (() => { const r = roleCls(p.role);
       return `<div class="chd ${side}"><button type="button" class="plink" data-player="${esc(p.player)}">${portrait(p)}<span class="nm ${r}">${esc(p.player)}</span></button>
-        <span class="tag ${r}">${esc(p.role || "Role not set")}</span>${whereIs(p.player)}${starBtn(p.player)}</div>`; })();
+        ${roleBadge(p, p.role || "Role not set")}${whereIs(p.player)}${starBtn(p.player)}</div>`; })();
     let h = `<section aria-labelledby="cmpt"><div class="mhead"><h2 id="cmpt">Compare players</h2><span class="sub">Before a pickup or trade</span></div>
       <div class="cpick"><label><span>Player A</span><select id="cmp-a">${opts(a)}</select></label>
         <button type="button" class="pbtn" id="cmp-swap" aria-label="Swap players"${a || b ? "" : " disabled"}>⇄</button>
@@ -742,14 +742,41 @@
     const alias={tjhaly:"teej",scrappy:"scrap",deceives:"decieves",joedeceives:"decieves",owakening:"owake"};
     const id=Object.hasOwn(alias,key)?alias[key]:key;
     const src=Object.hasOwn(portraits,id)?portraits[id]:null;
-    const badge=p.proTeam || p.proTeamLogo ? proBadge(p.proTeam,p.proTeamLogo)
-      : `<span class="initials" aria-hidden="true">${esc(key.slice(0,2).toUpperCase())}</span>`;
+    const badge=`<span class="initials" aria-hidden="true">${esc(key.slice(0,2).toUpperCase())}</span>`;
     return src?`<span class="portrait">${badge}<img class="face" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="https://dfpiiufxcciujugzjvgx.supabase.co/storage/v1/render/image/public/players/${esc(src.split("?")[0])}?width=128&amp;height=128&amp;resize=cover"></span>`:`<span class="portrait">${badge}</span>`;
   }
   function miniFace(n) {
     return n ? `<span class="miniFace" aria-hidden="true">${portrait({player:n})}</span>` : "";
   }
-  function playerLabel(n) { return miniFace(n) + esc(n); }
+  // Rebuild once per feed so name-only cards follow roster changes and aliases.
+  let crestFeed;
+  const crestIndex = new Map();
+  function playerCrest(value) {
+    if (!value || !D) return "";
+    const key = n => canonName(String(n || "").trim()).toLowerCase();
+    if (crestFeed !== D) {
+      crestFeed = D;
+      crestIndex.clear();
+      const add = p => { if (p.proTeam) crestIndex.set(key(p.player), p); };
+      (D.stats || []).forEach(add);
+      for (const l of D.lineups || []) {
+        (l.starters || []).forEach(add);
+        (l.bench || []).forEach(add);
+      }
+    }
+    const p = value.proTeam || value.pro ? value : crestIndex.get(key(value.player || value));
+    if (!p) return "";
+    const raw = p.proTeam || p.pro;
+    const name = (C.proCodes || {})[String(raw).toUpperCase()] || raw;
+    if (!name || /^(?:FA|Free Agent|N\/A|Unknown|TBD|—|-)$/i.test(name)) return "";
+    const logo = name === raw && (p.proTeamLogo || p.logo) || "logos/pro/" + proSlug(name) + ".png";
+    return `<span class="playerCrest" role="img" aria-label="${esc(name)}">${proBadge(name,logo)}</span>`;
+  }
+  function roleBadge(player, role) {
+    return `<span class="playerRole">${playerCrest(player)}<span class="tag ${roleCls(role)}">${esc(role)}</span></span>`;
+  }
+  function playerName(n) { return miniFace(n) + esc(n); }
+  function playerLabel(n) { return playerName(n) + playerCrest(n); }
   function playerList(names) { return names.map(playerLabel).join(", "); }
   document.addEventListener("load",e=>{if(e.target.matches?.(".face"))e.target.classList.add("ready");},true);
   document.addEventListener("error",e=>{if(e.target.matches?.(".face"))e.target.remove();},true);
@@ -792,7 +819,7 @@
     const base = lp || st || { player: name };
     const r = roleCls(base.role), cell = (l, v) => v == null ? "" : `<span class="kv"><span>${l}</span><b>${pts(v)}</b></span>`;
     let h = `<header class="ph">${portrait(base)}<div><h2 class="nm ${r}">${esc(base.player)}</h2>
-      <p class="meta"><span class="tag ${r}">${esc(base.role || "Role not set")}</span><span>${esc(base.proTeam || "")}</span>${lu ? `<span>${tname(team(lu.teamId))}${benched ? " · bench" : ""}</span>` : ""}</p></div>
+      <p class="meta">${roleBadge(base, base.role || "Role not set")}<span>${esc(base.proTeam || "")}</span>${lu ? `<span>${tname(team(lu.teamId))}${benched ? " · bench" : ""}</span>` : ""}</p></div>
       <button type="button" class="x" data-close aria-label="Close">✕</button></header>
       <div class="pact">${starBtn(base.player)}<button type="button" class="pbtn" data-cmp="${esc(base.player)}">⇄ Compare</button></div>`;
     h += `<div class="ptot"><span>${esc(D.period.label)} score</span><b>${lp ? pscoreHtml(lp) : preEvent() ? "—" : pts(null)}</b>${phaseBadge(D.period.status)}</div>`;
@@ -1052,7 +1079,7 @@
       const rows = dr.picks.map(p => { const st = stat(p.player); return { ...p, teamId: ownerId(p.owner), avg: st && typeof st.avg === "number" ? st.avg : null, role: st ? st.role : null, pro: st ? st.proTeam : null, logo: st ? st.proTeamLogo : null, games: st ? (st.series || []).filter(x => x.periodId).length : 0, now: holder(p.player) }; });
       const ranked = rows.filter(r => r.avg != null).sort((a, b) => b.avg - a.avg);
       ranked.forEach((r, i) => { r.rank = i + 1; r.value = r.pick - r.rank; });
-      const pl = r => `<button type="button" class="plink" data-player="${esc(r.player)}">${portrait({...r,proTeam:r.pro,proTeamLogo:r.logo})}<span class="nm ${roleCls(r.role)}">${esc(r.player)}</span></button><span class="tag ${roleCls(r.role)}">${esc(r.role || "No role")}</span>`;
+      const pl = r => `<button type="button" class="plink" data-player="${esc(r.player)}">${portrait({...r,proTeam:r.pro,proTeamLogo:r.logo})}<span class="nm ${roleCls(r.role)}">${esc(r.player)}</span></button>${roleBadge(r, r.role || "No role")}`;
       const pk = r => `R${r.round}·${r.inRound} (#${r.pick})`;
       const steals = by(ranked.filter(r => r.value > 0), r => r.value).slice(0, 3), busts = by(ranked.filter(r => r.value < 0), r => -r.value).slice(0, 3);
       const vrow = (r, icon) => award(icon, pk(r), `${pl(r)} <span class="as">${tn(r.teamId)}</span>`, pts(r.avg), `${r.value > 0 ? "+" : ""}${r.value} spots · ${r.rank}${["th", "st", "nd", "rd"][(r.rank % 100 - 20) % 10] || ["th", "st", "nd", "rd"][r.rank % 100] || "th"} by avg`);
@@ -1261,7 +1288,7 @@
     if (pid === D.period.id && D.lineups.length) {
       const all = D.lineups.flatMap(l => [...l.starters.map(p => ({ ...p, teamId: l.teamId, bench: false })), ...(l.bench || []).map(p => ({ ...p, teamId: l.teamId, bench: true }))]).filter(p => pscoreNum(p) != null);
       const st = all.filter(p => !p.bench), bn = all.filter(p => p.bench);
-      const pl = (p, extra) => `<button type="button" class="plink" data-player="${esc(p.player)}">${portrait(p)}<span class="nm ${roleCls(p.role)}">${esc(p.player)}</span></button> <span class="as">${tn(p.teamId)}${extra || ""}</span>`;
+      const pl = (p, extra) => `<button type="button" class="plink" data-player="${esc(p.player)}">${portrait(p)}${playerCrest(p)}<span class="nm ${roleCls(p.role)}">${esc(p.player)}</span></button> <span class="as">${tn(p.teamId)}${extra || ""}</span>`;
       const pa = [];
       if (st.length) { const t = by(st, p => p.score)[0], w = by(st, p => -p.score)[0];
         pa.push(award("👑", "Player of the week", pl(t), pts(t.score)), award("🪫", "Lowest starter", pl(w), pts(w.score))); }
@@ -1375,7 +1402,7 @@
     if (d) {
       const lk = d.lock || {}, L = d.lineup;
       const tagged = (p, bench) => { if (!p) return "<li>Choose a current player</li>"; const rl = roleOf(canonName(p)), r = roleCls(rl);
-        return `<li${bench ? ' class="bn"' : ""}><span class="nm ${r}">${playerLabel(p)}</span> <span class="tag ${r}">${esc(rl || "Role not set")}</span> ${flagTag(flagOfName(p))}</li>`; };
+        return `<li${bench ? ' class="bn"' : ""}><span class="nm ${r}">${playerName(p)}</span> ${roleBadge(p, rl || "Role not set")} ${flagTag(flagOfName(p))}</li>`; };
       const block = (title, sub, four) => `<div class="lubox"><h3>${title}${sub ? ` <span class="sub">${sub}</span>` : ""}</h3>
         <ul class="lulist">${four.map(p => tagged(p)).join("")}</ul>
         <ul class="lulist bench">${L.eligible.filter(p => !four.includes(p)).map(p => tagged(p, true)).join("")}</ul></div>`;
@@ -1396,7 +1423,7 @@
             return `<label class="luslot"><span class="sl">${miniFace(cur)}Starter ${i + 1}</span>
               <select name="s${i}" class="nm ${r}">${cur ? "" : '<option value="" selected disabled>Choose player</option>'}${L.eligible.map(p => { const f = flagOfName(p);
                 return `<option value="${esc(p)}"${p === cur ? " selected" : ""}>${esc(p)}${f ? " ⚠ " + esc(FLAGWORD[f.kind] || "Out") : ""}</option>`; }).join("")}</select>
-              <span class="tag ${r}">${esc(roleOf(canonName(cur)) || "Role not set")}</span>${flagTag(flagOfName(cur), true)}</label>`; }).join("")}
+              ${roleBadge(cur, roleOf(canonName(cur)) || "Role not set")}${flagTag(flagOfName(cur), true)}</label>`; }).join("")}
           <div class="benchbox"><h3>Bench with these picks <span class="sub">not counted</span></h3><ul class="lubench">${bench.map(p => tagged(p, true)).join("")}</ul></div>
           ${startSit(L.eligible, LU.picks.filter(Boolean), "Start/sit helper")}
           ${dup.length ? `<p class="lumsg err">${esc(dup[0])} is picked twice.</p>` : ""}
@@ -1466,7 +1493,7 @@
   // Pro-Am rule: 5 Pro spots + 1 AM spot per roster; AM players come from List2.0's Pro/AM column (feed amPlayers).
   const isAm = n => (D.amPlayers || []).some(x => x.toLowerCase() === String(canonName(n) || "").toLowerCase());
   const amTag = n => isAm(n) ? ` <span class="tag am" title="Pro-Am player">AM</span>` : "";
-  const trName = n => { const r = roleOf(canonName(n)), c = roleCls(r); return `<li><span class="nm ${c}" data-player="${esc(canonName(n))}">${playerLabel(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span>${amTag(n)}</li>`; };
+  const trName = n => { const r = roleOf(canonName(n)), c = roleCls(r); return `<li><span class="nm ${c}" data-player="${esc(canonName(n))}">${playerName(n)}</span> ${roleBadge(n, r || "Role not set")}${amTag(n)}</li>`; };
   // Confirmed counts only increase within a review. Ignore out-of-order feed responses.
   const confirmedVotes = new Map();
   function reconcileVotes(rows) {
@@ -1610,7 +1637,7 @@
         TR.give = TR.give.filter(n => mine.includes(n));
         TR.get = TR.get.filter(n => theirs.includes(n));
         const box = (list, side) => `<ul class="trpick">${list.map(n => { const r = roleOf(canonName(n)), c = roleCls(r), on = TR[side].includes(n);
-          return `<li><label><input type="checkbox" data-trside="${side}" value="${esc(n)}"${on ? " checked" : ""}> <span class="nm ${c}">${playerLabel(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span>${amTag(n)}</label></li>`; }).join("")}</ul>`;
+          return `<li><label><input type="checkbox" data-trside="${side}" value="${esc(n)}"${on ? " checked" : ""}> <span class="nm ${c}">${playerName(n)}</span> ${roleBadge(n, r || "Role not set")}${amTag(n)}</label></li>`; }).join("")}</ul>`;
         const amBad = TR.give.filter(isAm).length !== TR.get.filter(isAm).length;
         const even = TR.give.length && TR.give.length === TR.get.length && !amBad;
         h += `<h3 class="pm">Make an offer</h3><form id="trnew" class="lupicks">
@@ -1880,7 +1907,7 @@
       const p = v.phase || {}, roster = v.roster || [], avail = v.available || [];
       // The card above already says the phase, the deadline and the waiver spot; only a closed reason needs a line here.
       if (p.kind !== "claims" && p.kind !== "fa") h += `<p class="lumsg lockd">${p.kind === "form" || p.kind === "running" ? "⏳" : "🔒"} ${esc(p.reason || "Moves are closed right now.")}${p.kind === "form" ? ` <a href="${esc(C.waiverFormUrl)}" target="_blank" rel="noopener">Waiver form ↗</a>` : ""}</p>`;
-      const rosterList = `<ul class="trpick">${roster.map(n => { const r = roleOf(canonName(n)), c = roleCls(r); return `<li><span class="nm ${c}">${playerLabel(n)}</span> <span class="tag ${c}">${esc(r || "Role not set")}</span>${amTag(n)}</li>`; }).join("")}</ul>`;
+      const rosterList = `<ul class="trpick">${roster.map(n => { const r = roleOf(canonName(n)), c = roleCls(r); return `<li><span class="nm ${c}">${playerName(n)}</span> ${roleBadge(n, r || "Role not set")}${amTag(n)}</li>`; }).join("")}</ul>`;
       h += `<h3 class="pm">Your roster</h3>${roster.length ? rosterList : `<p class="empty">Roster not found.</p>`}`;
       const claims = v.claims || [], pend = claims.filter(c => c.status === "Pending"), done = claims.filter(c => c.status !== "Pending");
       const btn = (act, id, label, cls, dis) => `<button type="button" class="trb ${cls || ""}" data-mvact="${act}" data-mvid="${esc(id)}"${MV.busy || dis ? " disabled" : ""}>${label}</button>`;
@@ -1895,8 +1922,8 @@
         const fa = p.kind === "fa", sorted = avail.slice().sort((a, b) => (parseFloat(b.avg) || 0) - (parseFloat(a.avg) || 0));
         const list = fa ? sorted.filter(x => !x.onWaivers).map(x => mvOpt(x)).join("") + sorted.filter(x => x.onWaivers).map(x => mvOpt(x, true)).join("") : sorted.map(x => mvOpt(x)).join("");
         h += `<h3 class="pm">${fa ? "Add a free agent" : "Add a claim"}</h3><form id="mvnew" class="lupicks">
-          <label class="luform">${miniFace(MV.add)}Add <select name="add" required><option value="">Choose a player</option>${list}</select></label>
-          <label class="luform">${miniFace(MV.drop)}Drop <select name="drop" required><option value="">Choose who to drop</option>${roster.map(n => `<option value="${esc(n)}"${n === MV.drop ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+          <label class="luform"><span>${miniFace(MV.add)}Add ${playerCrest(MV.view.available?.find(x => x.name === MV.add) || MV.add)}</span> <select name="add" required><option value="">Choose a player</option>${list}</select></label>
+          <label class="luform"><span>${miniFace(MV.drop)}Drop ${playerCrest(MV.drop)}</span> <select name="drop" required><option value="">Choose who to drop</option>${roster.map(n => `<option value="${esc(n)}"${n === MV.drop ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
           ${fa && MV.add && MV.drop ? `<p class="fine">This adds <b>${playerLabel(MV.add)}</b> to your roster now and puts <b>${playerLabel(MV.drop)}</b> on waivers for 24 hours. It can't be undone here.</p>` : ""}
           <button type="submit"${!MV.add || !MV.drop || MV.busy ? " disabled" : ""}>${fa ? "Add now" : "Save claim"}</button></form>`;
       }
@@ -2098,7 +2125,7 @@
       ${lockAt ? `<p class="mycd"><span>${lockedNow ? "Next lock in" : "Locks in"}</span> <b class="cd" data-cd="${esc(lockAt)}">${cdText(lockAt)}</b> <span class="when">${etFull(lockAt)}</span></p>`
         : lockedNow ? `<p class="mycd">🔒 ${esc(D.period.label)} rosters are locked.</p>` : np && np.start ? `<p class="mycd">${esc(np.label)} locks at its first match, ${esc(md(np.start))}, time TBA.</p>` : ""}
       <ul class="mystat">${saved}${st.length ? `<li>${st.length} starters${D.bp && D.bp.length ? ` · ${left} with series left this period` : ""}${flagged ? ` · <span class="warn">⚠ ${flagged} flagged</span>` : ""}</li>` : ""}</ul>
-      ${st.length ? `<ul class="myfour">${st.map(p => { const r = roleCls(p.role); return `<li><span class="nm ${r}">${playerLabel(p.player)}</span> <span class="tag ${r}">${esc(p.role || "Role not set")}</span>${p.flag ? " " + flagTag(p.flag) : ""}</li>`; }).join("")}</ul>` : ""}</div>`;
+      ${st.length ? `<ul class="myfour">${st.map(p => { const r = roleCls(p.role); return `<li><span class="nm ${r}">${playerName(p.player)}</span> ${roleBadge(p, p.role || "Role not set")}${p.flag ? " " + flagTag(p.flag) : ""}</li>`; }).join("")}</ul>` : ""}</div>`;
     return h + `${homeAlerts()}${(n => n ? `<p class="hlock alert"><a href="#alerts">🔔 ${n} new alert${n > 1 ? "s" : ""} ›</a></p>` : "")(unreadCount())}${phaseLine()}</section>`;
   }
   // Red-dot reminders spelled out on Home: a lock within 48 hours you haven't checked, or a claim still missing its drop.

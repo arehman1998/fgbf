@@ -45,7 +45,7 @@ assert.equal(ctx.rosters.ar[0],'Mamba');assert.equal(ctx.rosters.huq[0],'Spart')
 assert.match(sent.at(-1)[0],/Trade processed/);
 console.log('PASS review retry, deadline, lock, veto, failed batch, swap, replay protection');
 const app=fs.readFileSync('js/app.js','utf8');
-const env={D:{trades:[{...t,status:'Under review',ends:new Date(Date.now()+3600000).toISOString()}]},TR:{},
+const env={canonName:String,D:{trades:[{...t,status:'Under review',ends:new Date(Date.now()+3600000).toISOString()}]},TR:{},
  team:x=>x,tname:x=>x,myTeam:()=>null,esc:x=>x,etFull:()=>'12:12 PM ET',VETOES:4};
 env.setInterval=()=>{};env.document={addEventListener(){}};
 vm.runInNewContext(app.slice(app.indexOf("  const portraits="),app.indexOf('  document.addEventListener("load",e=>')),env);
