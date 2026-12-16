@@ -17,7 +17,7 @@ function setup(tab) {
     LU:{}, TR:{}, MV:{}, location:{hash:"#"+tab}, D:{teams,trades:[]},
     myTeam:()=>"ar", team:id=>teams.find(t=>t.id===id), tname:t=>t.id, esc:String,
     C:{lineupUrl:"mock"}, $:()=>({}), roleOf:()=>"", roleCls:()=>"", canonName:String,
-    flagTag:()=>"", flagOfName:()=>"", miniFace:()=>"", startSit:()=>"", playerLabel:String, lineupWarn:()=>"", waiverCard:()=>"", waiverStrip:()=>"", movesFeed:()=>"",
+    flagTag:()=>"", flagOfName:()=>"", miniFace:()=>"", startSit:()=>"", playerName:String, playerLabel:String, playerCrest:()=>"", roleBadge:()=>"", lineupWarn:()=>"", waiverCard:()=>"", waiverStrip:()=>"", movesFeed:()=>"",
     amTag:()=>"", VETOES:4, route(){}, console:{info(){}}, performance:{now:()=>now}, Date:{now:()=>now},
     setTimeout(){},clearTimeout(){}, window:{addEventListener:listen},document:{addEventListener:listen},
     ownerPost(body,loading) {

@@ -1,6 +1,6 @@
 # FGBF 2027: technical handoff for ChatGPT
 
-Last updated: **December 16, 2026** (shared owner login). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
+Last updated: **December 16, 2026** (player team logos). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
 
 This file is the single starting point for an assistant (ChatGPT or another AI) that helps the commissioner with
 FGBF 2027, the eight-owner Call of Duty League fantasy league. Read it fully before you touch the workbook, the
@@ -589,6 +589,10 @@ Moves opens batch the claims, standings, rosters and player pool. Warm trade ope
 Website and installed app only. Keep Apps Script Version 37. Sign in from any owner screen. The first successful response unlocks that screen and starts two parallel read-only requests. The PIN stays in page memory and each request still uses the existing server checks. Sign out before sharing a device. Reloading the page clears the session. After 30 minutes the session expires once any active write finishes. Returning to a screen after 45 seconds rechecks its data unless a draft or error needs attention. Use Refresh to retry a failed preload.
 
 Check the browser console for FGBF open timings by screen. The first open can still take several seconds. Verify on desktop and mobile after deployment. No new scripts, triggers or URLs.
+
+### Player team logos · December 16
+
+The shared roleBadge helper places a separate pro team logo before the role. Use playerName when the row also has roleBadge, or playerLabel for inline names without roles. Name-only labels use current team data even in historical text. Missing team assignments leave the spot empty. Run node tests/player-crests.cjs to check local team assets and the four dashboard starters. Website only, no script deployment.
 
 ## 15. Keeping this handoff current
 
