@@ -83,7 +83,7 @@ function averageFill_(dryRun, stats) {
     var lay = statsLayout_(sh);
     var started = 0;
     for (var s = 0; s < STATS_MAX_SERIES; s++) {
-      var pa = statsPts_(2 * s), pb = statsPts_(2 * s + 1);
+      var pa = statsPts_(2 * s, lay), pb = statsPts_(2 * s + 1, lay);
       var any = lay.teams.some(function (t) {
         return ['HP', 'SnD', 'HJ'].some(function (m) {
           var sec = t.sections[m]; if (!sec) return false;
@@ -95,13 +95,13 @@ function averageFill_(dryRun, stats) {
     var teamMatches = function (blk) {
       var nm = String(blk.team || '').toLowerCase(); if (!nm) return [];
       return (sched[p.id] || []).filter(function (m) {
-        return Number(m.best_of) !== 7 && ((m.team1 && String(m.team1.name).toLowerCase() === nm) || (m.team2 && String(m.team2.name).toLowerCase() === nm));
+        return ((m.team1 && String(m.team1.name).toLowerCase() === nm) || (m.team2 && String(m.team2.name).toLowerCase() === nm));
       });
     };
     var needed = started;
     blocks.forEach(function (blk) {
       var tm = teamMatches(blk);
-      tm.forEach(function (m, i) { if (m.team1 && m.team2 && i < STATS_MAX_SERIES && i + 1 > needed) needed = i + 1; });
+      tm.forEach(function (m, i) { if (m.team1 && m.team2 && i <= STATS_MAX_SERIES && i + 1 > needed) needed = i + 1; });
     });
     if (!needed) return;
     var cols = (colsFor[p.id] || []).slice();
@@ -114,7 +114,7 @@ function averageFill_(dryRun, stats) {
     blocks.forEach(function (blk) {
       // Label (period name), opponent logo and win/loss colour for each of this team's series, played or scheduled.
       teamMatches(blk).forEach(function (m, i) {
-        if (i >= STATS_MAX_SERIES || i >= cols.length || !m.team1 || !m.team2) return;
+        if (i > STATS_MAX_SERIES || i >= cols.length || !m.team1 || !m.team2) return;
         var col = cols[i], nm = String(blk.team).toLowerCase();
         var mine = String(m.team1.name).toLowerCase() === nm ? 1 : 2, opp = mine === 1 ? m.team2 : m.team1;
         var emptyAt = function (row) { return (vals[row - 1][col - 1] === '' || vals[row - 1][col - 1] == null) && !forms[row - 1][col - 1]; };
@@ -128,7 +128,7 @@ function averageFill_(dryRun, stats) {
           out.writes.push({ row: blk.header, col: col, val: lf, why: blk.team + ' series ' + (i + 1) + ' opponent ' + opp.name, formula: true });
           forms[blk.header - 1][col - 1] = lf;
         }
-        var done = String(m.status || '').toLowerCase() === 'complete' && m.winner_id != null;
+        var done = /^(complete|completed)$/.test(String(m.status || '').toLowerCase()) && m.winner_id != null;
         if (done) {
           var won = String(m.winner_id) === String(mine === 1 ? m.team_1_id : m.team_2_id);
           var hex = won ? '#d9ead3' : '#f4cccc';
@@ -146,8 +146,14 @@ function averageFill_(dryRun, stats) {
       if (best === null) return;
       var team = lay.teams[Number(best)], hp = team.sections.HP, sd = team.sections.SnD, hj = team.sections.HJ;
       if (!hp || !sd || !hj) return;
-      for (var s = 0; s < Math.min(started, cols.length); s++) {
-        var col = cols[s], pa = statsPts_(2 * s), pb = statsPts_(2 * s + 1);
+      var ordinary = 0, finalSeen = false, matches = teamMatches(blk);
+      for (var s = 0; s < Math.min(matches.length, cols.length); s++) {
+        var bo7 = Number(matches[s].best_of) === 7;
+        if (bo7 && finalSeen) { out.issues.push(p.id + ': multiple BO7 series for ' + blk.team); continue; }
+        if (bo7) finalSeen = true;
+        var ordinal = bo7 ? 0 : ordinary++;
+        if (!bo7 && (ordinal >= started || ordinal >= STATS_MAX_SERIES)) continue;
+        var gf = statsGfPts_(lay), col = cols[s], pa = bo7 ? gf[0] : statsPts_(2 * ordinal, lay), pb = bo7 ? gf[1] : statsPts_(2 * ordinal + 1, lay);
         var empty = function (row) { return (vals[row - 1][col - 1] === '' || vals[row - 1][col - 1] == null) && !forms[row - 1][col - 1]; };
         var logo = lay.forms[hp.header - 1][pa - 2];
         if (logo && empty(blk.header)) {   // the "Avg" row itself holds each series' opponent logo
@@ -157,8 +163,21 @@ function averageFill_(dryRun, stats) {
         blk.players.forEach(function (pl) {
           var f = function (sec) { return sec.players.filter(function (x) { return x.key === pl.key; })[0]; };
           var a = f(hp), b2 = f(sd), c2 = f(hj);
-          if (!a || !b2 || !c2 || !empty(pl.row)) return;
-          var formula = averageFormula_(p.id, hp.header, sd.header, hj.header, a.row, b2.row, c2.row, pa, pb);
+          if (!a || !b2 || !c2) return;
+          var formula = bo7 ? averageBo7Formula_(p.id, hp.header, sd.header, hj.header, a.row, b2.row, c2.row, gf) :
+            averageFormula_(p.id, hp.header, sd.header, hj.header, a.row, b2.row, c2.row, pa, pb);
+          if (!empty(pl.row)) {
+            // Older AverageFill created unused BO5 formulas in the final's position.
+            // Only replace an empty-valued formula matching the generated ordinary placeholder.
+            var previous = forms[pl.row - 1][col - 1], value = vals[pl.row - 1][col - 1];
+            var legacy = averageFormula_(p.id, hp.header, sd.header, hj.header, a.row, b2.row, c2.row,
+              statsPts_(2 * ordinary, lay), statsPts_(2 * ordinary + 1, lay));
+            var normalize = function (f) { return String(f).replace(/'/g, '').replace(/\s/g, ''); };
+            if (!bo7 || (value !== '' && value != null) || normalize(previous) !== normalize(legacy)) {
+              if (bo7 && normalize(previous) !== normalize(formula)) out.issues.push(p.id + ': BO7 formula conflict at ' + a1_(pl.row, col));
+              return;
+            }
+          }
           out.writes.push({ row: pl.row, col: col, val: formula, why: p.id + ' series ' + (s + 1) + ' ' + pl.name, formula: true });
           forms[pl.row - 1][col - 1] = formula;
         });
@@ -219,14 +238,38 @@ function averageFormula_(tab, h1, h2, h3, p1, p2, p3, pa, pb) {
     A(p3) + ',""),"")';
 }
 
+// BO7: HP and Hijack per played map, S&D weighted by actual rounds. Empty slots don't count.
+function averageBo7Formula_(tab, h1, h2, h3, p1, p2, p3, pts) {
+  var ref = function (c, row) { return "'" + tab + "'!" + colLetter_(c) + row; };
+  var sum = function (xs) { return "SUM(" + xs.join(",") + ")"; };
+  var mode = function (h, p, cols, weighted) {
+    var n = sum(cols.map(function (c) { return ref(c, h); }));
+    var total = sum(cols.map(function (c) {
+      var count = ref(c, h), val = ref(c, p);
+      return "IF(" + count + ">0," + val + (weighted ? "*" + count : "") + ",0)";
+    }));
+    return { n: n, value: total + "/" + n };
+  };
+  var modes = [mode(h1,p1,pts.slice(0,2),false),mode(h2,p2,pts,true),mode(h3,p3,pts.slice(0,2),false)];
+  return '=IFERROR(IF(AND(' + modes.map(function (x) { return x.n + '>0'; }).join(',') + '),' +
+    modes.map(function (x) { return x.value; }).join('+') + ',""),"")';
+}
+
 // period id → every Breaking Point match of that period: the stats run's finished/live matches plus upcoming ones.
 function avgSchedule_(periods, stats) {
   var today = Utilities.formatDate(new Date(), PERIOD_TZ, 'yyyy-MM-dd');
   var cutoff = Utilities.formatDate(new Date(Date.now() - 10 * 86400000), PERIOD_TZ, 'yyyy-MM-dd');
   var out = {}, seen = {};
   var add = function (pid, m) { if (!pid || seen[m.id]) return; seen[m.id] = 1; (out[pid] = out[pid] || []).push(m); };
-  var have = (stats && stats.matches) || {};
-  Object.keys(have).forEach(function (pid) { have[pid].forEach(function (m) { add(pid, m); }); });
+  var have = (stats && stats.matches) || {}, detail = {};
+  Object.keys((stats && stats.states) || {}).forEach(function (pid) {
+    stats.states[pid].forEach(function (st) { detail[String(st.id)] = st; });
+  });
+  Object.keys(have).forEach(function (pid) { have[pid].forEach(function (m) {
+    var st = detail[String(m.id)];
+    if (st) m = Object.assign({}, m, {best_of: st.best_of || m.best_of, status: st.status || m.status, winner_id: st.winner_id == null ? m.winner_id : st.winner_id});
+    add(pid, m);
+  }); });
   var live = periods.filter(function (p) { return p.start <= today && p.end >= cutoff; });
   var events = periodEventIds_(live).map(Number);
   if (events.length) {
