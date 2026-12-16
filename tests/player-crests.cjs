@@ -4,6 +4,7 @@ const env = {window:{},D:require("../data/sample.json"),esc:String};
 vm.runInNewContext(fs.readFileSync("js/config.js","utf8"),env);
 env.C=env.window.FGBF_CONFIG;
 vm.runInNewContext([
+  app.slice(app.indexOf("  const pts ="),app.indexOf("  const etTime =")),
   app.match(/  const mono = .*/)[0],app.match(/  const proSlug = .*/)[0],
   app.match(/  const canonName = .*/)[0],app.match(/  const roleCls = .*/)[0],
   app.slice(app.indexOf("  const proBadge ="),app.indexOf("  const roleCls =")),
@@ -19,7 +20,7 @@ const players=["Simp","Ethan","Kremp","Reeal"];
 env.st=players.map(n=>env.D.stats.find(p=>p.player===n));
 Object.assign(env,{
   flagTag:()=>"",pscoreNum:()=>null,pscoreParts:()=>({main:"—"}),
-  oppStrip:()=>"",pts:n=>String(n)
+  oppStrip:()=>""
 });
 vm.runInNewContext(app.slice(app.indexOf("  function pcell"),app.indexOf("  // Roster-news tag")),env);
 const cards=env.st.map(p=>env.pcell(p,false,"l"));
@@ -37,4 +38,8 @@ assert.match(env.playerLabel("Scrappy"),/optic-texas.png/);
 env.D={lineups:[{bench:[{player:"Scrap",proTeam:"LAT"}]}]};
 assert.match(env.roleBadge("Scrappy","AR/Flex"),/los-angeles-thieves.png.*tag ar/);
 assert.doesNotMatch(env.roleBadge("Scrappy","AR/Flex"),/optic-texas/);
+for (const [score, band] of [[1000,"base"],[172,172],[171.99,110],[100,100],[97.57,95],[94.93,90],[85,85],[80,80],[75,75],[70,70],[65,65],[60,60],[55,55],[50,50],[25,25],[6,0],[5.99,"low"],[0,"low"]]) {
+  assert.ok(env.pointValue(score).includes(`data-point-band="${band}"`));
+}
+assert.equal(env.pointValue(null), "—");
 console.log("PASS team assets, dashboard headshots and role order, aliases, bench, transfers and missing teams");
