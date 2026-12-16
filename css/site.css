@@ -1561,3 +1561,18 @@ body.xmas[data-view="team"]::before,body.xmas[data-view="team"]::after{opacity:.
   .mp-player-series{padding:8px 14px}
   .mp-orbs .ob{width:25px;height:25px}.mp-orbs .ob img{width:20px;height:20px}
 }
+
+/* Stats shares the Event grouping controls and the current seasonal theme.
+   Separate the official scoring-period result from the mean of the series. */
+.stats-group-toggle{--event-accent:var(--match-accent);--event-tint:var(--match-tint);display:flex;width:100%;margin-block:12px 4px}
+.stats-group-toggle button{flex:1}
+.stats-team-heading{display:flex;align-items:center;gap:7px;min-width:0;margin:12px 0 1px;padding:9px 10px;border:1px solid var(--match-card-edge,var(--line));border-radius:9px;background:var(--match-tint,var(--panel));font-size:.9rem;color:var(--ink)}
+.stats-team-heading>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.stats-team-heading small{color:var(--mute);white-space:nowrap;font-size:.72rem;font-weight:600;font-variant-numeric:tabular-nums}
+.stats-team-heading .pro{flex-shrink:0}
+.stat-period-score{min-width:80px;gap:3px;align-self:center}
+.stat-period-score>span.stat-series-avg{display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin-top:3px;padding-top:5px;border-top:1px solid var(--line);white-space:nowrap}
+.stat-series-avg strong{font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
+.stat-series-avg strong .point-value{font:inherit;color:inherit}
+.stat-series-avg strong .point-value[data-point-band]:not([data-point-band=base]){color:light-dark(color-mix(in srgb,var(--sheet-point),#101826 46%),color-mix(in srgb,var(--sheet-point),#f0f6ff 48%))}
+@media(max-width:480px){.stat-period-score{min-width:67px}.stat-period-score b{font-size:22px}.stats-team-heading{padding:7px 8px}}
