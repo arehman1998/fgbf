@@ -12,7 +12,7 @@ const ss = {getSheetByName(name) {
   assert.equal(name,'Rosters 2.0');
   return {getRange:()=>({getDisplayValues:()=>{reads++; return rows;}})};
 }};
-const c = {OWNER_NAMES:owners,LINEUP_FILES:owners,SpreadsheetApp:{openById:()=>ss},
+const c = {Sheets:{Spreadsheets:{Values:{batchGet(){reads++;return {valueRanges:[{values:rows},{}]};}}}},OWNER_NAMES:owners,LINEUP_FILES:owners,SpreadsheetApp:{openById:()=>ss},
   PropertiesService:{getScriptProperties:()=>({getProperty:()=>''})}};
 for (const file of ['Moves','Trades']) vm.runInNewContext(fs.readFileSync('feed/'+file+'.gs','utf8'),c);
 const windowState = {open:true,canAccept:true};
@@ -32,6 +32,8 @@ for (const [from,to,give,get] of [['ar','huq','Skyz','Mamba'],['huq','ar','Vik',
   assert.match(c.proposeTrade_(ctx,from,{to,give:[give],get:[get]}).error,/not on/);
 }
 assert.equal(c.analyzeTrade_({a:'ar',b:'huq',give:'Spart',get:'Mamba'}).ok,true);
+ctx.rows.push({status:'Proposed',from:'ar',to:'huq',give:['Spart','Simp'],get:['Mamba','Nate']});
+assert.match(c.proposeTrade_(ctx,'ar',{to:'huq',give:['Simp','Spart'],get:['Nate','Mamba']}).error,/already pending/);
 rows[6][1]='NewPlayer';
 assert.equal(c.handleTrade({team:'ar',action:'trade_load'}).view.roster[5],'NewPlayer');
 rows[6][1]='Mamba';

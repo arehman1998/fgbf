@@ -1,6 +1,6 @@
 // Run from repository root with node tests/free-agent.cjs
 const vm = require('node:vm'), fs = require('node:fs'), assert = require('node:assert/strict');
-const source = fs.readFileSync('feed/Moves.gs','utf8');
+const source = fs.readFileSync('feed/Lineups.gs','utf8').match(/function ownerLock_[^]*?\n}/)[0] + '\n' + fs.readFileSync('feed/Moves.gs','utf8');
 function run(mode) {
   const events = [], now = new Date('2026-12-15T06:00:00Z');
   const names = ['Rosters 2.0','Rosters','Transactions','Lineup Submissions','Waiver Claims'];
