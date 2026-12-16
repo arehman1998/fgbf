@@ -862,7 +862,7 @@
           `<button type="button" data-skind="${k}" aria-pressed="${k === statKind}">${l}</button>`).join("")}</div>
         <div class="seg" role="group" aria-label="Sort by">${[["avg", wk ? "Wk " + wk.week : "Avg"], ["win", "Win"], ["loss", "Loss"], ["last5", "Last 5"]].map(([k, l]) =>
           `<button type="button" data-sort="${k}" aria-pressed="${k === statSort}">${l}</button>`).join("")}</div></div></details>
-      <div class="event-sort stats-group-toggle" role="group" aria-label="Group player scores"><button type="button" data-stat-group="score" aria-pressed="${statGroup === "score"}">Best to worst</button><button type="button" data-stat-group="team" aria-pressed="${statGroup === "team"}">Sort by team</button></div>
+      <div class="event-sort stats-group-toggle" role="group" aria-label="Group player scores"><button type="button" data-stat-group="score" aria-pressed="${statGroup === "score"}">Score</button><button type="button" data-stat-group="team" aria-pressed="${statGroup === "team"}">Team</button></div>
       <p class="fine scount">${!wk && statSort === "last5" ? "Sorted by average points over each player's last 5 series (fewer if they've played fewer). " : ""}${wk ? `Week ${wk.week} · ${esc(periodName(wk.periodId))}: ${g && !showPeriod ? "Not started yet. " : "Period points and individual series average. "}` : ""}${list.length} player${list.length === 1 ? "" : "s"}${statAvail === "fa" ? " not on any roster" : statAvail === "watch" ? " on your watchlist (this device only)" : ""}</p>
       ${g?.final && g.id !== D.period.id && !archive?.data ? `<p class="fine">${archive?.failed ? "Archived official scores are unavailable for some players; available series averages are shown." : "Loading official period scores…"}</p>` : ""}${statAvail === "fa" ? phaseLine() : ""}
       ${list.length ? `<div class="slist">${rows}</div>` : `<p class="empty">${statAvail === "watch" && !watchList().length ? "Your watchlist is empty. Open a player and tap ☆ Watch; the list stays on this device only." : D.stats.length ? "No players match these filters." : "No stats yet."}</p>`}</section>`;
@@ -2690,8 +2690,8 @@
       ${g.final && !active && !archive?.data ? `<p class="fine">${archive?.failed ? 'Archived map stats are unavailable. Published scores still appear below.' : 'Loading archived map stats…'}</p>` : ""}
       ${list.length ? `<div class="event-toolbar"><label class="event-search"><input type="search" aria-label="Find a player" data-event-filter value="${esc(eventQuery)}" placeholder="Find a player"></label>
         <div class="event-sort" role="group" aria-label="Sort player scores">
-          <button type="button" data-event-sort="score" aria-pressed="${eventSort === "score"}">Best to worst</button>
-          <button type="button" data-event-sort="team" aria-pressed="${eventSort === "team"}">Sort by team</button>
+          <button type="button" data-event-sort="score" aria-pressed="${eventSort === "score"}">Score</button>
+          <button type="button" data-event-sort="team" aria-pressed="${eventSort === "team"}">Team</button>
         </div></div>
         <div class="event-table-wrap"><table class="event-table"><thead><tr><th scope="col">Player</th><th scope="col" class="num">Event pts</th><th scope="col" class="num">Series avg</th></tr></thead>${bodies}</table>
         <p class="event-no-results" role="status"${list.some(p => p.name.toLowerCase().includes(query)) ? " hidden" : ""}>No players match your search.</p></div>`
