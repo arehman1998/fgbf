@@ -767,7 +767,7 @@
   }
 
   // Season averages from the sheet's average2.0 tab. Sorting and filtering only reorder what the sheet gives.
-  let statSort = "avg", statTeam = "", statAvail = "", statKind = "", statWeek = "";
+  let statSort = "avg", statTeam = "", statAvail = "", statKind = "", statWeek = "", statGroup = "score";
   // Latest series points (average2.0 order = oldest → newest).
   // Last 5: mean of the sheet's per-series points for the player's most recent 5 series (fewer if they have played fewer).
   // A display aggregate only; nothing official is scored here.
@@ -777,29 +777,45 @@
   document.addEventListener("toggle", e => {
     if (e.target.id === "stats-filters" && e.target.isConnected) filtersOpen = e.target.open;
   }, true);
+  // Use the same published scoring-period values as Event. The arithmetic mean
+  // of individual series is a separate display statistic, not an official score.
+  function statsPeriodValues(g) {
+    const values = new Map();
+    if (!g || matchupPhase(g) === "up") return values;
+    const put = (name, score) => { if (Number.isFinite(score)) values.set(canonName(name).toLowerCase(), score); };
+    for (const p of Object.values(eventStats(g))) put(p.player, p.score);
+    const active = g.id === D.period.id;
+    const rosters = active ? D.lineups.filter(l => l.periodId === g.id) : Object.values(g.final && archivedMatchup(g)?.teams || {});
+    for (const l of rosters) for (const p of [...l.starters, ...(l.bench || [])]) {
+      if (!values.has(canonName(p.player).toLowerCase())) put(p.player, active ? pscoreNum(p) : p.score);
+    }
+    return values;
+  }
   function statsView() {
     $("#picker").innerHTML = "";
     const owner = name => { const l = D.lineups.find(l => [...l.starters, ...(l.bench || [])].some(p => p.player.toLowerCase() === name.toLowerCase()));
       return l ? team(l.teamId) : null; };
     const teamsList = [...new Set(D.stats.map(p => p.proTeam).filter(Boolean))].sort();
     const logoOf = n => (D.stats.find(p => p.proTeam === n && p.proTeamLogo) || {}).proTeamLogo;
-    // Week picker: every week from Standings 2.0 with its period (event). The current period's score is the sheet's
-    // live player score (Lineup Center, or the scoring tab's mode averages for unrostered players, which the sheet adds the same way);
-    // other weeks show that event's per-series points from average2.0. Nothing is averaged here.
+    // Week picker: retain all series for the selected scoring period, including
+    // prior events. Load historical official scores through the shared Event cache.
     const wkList = []; (D.weeks || []).forEach(w => { if (typeof w.week === "number" && !wkList.some(x => x.week === w.week)) wkList.push({ week: w.week, periodId: w.periodId }); });
     wkList.sort((a, b) => a.week - b.week);
-    const wk = wkList.find(w => String(w.week) === String(statWeek)) || null, isCur = wk && wk.periodId === D.period.id;
-    const luScore = name => { for (const l of D.lineups.filter(l => l.periodId === D.period.id)) { const q = [...l.starters, ...(l.bench || [])].find(p => p.player.toLowerCase() === name.toLowerCase()); if (q) return q; } return null; };
-    const wkScore = p => { if (!wk || !isCur || preEvent()) return null; const q = luScore(p.player); if (q) return pscoreNum(q);
-      const b = (D.breakdown || {})[p.player.toLowerCase()]; return b && b.modes && b.modes.length ? b.modes.reduce((t, m) => t + (m.avg || 0), 0) : null; };
-    const wkSer = p => wk ? (p.series || []).filter(x => x.periodId === wk.periodId) : [];
-    const val = p => wk ? (isCur ? wkScore(p) : (wkSer(p).length ? Math.max(...wkSer(p).map(x => x.score)) : null)) : p.avg;
-    const by = { avg: (a, b) => (val(b) ?? -1) - (val(a) ?? -1), win: (a, b) => (b.win ?? -1) - (a.win ?? -1),
-      loss: (a, b) => (b.loss ?? -1) - (a.loss ?? -1), last5: (a, b) => (last5Avg(b) ?? -1) - (last5Avg(a) ?? -1) };
+    const wk = wkList.find(w => String(w.week) === String(statWeek)) || null;
+    const g = wk && matchupPeriods().find(p => p.id === wk.periodId);
+    if (g?.final && g.id !== D.period.id) loadEventArchive(g);
+    const wkScores = statsPeriodValues(g);
+    const wkScore = p => wkScores.get(canonName(p.player).toLowerCase()) ?? null;
+    const showPeriod = g && matchupPhase(g) !== "up";
+    const wkSer = p => showPeriod ? eventSeries(p,g) : [];
+    const wkAvg = p => { const series = wkSer(p); return series.length ? series.reduce((sum,x)=>sum+x.score,0)/series.length : null; };
+    const val = p => wk ? wkScore(p) : p.avg;
+    const desc = (a,b) => a == null ? b == null ? 0 : 1 : b == null ? -1 : b-a;
+    const by = { avg: (a,b) => desc(val(a),val(b)) || (wk ? desc(wkAvg(a),wkAvg(b)) : 0) || a.player.localeCompare(b.player),
+      win: (a,b) => desc(a.win,b.win), loss: (a,b) => desc(a.loss,b.loss), last5: (a,b) => desc(last5Avg(a),last5Avg(b)) };
     // Available = on none of the 8 rosters in Lineup Center (can be claimed on waivers).
     const list = D.stats.filter(p => (!statTeam || p.proTeam === statTeam) && (!statAvail || (statAvail === "watch" ? isWatched(p.player) : (statAvail === "fa") === !owner(p.player))) && (!statKind || (statKind === "am") === isAm(p.player))).sort(by[statSort]);
-    const cell = (label, v) => v == null ? "" : `<span class="kv"><span>${label}</span><b>${pointValue(v)}</b></span>`;
-    const rows = list.map((p, i) => { const r = roleCls(p.role), o = owner(p.player);
+    const renderRow = (p, i) => { const r = roleCls(p.role), o = owner(p.player);
       const ser = (p.series || []).filter(x => x.periodId);  // columns without a period tag are sheet helpers, not series
       return `<button type="button" class="srow" data-player="${esc(p.player)}">
         <span class="sn">${i + 1}</span>${portrait(p)}
@@ -808,9 +824,24 @@
           ${!wk && statSort === "last5" ? `<span class="l5">${ser.length ? ser.slice(-5).map((x, j, a) => `<span class="${j === a.length - 1 ? "nw" : ""}${typeof p.avg === "number" ? (x.score >= p.avg ? " hi" : " lo") : ""}" title="vs ${esc(x.opp || "")} · ${esc(periodName(x.periodId))}">${pointValue(x.score)}</span>`).join("") : `<span class="sub">no series yet</span>`}</span>` : ""}
           ${!wk && ser.length > 1 ? spark(ser.map(x => x.score), 90, 18, p.avg, true) : ""}
           ${wk && wkSer(p).length ? `<span class="wser">${wkSer(p).map(x => `<span>${x.oppLogo ? `<img class="pro opp" src="${esc(x.oppLogo)}" alt="vs ${esc(x.opp)}" title="vs ${esc(x.opp)}">` : "vs " + esc(x.opp || "?")}${pointValue(x.score)}</span>`).join("")}</span>` : ""}</span>
-        ${wk ? (isCur ? `<span class="savg"><b class="${wkScore(p) == null ? "dim" : ""}">${wkScore(p) != null ? pointValue(wkScore(p)) : luScore(p.player) ? pscoreHtml(luScore(p.player)) : "—"}</b><span>Wk ${wk.week}</span></span>`
-          : `<span class="savg"><b class="dim">${wkSer(p).length ? wkSer(p).length + "×" : "—"}</b><span>${wkSer(p).length ? "series" : "no games"}</span></span>`)
-          : statSort === "last5" ? `<span class="savg"><b>${pointValue(last5Avg(p))}</b><span>${last5(p).length && last5(p).length < 5 ? "avg of " + last5(p).length : "L5 avg"}</span></span>` : `<span class="savg"><b>${pointValue(p.avg)}</b><span>avg</span></span>`}</button>`; }).join("");
+        ${wk ? `<span class="savg stat-period-score"><b class="${wkScore(p) == null ? "dim" : ""}">${pointValue(wkScore(p))}</b><span>Period pts</span>${wkAvg(p) != null ? `<span class="stat-series-avg">Series avg <strong>${pointValue(wkAvg(p))}</strong></span>` : ""}</span>`
+          : statSort === "last5" ? `<span class="savg"><b>${pointValue(last5Avg(p))}</b><span>${last5(p).length && last5(p).length < 5 ? "avg of " + last5(p).length : "L5 avg"}</span></span>` : `<span class="savg"><b>${pointValue(p.avg)}</b><span>avg</span></span>`}</button>`; };
+    let rows;
+    if (statGroup === "team") {
+      refreshEventStandings();
+      const cdl = window.FGBF_CDL, standings = cdl.standings(D.season), byTeam = new Map();
+      for (const p of list) {
+        const name = playerTeamInfo(p.player)?.name || p.proTeam || "";
+        if (!byTeam.has(name)) byTeam.set(name, []);
+        byTeam.get(name).push(p);
+      }
+      rows = [...byTeam].sort(([a],[b])=>cdl.compareTeams(a,b,standings)).map(([name,players]) => {
+        const standing = standings.get(cdl.teamKey(name));
+        const logo = name ? proBadge(name,playerTeamInfo(players[0].player)?.logo || players[0].proTeamLogo) : "";
+        return `<h3 class="stats-team-heading">${logo}<span>${esc(name || "Team unlisted")}</span>${standing ? `<small>${standing.points} CDL pts</small>` : ""}</h3>${players.map(renderRow).join("")}`;
+      }).join("");
+    } else rows = list.map(renderRow).join("");
+    const archive = g && eventArchives.get(g.id);
     return `<section aria-labelledby="stt"><div class="mhead"><h2 id="stt">Stats</h2><span class="sub">${wk ? "Week " + esc(wk.week) : "Season averages"}</span></div>
       <details class="score-help"><summary>ⓘ About player stats</summary>
       <p class="fine top">Each player's average fantasy points per series this season. It updates after each day's matches. Tap a player for splits, every series and how they scored this period.</p>${AVG_NOTE}</details>
@@ -826,7 +857,9 @@
           `<button type="button" data-skind="${k}" aria-pressed="${k === statKind}">${l}</button>`).join("")}</div>
         <div class="seg" role="group" aria-label="Sort by">${[["avg", wk ? "Wk " + wk.week : "Avg"], ["win", "Win"], ["loss", "Loss"], ["last5", "Last 5"]].map(([k, l]) =>
           `<button type="button" data-sort="${k}" aria-pressed="${k === statSort}">${l}</button>`).join("")}</div></div></details>
-      <p class="fine scount">${!wk && statSort === "last5" ? "Sorted by average points over each player's last 5 series (fewer if they've played fewer). " : ""}${wk ? `Week ${wk.week} · ${esc(periodName(wk.periodId))}: ${isCur ? (preEvent() ? "not started yet, no scores. " : "this week's " + phaseWord() + " score. ") : "each series' points, sorted by best series. "}` : ""}${list.length} player${list.length === 1 ? "" : "s"}${statAvail === "fa" ? " not on any roster" : statAvail === "watch" ? " on your watchlist (this device only)" : ""}</p>${statAvail === "fa" ? phaseLine() : ""}
+      <div class="event-sort stats-group-toggle" role="group" aria-label="Group player scores"><button type="button" data-stat-group="score" aria-pressed="${statGroup === "score"}">Best to worst</button><button type="button" data-stat-group="team" aria-pressed="${statGroup === "team"}">Sort by team</button></div>
+      <p class="fine scount">${!wk && statSort === "last5" ? "Sorted by average points over each player's last 5 series (fewer if they've played fewer). " : ""}${wk ? `Week ${wk.week} · ${esc(periodName(wk.periodId))}: ${g && !showPeriod ? "Not started yet. " : "Period points and individual series average. "}` : ""}${list.length} player${list.length === 1 ? "" : "s"}${statAvail === "fa" ? " not on any roster" : statAvail === "watch" ? " on your watchlist (this device only)" : ""}</p>
+      ${g?.final && g.id !== D.period.id && !archive?.data ? `<p class="fine">${archive?.failed ? "Archived official scores are unavailable for some players; available series averages are shown." : "Loading official period scores…"}</p>` : ""}${statAvail === "fa" ? phaseLine() : ""}
       ${list.length ? `<div class="slist">${rows}</div>` : `<p class="empty">${statAvail === "watch" && !watchList().length ? "Your watchlist is empty. Open a player and tap ☆ Watch; the list stays on this device only." : D.stats.length ? "No players match these filters." : "No stats yet."}</p>`}</section>`;
   }
   document.addEventListener("change", e => { if (e.target.id === "st-week") { statWeek = e.target.value; route(); } });
@@ -834,6 +867,8 @@
   document.addEventListener("click", e => { const k = e.target.closest("[data-skind]"); if (k) { statKind = k.dataset.skind; route(); } });
   document.addEventListener("click", e => { const b = e.target.closest("[data-savail]"); if (b) { statAvail = b.dataset.savail; route(); } });
   document.addEventListener("click", e => { const b = e.target.closest("[data-sort]"); if (b) { statSort = b.dataset.sort; route(); } });
+
+  document.addEventListener("click", e => { const b = e.target.closest("[data-stat-group]"); if (b) { statGroup = b.dataset.statGroup; route(); $(`[data-stat-group="${statGroup}"]`)?.focus({preventScroll:true}); } });
 
   // ---- Players: shared lookups (finished values from the feed; nothing is scored here) ----
   const lc = v => String(v || "").toLowerCase();
@@ -2257,6 +2292,9 @@
       console.info("FGBF PIN round trip", Math.round(performance.now()-start), "ms");
       if (!r.ok) return clearOwner(r.error || "Sign-in failed.");
       session.ready = true;
+      // First successful owner sign-in supplies the matchup preference on a new device.
+      // Preserve an explicitly saved preference; never persist the PIN.
+      if (!myTeam()) { try { localStorage.setItem(MYKEY, id); } catch {} }
       for (const state of Object.values(ownerTabs)) state.team = id;
       expireOwner();
       // Older deployments return the full lineup for unknown read actions.
@@ -2511,7 +2549,7 @@
   document.addEventListener("click", e => { const b = e.target.closest("[data-myteam]"); if (!b) return;
     try { b.dataset.myteam ? localStorage.setItem(MYKEY, b.dataset.myteam) : localStorage.removeItem(MYKEY); } catch (x) {} route(); });
   const eventArchives = new Map();
-  const eventRoute = g => g.id === D.period.id ? "home" : "event/" + encodeURIComponent(g.id);
+  const eventRoute = g => g.id === D.period.id ? "event" : "event/" + encodeURIComponent(g.id);
   const eventPlayerRoute = (g, name) => "#event-player/" + encodeURIComponent(g.id) + "/" + encodeURIComponent(name);
   const eventSeries = (p, g) => (p?.series || []).filter(s => s.periodId === g.id && Number.isFinite(s.score));
   function eventStats(g) {
@@ -2533,7 +2571,8 @@
     } catch {
       slot.failed = true;
     }
-    if (/^#event(?:-player)?\//.test(location.hash) || location.hash.startsWith("#match/" + encodeURIComponent(g.id) + "/")) route();
+    if (/^#event(?:-player)?\//.test(location.hash) || location.hash.startsWith("#match/" + encodeURIComponent(g.id) + "/") ||
+      (location.hash === "#stats" && (D.weeks || []).some(w => String(w.week) === String(statWeek) && w.periodId === g.id))) route();
     if (matchupPlayerContext?.period === g.id) refreshMatchupPlayer();
   }
 
@@ -2558,6 +2597,12 @@
   let eventQuery = "", eventSort = "score";
   function refreshEventStandings() {
     window.FGBF_CDL.refresh(D.season, () => {
+      if (statGroup === "team" && $("#stt")) {
+        const sort = document.activeElement?.dataset.statGroup;
+        route();
+        if (sort) $(`[data-stat-group="${sort}"]`)?.focus({preventScroll:true});
+        return;
+      }
       if (eventSort !== "team" || !$("#event-players")) return;
       const focused = document.activeElement;
       const search = focused.matches("[data-event-filter]");
@@ -2669,7 +2714,7 @@
     const g = scoreWeeks().find(x => encodeURIComponent(x.id) === period);
     let name;
     try { name = decodeURIComponent(encoded || ""); } catch { name = ""; }
-    if (!g || !name) return '<p class="empty"><a href="#home">Return to event scores</a></p>';
+    if (!g || !name) return '<p class="empty"><a href="#event">Return to event scores</a></p>';
     const active = g.id === D.period.id;
     if (g.final && !active) loadEventArchive(g);
     const p = (D.stats || []).find(p => p.player.toLowerCase() === name.toLowerCase());
@@ -2905,8 +2950,10 @@
   }
 
   function route() {
-    const k = location.hash.slice(1) || "home";
-    const tab = k.startsWith("event/") || k.startsWith("event-player/") ? "home" : k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "myteam", "alerts", "league", "power", "odds", "allplay", "recap", "history", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    const hash = location.hash.slice(1);
+    // Older installs launch #home. Keep that route as an alias for the new home.
+    const k = !hash || hash === "home" ? "matchup" : hash;
+    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "home" : k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "myteam", "alerts", "league", "power", "odds", "allplay", "recap", "history", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     if (TR.view) reconcileVotes(TR.view.reviews);
     applyVoteTotals(D.trades);
     checkVoteTotals();
@@ -3103,7 +3150,7 @@
   })();
   async function pull(force, fresh) {
     if (!force && document.hidden) return;
-    if (eventSort === "team" && $("#event-players")) refreshEventStandings();
+    if ((eventSort === "team" && $("#event-players")) || (statGroup === "team" && $("#stt"))) refreshEventStandings();
     if (inflight) { if (!force && Date.now() - inflight.at < 20e3) return; inflight.ctl.abort(); }
     const me = inflight = { ctl: new AbortController(), at: Date.now() };
     last = Date.now(); setBusy(true);
