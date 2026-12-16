@@ -329,6 +329,11 @@ function a1_(row, col) {
 // the columns. No scoring inputs, published result, lineup, or trigger is edited here.
 function previewKickoffBo7Repair() { return kickoffBo7Repair_(true); }
 function repairKickoffBo7() { return kickoffBo7Repair_(false); }
+function kickoffTemplateLogo_(value, row, col, logoRows) {
+  return col === 88 && logoRows[row] === true &&
+    value != null && typeof value === 'object' &&
+    value.valueType === SpreadsheetApp.ValueType.IMAGE;
+}
 function kickoffBo7Repair_(dryRun) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) throw new Error('Stats are running; retry after they finish.');
@@ -350,10 +355,22 @@ function kickoffBo7Repair_(dryRun) {
     // The reserved CF:CJ map block was excluded from every aggregate on the old layout.
     // Refuse to hide it if somebody has placed any map inputs or other non-template data in it.
     if (oldLayout) {
+      var logoRows = {};
+      lay.teams.forEach(function (team) {
+        Object.keys(team.sections).forEach(function (mode) {
+          logoRows[team.sections[mode].header - 1] = true;
+        });
+      });
+      var templateImages = 0;
       for (var r = 0; r < lay.vals.length; r++) for (var c = 83; c < 88; c++) {
         var v = lay.vals[r][c], f = lay.forms[r][c];
+        // Sheets getValues() returns a CellImage object even when the Sheets API
+        // exposes no scalar value. Only the team's decorative logo in CJ, one row
+        // above a known mode header, is safe to move/hide with this unused template.
+        if (kickoffTemplateLogo_(v, r+1, c+1, logoRows)) { templateImages++; continue; }
         if (!f && v !== '' && v != null && v !== '↓') throw new Error('CF:CJ has live data at ' + a1_(r+1,c+1) + '; no columns moved.');
       }
+      Logger.log('Unused template verified (' + templateImages + ' decorative team logos; no raw map data).');
       // Ensure the exact known overflow map counts and aggregate references still exist.
       if (Number(lay.vals[114][109]) !== 1 || Number(lay.vals[121][109]) !== 10 ||
           !/\bDF115\b/.test(lay.forms[115][2]) ||
