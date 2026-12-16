@@ -21,7 +21,7 @@ const context = { D, $:()=>el, document:{addEventListener(){}}, matchMedia:()=>(
   pscoreNum:p=>p.score, eventSeries:(p,g)=>p.series.filter(x=>x.periodId===g.id && Number.isFinite(x.score)),
   eventArchives:new Map([["kickoff",{data:stats.kickoff}]]), loadEventArchive:()=>{archiveCalls++},
   refreshEventStandings:()=>{}, periodName:id=>id, phaseWord:()=>"Live",
-  esc:String, isWatched:()=>false, isAm:()=>false, roleCls:()=>"", portrait:()=>"", roleBadge:()=>"", availLabel:()=>"Free agent",
+  esc:String, isWatched:()=>false, isAm:name=>name==="Charlie", roleCls:()=>"", portrait:()=>"", roleBadge:()=>"", availLabel:()=>"Free agent",
   proBadge:()=>"", playerTeamInfo:name=>({name:players.find(p=>p.player===name)?.proTeam}),
   spark:()=>"", pointValue:v=>v==null?"—":v.toFixed(2), AVG_NOTE:"",
   window:{FGBF_CDL:{standings:()=>new Map([["faze vegas",{points:100,rank:1}],["paris gentle mates",{points:90,rank:2}]]),
@@ -31,6 +31,8 @@ vm.createContext(context);
 vm.runInContext(app.slice(app.indexOf('  let statSort'),app.indexOf('  // ---- Players: shared lookups')),context);
 let rowhtml = vm.runInContext('statWeek="1"; statsView()',context);
 assert.equal(archiveCalls,1);
+assert.match(rowhtml,/aria-label="Pro or AM"/);
+assert.match(rowhtml,/data-skind="am" aria-pressed="false">AM<\/button>/);
 assert.match(rowhtml,/83\.19<\/b><span>Period pts<\/span><span class="stat-series-avg">Series avg <strong>90\.00/);
 assert.match(rowhtml,/61\.22<\/b><span>Period pts/); // published lineup archive fallback
 assert.match(rowhtml,/—<\/b><span>Period pts<\/span><span class="stat-series-avg">Series avg <strong>71\.00/); // no fabricated official score
@@ -50,6 +52,15 @@ rowhtml=vm.runInContext('statWeek="3"; statsView()',context);
 assert.match(rowhtml,/Not started yet/);
 assert.doesNotMatch(rowhtml,/999\.00/);
 assert.doesNotMatch(rowhtml,/Series avg <strong>/);
+rowhtml=vm.runInContext('statWeek="1"; statKind="am"; statsView()',context);
+assert.match(rowhtml,/data-skind="am" aria-pressed="true">AM<\/button>/);
+assert.match(rowhtml,/data-player="Charlie"/);
+assert.doesNotMatch(rowhtml,/data-player="Alpha"/);
+const css=fs.readFileSync("css/site.css","utf8");
+assert.doesNotMatch(css,/body\[data-view="home"\] #cta/);
+assert.match(css,/body\[data-view="home"\] #side\{display:none\}/);
+assert.match(html,/id="cta" class="waiver"/);
+assert.match(app,/\["Browse Free Agents", "#moves"\]/);
 assert.ok(html.indexOf('data-grp="team"')<html.indexOf('data-grp="home"'));
 assert.match(html,/href="#event" data-grp="home"/);
 assert.match(html,/id="league" href="#matchup"/);

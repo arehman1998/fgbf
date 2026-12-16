@@ -1224,7 +1224,7 @@ table.dt .playerRole>.tag,.rt .playerRole>.tag{margin:0}
 }
 
 /* Owner dashboard */
-body[data-view="home"] #cta,
+/* Event keeps its wide scoreboard, but shares the global calendar/action header. */
 body[data-view="home"] #side{display:none}
 body[data-view="home"] main.wrap>#view{grid-column:1/-1;max-width:940px;width:100%;margin-inline:auto}
 .owner-home,.owner-roster{padding:clamp(14px,3vw,26px)}
