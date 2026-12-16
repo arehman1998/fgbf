@@ -1413,22 +1413,44 @@
     if (LU.msg) h += `<p class="lumsg ${LU.busy ? "wait" : LU.err ? "err" : "ok"}" role="status">${esc(LU.msg)}</p>`;
     return h + `</section>`;
   }
+  const unknownWrite = "No confirmation received. Reload and check before submitting again.";
+  async function ownerPost(body, loading) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 60000);
+    try {
+      const res = await fetch(C.lineupUrl, { method:"POST", keepalive:!loading,
+        body:JSON.stringify(body), headers:{"Content-Type":"text/plain;charset=utf-8"}, signal:ctl.signal });
+      if (!res.ok) throw Error("Service unavailable");
+      const r = await res.json();
+      if (r.ok === false) return r;
+      if (r.ok !== true) throw Error("Missing acknowledgement");
+      if (loading) {
+        if (!(body.action === "load" ? r.lineup : r.view)) throw Error("Missing view");
+      } else {
+        const valid = body.action === "save" ? r.saved === true && r.lineup :
+          body.action === "trade_veto" ? r.vote?.id === body.id && r.vote?.vetoes > 0 :
+          r.view && r.msg;
+        if (!valid) throw Error("Incomplete receipt");
+        try { localStorage.setItem("fgbf-change", String(Date.now())); } catch (_) {}
+        const at = new Date(r.confirmedAt || Date.now()).toLocaleTimeString();
+        r.msg = (r.msg || "Lineup saved.") + " • Confirmed " + at;
+      }
+      return r;
+    } finally { clearTimeout(timer); }
+  }
   async function lineupCall(body) {
+    if (LU.busy) return;
     LU.busy = true; LU.msg = body.action === "save" ? "Saving…" : "Opening…"; LU.err = false; route();
     try {
-      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
-      const res = await fetch(C.lineupUrl, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: ctl.signal });
-      clearTimeout(t);
-      const r = await res.json();
+      const r = await ownerPost({ ...body, team: LU.team, pin: LU.pin }, body.action === "load");
       if (r.lineup) { LU.data = r; LU.picks = r.lineup.defaults.map((x, i) => r.lineup.changes[i] || x); }
       else if (r.lock && LU.data) LU.data.lock = r.lock;
-      LU.err = !r.ok; LU.msg = r.ok ? (r.saved ? "Saved. Your lineup is in." : "") : r.error || "Couldn't reach the lineup service.";
+      LU.err = !r.ok; LU.msg = r.ok ? (r.saved ? r.msg : "") : r.error || "Couldn't reach the lineup service.";
       if (!r.ok && /PIN|Unknown team|set up/.test(r.error || "")) LU.data = null;
-    } catch (e) { LU.err = true; LU.msg = "Couldn't reach the lineup service. Check your connection and try again."; }
+    } catch (e) { LU.err = true; LU.msg = body.action === "load" ? "Could not open. Try again." : unknownWrite; }
     LU.busy = false; route();
   }
   document.addEventListener("submit", e => {
-    if (e.target.id === "luopen") { e.preventDefault(); const f = new FormData(e.target);
+    if (e.target.id === "luopen") { e.preventDefault(); if (LU.busy) return; const f = new FormData(e.target);
       LU.team = f.get("team"); LU.pin = f.get("pin"); LU.data = null; lineupCall({ action: "load", team: LU.team, pin: LU.pin }); }
     if (e.target.id === "lusave") { e.preventDefault(); lineupCall({ action: "save", team: LU.team, pin: LU.pin, starters: LU.picks }); }
   });
@@ -1436,33 +1458,14 @@
   document.addEventListener("change", e => {
     const m = e.target.name && e.target.closest("#lusave") && e.target.name.match(/^s(\d)$/);
     if (m) { LU.picks[+m[1]] = e.target.value; LU.msg = ""; route(); }
-    if (e.target.closest("#luopen")) { if (e.target.name === "pin") LU.pin = e.target.value; if (e.target.name === "team") LU.team = e.target.value; }
+    if (e.target.closest("#luopen")) { if (e.target.name === "pin") LU.pin = e.target.value; if (e.target.name === "team") {
+      LU.team = e.target.value; LU.pin=""; LU.msg=""; LU.data=null; LU.picks=[]; route();
+    } }
   });
 
   // Trades between owners with a league veto (commissioner's rules, 2026-12-11). The public list is the feed's
   // Trade Proposals rows (accepted trades only). Owners act with their PIN through the same Apps Script as lineups
   // (feed/Trades.gs), which checks every rule and writes only the Trade Proposals tab. The site never moves players.
-  // Background save for trades and moves. The screen updates at once (`optimistic` edits the open view); the request is sent
-  // right away with keepalive, so it still reaches the script if the person closes the tab or the app. Requests for one
-  // screen go out in order. When the last one answers, the script's own view replaces ours; a failure shows the error and
-  // the script's view (or a reload) puts the screen back to what is really saved.
-  function bgSave(S, body, optimistic, saving, failMsg, after) {
-    S.pending = (S.pending || 0) + 1;
-    if (S.view && optimistic) optimistic(S.view);
-    S.msg = saving; S.err = false; S.busy = false; route();
-    const send = () => fetch(C.lineupUrl, { method: "POST", keepalive: true, body: JSON.stringify({ ...body, team: S.team, pin: S.pin }), headers: { "Content-Type": "text/plain;charset=utf-8" } }).then(r => r.json());
-    const settle = () => {
-      if (S.pending > 0) return route();
-      if (S.stale && S.reload) { S.stale = false; const m = S.msg; S.reload().then(() => { S.msg = m; S.err = true; route(); }); } else route();
-    };
-    S.q = (S.q || Promise.resolve()).then(send).then(r => {
-      S.pending--;
-      if (r.view && S.pending === 0) S.view = r.view; else if (!r.ok && !r.view) S.stale = true;
-      S.err = !r.ok; S.msg = r.ok ? r.msg || "Saved." : r.error || failMsg;
-      if (r.ok && after) after(r);
-      settle();
-    }).catch(() => { S.pending--; S.stale = true; S.err = true; S.msg = failMsg + " Check your connection."; settle(); });
-  }
   const TR = { team: "", pin: "", view: null, msg: "", err: false, busy: false, to: "", give: [], get: [] };
   const VETOES = 4;
   const trStatus = s => `<span class="trs ${esc(String(s || "").toLowerCase().replace(/\s+/g, "-"))}">${esc(s)}</span>`;
@@ -1495,7 +1498,7 @@
   }
   let checkingVotes = false, checkedVotesAt = 0;
   async function checkVoteTotals() {
-    if (!D || !C.lineupUrl || document.hidden || checkingVotes || Date.now()-checkedVotesAt < 8000 ||
+    if (!D || !C.lineupUrl || document.hidden || checkingVotes || Date.now()-checkedVotesAt < 4500 ||
         !(D.trades || []).some(x=>x.status==="Under review")) return;
     checkingVotes = true; checkedVotesAt = Date.now();
     const ctl = new AbortController(), timer = setTimeout(()=>ctl.abort(),15000);
@@ -1519,7 +1522,7 @@
     } catch (_) { /* Keep the confirmed count until the next check. */ }
     finally { clearTimeout(timer); checkingVotes = false; }
   }
-  setInterval(checkVoteTotals,10000);
+  setInterval(checkVoteTotals,5000);
   document.addEventListener("visibilitychange",checkVoteTotals);
   function voteCount(x) {
     return TR.sendingVeto === x.id ? "Saving veto…" :
@@ -1635,13 +1638,11 @@
     return h + `</section>` + history;
   }
   async function tradeCall(body) {
+    if (TR.busy) return;
     TR.sendingVeto = body.action === "trade_veto" ? body.id : null;
     TR.busy = true; TR.msg = body.action === "trade_load" ? "Opening…" : "Sending…"; TR.err = false; route();
     try {
-      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
-      const res = await fetch(C.lineupUrl, { method: "POST", body: JSON.stringify({ ...body, team: TR.team, pin: TR.pin }), headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: ctl.signal });
-      clearTimeout(tm);
-      const r = await res.json();
+      const r = await ownerPost({ ...body, team: TR.team, pin: TR.pin }, body.action === "trade_load");
       if (r.ok && r.vote && TR.sendingVeto === r.vote.id) {
         applyVoteTotals([r.vote]);
         const mine = TR.view?.reviews?.find(x=>x.id===r.vote.id);
@@ -1656,29 +1657,25 @@
       }
       if (r.ok && body.action === "trade_propose") { TR.give = []; TR.get = []; }
       TR.err = !r.ok; TR.msg = r.ok ? r.msg || "" : r.error || "Couldn't reach the trade service.";
-    } catch (e) { TR.err = true; TR.msg = "Couldn't reach the trade service. Check your connection and try again."; }
+    } catch (e) { TR.err = true; TR.msg = body.action === "trade_load" ? "Could not open. Try again." : unknownWrite; }
     TR.sendingVeto = null; TR.busy = false; route();
   }
-  TR.reload = () => tradeCall({ action: "trade_load" });
   document.addEventListener("submit", e => {
-    if (e.target.id === "tropen") { e.preventDefault(); const f = new FormData(e.target);
+    if (e.target.id === "tropen") { e.preventDefault(); if (TR.busy) return; const f = new FormData(e.target);
       TR.team = f.get("team"); TR.pin = f.get("pin"); TR.view = null; TR.give = []; TR.get = []; tradeCall({ action: "trade_load" }); }
     if (e.target.id === "trnew") { e.preventDefault();
-      const to = TR.to, give = TR.give, get = TR.get, me = TR.team;
-      TR.give = []; TR.get = [];
-      bgSave(TR, { action: "trade_propose", to, give, get }, v => v.offers.push({ id: "…", from: me, to, give, get, status: "Proposed", proposed: new Date().toISOString(), note: "Saving…", saving: true }),
-        "Sending offer…", "Couldn't reach the trade service."); }
+      tradeCall({ action: "trade_propose", to: TR.to, give: TR.give, get: TR.get }); }
   });
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-tract]"); if (!b || b.dataset.trid === "…") return;
     const act = b.dataset.tract, id = b.dataset.trid;
-    if (act === "trade_cancel" || act === "trade_decline")
-      bgSave(TR, { action: act, id }, v => { v.offers = v.offers.filter(x => x.id !== id); }, act === "trade_cancel" ? "Offer cancelled. Saving…" : "Offer declined. Saving…", "Couldn't reach the trade service.");
-    else if (!TR.busy) tradeCall({ action: act, id });
+    tradeCall({ action: act, id });
   });
   document.addEventListener("change", e => {
     if (!e.target.closest) return;
-    if (e.target.closest("#tropen")) { if (e.target.name === "pin") TR.pin = e.target.value; if (e.target.name === "team") TR.team = e.target.value; }
+    if (e.target.closest("#tropen")) { if (e.target.name === "pin") TR.pin = e.target.value; if (e.target.name === "team") {
+      TR.team = e.target.value; TR.pin=""; TR.msg=""; TR.view=null; TR.give=[]; TR.get=[]; TR.to=""; route();
+    } }
     if (e.target.closest("#trnew")) {
       if (e.target.name === "to") { TR.to = e.target.value; TR.get = []; TR.msg = ""; route(); }
       const side = e.target.dataset.trside;
@@ -1816,6 +1813,7 @@
       if (r.ok) {
         if (!confirmed) {
           confirmed=true;
+          try { localStorage.setItem("fgbf-change", String(Date.now())); } catch (_) {}
           if (typeof LU !== "undefined" && LU.team===team) {
             LU.data=null; LU.picks=[]; LU.msg="Roster changed. Open your lineup again."; LU.err=false;
           }
@@ -1878,10 +1876,7 @@
     if (body.action === "moves_add") return submitPickup(body);
     MV.busy = true; MV.msg = body.action === "moves_load" ? "Opening…" : "Sending…"; MV.err = false; route();
     try {
-      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
-      const res = await fetch(C.lineupUrl, { method: "POST", body: JSON.stringify({ ...body, team: MV.team, pin: MV.pin }), headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: ctl.signal });
-      clearTimeout(tm);
-      const r = await res.json();
+      const r = await ownerPost({ ...body, team: MV.team, pin: MV.pin }, body.action === "moves_load");
       if (r.ok && !r.view) { MV.err = true; MV.msg = "Moves aren't available yet. Try again later."; }
       else {
         if (r.view) MV.view = r.view;
@@ -1889,17 +1884,15 @@
         MV.err = !r.ok; MV.msg = r.ok ? r.msg || "" : r.error || "Couldn't reach the moves service.";
         if (r.ok && body.action === "moves_add") try { pull(true); } catch (x) {}
       }
-    } catch (e) { MV.err = true; MV.msg = "Couldn't reach the moves service. Check your connection and try again."; }
+    } catch (e) { MV.err = true; MV.msg = body.action === "moves_load" ? "Could not open. Try again." : unknownWrite; }
     MV.busy = false; route();
   }
-  MV.reload = () => movesCall({ action: "moves_load" });
   document.addEventListener("submit", e => {
     if (e.target.id === "mvopen") { e.preventDefault(); if (MV.busy) return; const f = new FormData(e.target);
       MV.team = f.get("team"); MV.pin = f.get("pin"); MV.view = null; MV.add = ""; MV.drop = ""; movesCall({ action: "moves_load" }); }
     if (e.target.id === "mvnew") { e.preventDefault(); if (!MV.view) return;
       if (MV.view.phase.kind === "fa") movesCall({ action: "moves_add", add: MV.add, drop: MV.drop });
-      else { const add = MV.add, drop = MV.drop; MV.add = ""; MV.drop = "";
-        bgSave(MV, { action: "moves_claim", add, drop }, v => v.claims.push({ id: "…", add, drop, status: "Pending", rank: v.claims.length + 1 }), "Saving claim…", "Couldn't reach the moves service."); } }
+      else movesCall({ action: "moves_claim", add: MV.add, drop: MV.drop }); }
   });
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-mvact]"); if (!b || MV.busy || !MV.view || b.dataset.mvid === "…") return;
@@ -1909,18 +1902,17 @@
       const i = ids.indexOf(id), j = act === "up" ? i - 1 : i + 1;
       if (i < 0 || j < 0 || j >= ids.length) return;
       [ids[i], ids[j]] = [ids[j], ids[i]];
-      bgSave(MV, { action: "moves_reorder", ids }, v => {
-        const pend = ids.map(i => v.claims.find(c => c.id === i)).filter(Boolean), rest = v.claims.filter(c => !ids.includes(c.id));
-        pend.forEach((c, n) => { c.rank = n + 1; }); v.claims = [...pend, ...rest];
-      }, "Reordering…", "Couldn't reach the moves service.");
-    } else if (act === "moves_cancel") bgSave(MV, { action: act, id }, v => { v.claims = v.claims.filter(c => c.id !== id); }, "Claim cancelled. Saving…", "Couldn't reach the moves service.");
+      movesCall({ action: "moves_reorder", ids });
+    }
     else movesCall({ action: act, id });
   });
   document.addEventListener("change", e => {
     if (!e.target.closest) return;
-    if (e.target.closest("#mvopen")) { if (e.target.name === "pin") MV.pin = e.target.value; if (e.target.name === "team") MV.team = e.target.value; }
+    if (e.target.closest("#mvopen")) { if (e.target.name === "pin") MV.pin = e.target.value; if (e.target.name === "team") {
+      MV.team = e.target.value; MV.pin=""; MV.msg=""; MV.view=null; MV.add=""; MV.drop=""; route();
+    } }
     if (e.target.dataset && e.target.dataset.mvdrop && e.target.value && !MV.busy) { const id = e.target.dataset.mvdrop, drop = e.target.value;
-      bgSave(MV, { action: "moves_setdrop", id, drop }, v => { const c = v.claims.find(x => x.id === id); if (c) c.drop = drop; }, "Saving…", "Couldn't reach the moves service."); }
+      movesCall({ action: "moves_setdrop", id, drop }); }
     if (e.target.closest("#mvnew") && !MV.busy) { if (e.target.name === "add") MV.add = e.target.value; if (e.target.name === "drop") MV.drop = e.target.value; MV.msg = ""; route(); }
   });
   document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#mvopen") && e.target.name === "pin") MV.pin = e.target.value; });
@@ -2161,6 +2153,9 @@
     sideView();
     bellRender();
     $("#view").innerHTML = tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    if ((tab === "lineup" && LU.busy) || (tab === "trades" && TR.busy) || (tab === "moves" && MV.busy)) {
+      document.querySelectorAll("#view form input, #view form select, #view form button").forEach(el => { el.disabled = true; });
+    }
     if (tab === "home" || tab === "schedule" || (tab === "team" && D.bpFromFeed && D.bp.some(m=>!m.w && /^(live|ongoing|in[ _-]?progress|started)$/i.test(m.st)))) $("#view").insertAdjacentHTML("afterbegin", cdlRail());
     $("#view").insertAdjacentHTML("afterbegin", reviewBanner(tab));
     if (!HIST) loadHistory(); else fillTitles();
@@ -2292,7 +2287,7 @@
         return l && [...l.starters,...(l.bench||[])].map(x=>canonName(x.player).toLowerCase()).sort().join("|");
       };
       const changed=id=>id && rosterKey(D,id)!==rosterKey(d,id);
-      if (TR.view && !TR.pending && !TR.busy && (changed(TR.team) || changed(TR.to))) {
+      if (TR.view && !TR.busy && d.teams.some(t=>changed(t.id))) {
         TR.view = null; TR.give = []; TR.get = []; TR.err = false;
         TR.msg = "Rosters changed. Open Trades again for current players.";
       }
@@ -2400,6 +2395,10 @@
     pull(true);
     setInterval(() => pull(false), Math.max(30, C.refreshSeconds || 60) * 1000);
     // Back from the Home Screen / another app: check right away (iOS often resumes the page instead of reloading it).
+    // Another tab can request a public refresh without sharing private data.
+    window.addEventListener("storage", e => {
+      if (e.key === "fgbf-change" && !document.hidden) { pull(true, true); checkVoteTotals(); }
+    });
     const wake = () => { if (!document.hidden && Date.now() - last > 5e3) pull(true); };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("pageshow", e => { if (e.persisted) wake(); });

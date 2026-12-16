@@ -44,7 +44,7 @@ function handleTrade(req) {
   // Writes take the user lock, not the script lock: the stats run and the Discord tick hold the script lock for up to a
   // minute, and a send used to queue behind them (2 minutes). Writes still queue behind each other and the tick's settle step.
   var guard = LockService.getUserLock();
-  guard.waitLock(45000);
+  if (!ownerLock_(guard, req.action)) return {ok:false,error:'League busy. Nothing submitted. Try again shortly.'};
   try {
     if (req.action === 'trade_veto') return submitVeto_(team, String(req.id || ''));
     var now = new Date(), act = String(req.action || ''), ctx = tradeCtx_(now, true, act !== 'trade_accept');
@@ -54,7 +54,7 @@ function handleTrade(req) {
     else if (act === 'trade_accept') out = acceptTrade_(ctx, team, req.id);
     else if (act === 'trade_decline') out = closeOffer_(ctx, team, req.id, 'to', 'Declined');
     else if (act === 'trade_cancel') out = closeOffer_(ctx, team, req.id, 'from', 'Cancelled');
-    else out = { ok: true };
+    else return {ok:false,error:'Unknown trade action.'};
     SpreadsheetApp.flush();
     snapDrop_('trade:snap');   // the next open rebuilds it
     if (!out.ok) return out;
@@ -78,6 +78,10 @@ function proposeTrade_(ctx, team, req) {
   if (open >= MAX_OPEN_OFFERS) return { ok: false, error: 'You already have ' + open + ' open offers. Cancel one first.' };
   var a = onRoster_(ctx, team, give); if (a.error) return { ok: false, error: a.error };
   var b = onRoster_(ctx, to, get); if (b.error) return { ok: false, error: b.error };
+  function samePlayers(x,y) { return JSON.stringify(x.map(function(n){return key_(n);}).sort()) === JSON.stringify(y.map(function(n){return key_(n);}).sort()); }
+  if (ctx.rows.some(function(t){return t.status === 'Proposed' && t.from === team && t.to === to &&
+      samePlayers(t.give,a.names) && samePlayers(t.get,b.names);}))
+    return {ok:false,error:'That offer is already pending.'};
   var am = amRule_(ctx, team, to, a.names, b.names); if (am) return { ok: false, error: am };
   var id = nextTradeId_(ctx), stamp = iso_(ctx.now);
   ctx.tab.appendRow([id, stamp, OWNER_NAMES[team], OWNER_NAMES[to], a.names.join(', '), b.names.join(', '), 'Proposed', '', '', '', '', stamp]);
@@ -134,7 +138,7 @@ function voteTotals_() {
   var totals = JSON.stringify({totals:voteRows_().rows.filter(function(t){
     return TRADE_PUBLIC.indexOf(t.status) >= 0;
   }).map(publicVote_)});
-  if (totals.length < 80000) cache.put('trade:totals', totals, 10);
+  if (totals.length < 80000) cache.put('trade:totals', totals, 5);
   return totals;
 }
 function submitVeto_(team, id) {
@@ -316,17 +320,16 @@ function tradeTick_() {
   tradeSnapPut_(ctx, now);   // what the Trades tab opens from
 }
 
-// Opening the Trades tab: the trade rows, window and eliminated teams from a copy (rebuilt after any trade action, and by
-// the 5-minute tick), roster membership always comes from Rosters 2.0.
+// Only reuse the window and eliminated teams. Offers and ownership are always read together on a warm open.
 function tradeSnapPut_(ctx, now) {
   var w = ctx.window || {}, until = new Date(now.getTime() + (w.known ? 330000 : 30000));
   [w.lockAt, w.cutoff].forEach(function (d) { if (d && d > now && d < until) until = d; });
-  snapPut_('trade:snap', { rows: ctx.rows, window: w, elim: ctx.elim }, until);
+  snapPut_('trade:snap', { window: w, elim: ctx.elim }, until);
 }
 // One fresh public roster snapshot per request, shared by both sides and validation.
 // Never cache private lineup selections or use them to establish ownership.
-function tradeRosters_(ss) {
-  var rows = readRosters_(ss, 'Rosters 2.0'), result = {}, seen = new Set();
+function tradeRosters_(ss, grid) {
+  var rows = grid ? rosterRows_(grid) : readRosters_(ss, 'Rosters 2.0'), result = {}, seen = new Set();
   Object.keys(OWNER_NAMES).forEach(function (id) {
     var list = rows[id] || [];
     if (list.length !== 6) throw Error('Incomplete trade roster: ' + id);
@@ -339,8 +342,8 @@ function tradeRosters_(ss) {
   });
   return result;
 }
-function attachTradeRosters_(ctx, ss) {
-  ctx.rosters = tradeRosters_(ss);
+function attachTradeRosters_(ctx, ss, grid) {
+  ctx.rosters = tradeRosters_(ss, grid);
   ctx.rosterOf = function (team) { return ctx.rosters[team] || []; };
   return ctx;
 }
@@ -348,10 +351,15 @@ function attachTradeRosters_(ctx, ss) {
 function tradeCtxCached_(now) {
   var s = snapGet_('trade:snap', now);
   if (!s) { var c = tradeCtx_(now, true); tradeSnapPut_(c, now); return c; }
-  s.rows.forEach(function (t) { t.proposed = when_(t.proposed); t.ends = when_(t.ends); });   // dates were stored as text
+  // Only the window and eligibility may be reused. Read both sides and offers together.
+  var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  var data = Sheets.Spreadsheets.Values.batchGet(id, {
+    ranges:["'Rosters 2.0'!A1:P30", "'"+TRADES_TAB+"'!A2:L"]
+  }).valueRanges;
+  s.rows = parseTradeRows_((data[1].values || []).map(function(r){return r.concat(Array(12).fill(''));}));
   ['lockAt', 'cutoff'].forEach(function (k) { if (s.window[k]) s.window[k] = when_(s.window[k]); });
   s.now = now;
-  return attachTradeRosters_(s, SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID')));
+  return attachTradeRosters_(s, null, data[0].values || []);
 }
 
 // ── What the owner sees after their PIN ────────────────────────────────────

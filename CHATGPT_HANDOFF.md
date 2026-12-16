@@ -1,6 +1,6 @@
 # FGBF 2027: technical handoff for ChatGPT
 
-Last updated: **December 15, 2026** (trade roster consistency). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
+Last updated: **December 15, 2026** (transaction reliability). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
 
 This file is the single starting point for an assistant (ChatGPT or another AI) that helps the commissioner with
 FGBF 2027, the eight-owner Call of Duty League fantasy league. Read it fully before you touch the workbook, the
@@ -101,7 +101,7 @@ Script before assuming there are none.
 | Type | Web app, Execute as **Me**, Who has access **Anyone** (`ANYONE_ANONYMOUS`) |
 | URL (`/exec`) | `https://script.google.com/macros/s/AKfycbyY0WFZWy4GlxCSs80XdxJ9luSMgNGgwfz2Lj9YdvX22mrANVcBR8lFtKKfOU32JhRtlw/exec` |
 | Used by | `js/config.js` → `feedUrl` (GET feed) and `lineupUrl` (POST forms). Same URL. |
-| Current version number | **Unknown.** Version 15 was deployed on Dec 13, 2026, 7:33 p.m. ET; the commissioner has redeployed since then. Check Deploy → Manage deployments. |
+| Current version number | Version 36 live per commissioner on Dec 15, 2026. |
 
 Redeploying always keeps the same URL: **Deploy → Manage deployments → pencil (Edit) → Version: New version → Deploy.**
 Never create a *new* deployment: that makes a new URL and the site would stop getting data.
@@ -577,6 +577,12 @@ python3 -m http.server 8000      # then open http://localhost:8000/
 16. If something looks wrong, **report it** (with the tab, cell and BP match id) instead of fixing it silently.
 
 ---
+
+### Transaction reliability update · pending deployment
+
+Deploy Lineups.gs, Trades.gs and Moves.gs together on the existing web app deployment. Lineups.gs defines ownerLock_ for all three. No trigger, scoring, property or URL changes. Compare owner lock waits with doPost duration in Executions. A 1.5 second lock timeout rejects before writing. It does not bound total latency.
+
+Moves opens batch the claims, standings, rosters and player pool. Warm trade opens batch live offers and rosters. Vote totals refresh every five seconds during visible reviews. The browser waits for a receipt and never retries an ambiguous write automatically. Existing pickup receipts and scheduled Discord retries remain in use. Run all tests/*.cjs with Node. Production timing, trigger runs and Discord delivery need live verification.
 
 ## 15. Keeping this handoff current
 

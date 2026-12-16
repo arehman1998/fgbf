@@ -39,12 +39,10 @@ function handleMoves(req) {
   if (req.action === 'moves_receipt') return pickupReceipt_(team,req) || {pending:true};
   // Opening the tab only reads: no script lock (the 15-minute stats run and the 5-minute Discord tick hold it for up to a
   // minute, and waiting on them made opening slow) and no settling (the 5-minute trigger runs claims and clears waivers).
-  if (String(req.action || '') === 'moves_load') return { ok: true, view: movesView_(movesCtx_(new Date(), false), team) };
+  if (String(req.action || '') === 'moves_load') return { ok: true, view: movesView_(movesOpen_(new Date()), team) };
   var guard = LockService.getUserLock();   // not the script lock: the stats run and Discord tick hold that for up to a minute
   var pickup=req.action==='moves_add', started=Date.now();
-  if (pickup) {
-    if (!guard.tryLock(1500)) return {ok:false,error:'League is busy. Nothing submitted. Wait a moment and try again.'};
-  } else guard.waitLock(45000);
+  if (!ownerLock_(guard, req.action)) return {ok:false,error:'League busy. Nothing submitted. Try again shortly.'};
   try {
     if (pickup) {
       var done=pickupReceipt_(team,req);
@@ -67,7 +65,7 @@ function handleMoves(req) {
     else if (act === 'moves_cancel') out = cancelClaim_(ctx, team, req.id);
     else if (act === 'moves_reorder') out = reorderClaims_(ctx, team, req.ids);
     else if (act === 'moves_setdrop') out = setDrop_(ctx, team, req.id, req.drop);
-    else out = { ok: true };
+    else return {ok:false,error:'Unknown move.'};
     SpreadsheetApp.flush();
     snapDrop_('moves:v2:snap');
     if (!out.ok) { out.view = movesView_(ctx, team); return out; }
@@ -613,6 +611,27 @@ function simulateApply_(ctx, team, add, drop) {
 }
 
 // ── Data ──────────────────────────────────────────────────────────────────
+
+// Batch read-only opens. Writes and the scheduler still use the full fresh context.
+function movesOpen_(now) {
+  var phase = movesPhase_(now, true), open = phase.kind === 'claims' || phase.kind === 'fa';
+  var ranges = ["'Rosters 2.0'!A1:U200", "'"+CLAIMS_TAB+"'!A2:K", "'Standings 2.0'!A1:AN10"];
+  if (open) ranges.push("'List2.0'!B2:C1000", "'List2.0'!J2:J1000", "'List2.0'!U2:V1000");
+  var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  var values = Sheets.Spreadsheets.Values.batchGet(id, {
+    ranges:ranges, valueRenderOption:'UNFORMATTED_VALUE', dateTimeRenderOption:'FORMATTED_STRING'
+  }).valueRanges.map(function(r){return r.values || [];});
+  var grid = values[0];
+  function list(c) { return grid.slice(1).map(function(r){return String(r[c] || '').trim();}).filter(Boolean); }
+  var waivers = list(20), rosters = rosterRows_(grid.slice(0,30));
+  Object.keys(OWNER_NAMES).forEach(function(t){
+    if (!rosters[t] || rosters[t].length !== 6) throw Error('Incomplete roster');
+  });
+  var stats = (values[3] || []).map(function(r,i){r[8]=(values[4][i] || [])[0];return r;});
+  return {now:now, phase:phase, rows:claimRows_(values[1].map(function(r){return r.concat(Array(11).fill(''));})),
+    rosters:rosters, order:orderRows_(values[2]), waivers:waivers,
+    pool:open ? poolRows_(stats,values[5],list(17),waivers) : []};
+}
 
 function movesCtx_(now, cached) {
   var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));

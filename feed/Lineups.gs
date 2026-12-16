@@ -41,6 +41,12 @@ var SUBMISSIONS_HEAD = ['Owner', 'Starter 1', 'Starter 2', 'Starter 3', 'Starter
 var DEFAULT_STATIC_URL = 'https://arehman1998.github.io/fgbf/data/static.json';
 var MAX_TRIES = 5, TRY_WINDOW = 21600;  // 5 wrong PINs → that team's form pauses for 6 hours (PINs are only 3 digits).
 
+function ownerLock_(guard, action) {
+  var start = Date.now(), acquired = guard.tryLock(1500);
+  console.log('Owner lock ' + action + ' wait ms ' + (Date.now()-start) + ' acquired ' + acquired);
+  return acquired;
+}
+
 function doPost(e) {
   var out, t0 = Date.now(), act = '';
   try {
@@ -48,7 +54,8 @@ function doPost(e) {
     act = String(req.action || '');
     out = act.indexOf('trade') === 0 ? handleTrade(req) : act.indexOf('moves') === 0 ? handleMoves(req) : handleLineup(req);   // trades: Trades.gs, moves: Moves.gs
   }
-  catch (err) { out = { ok: false, error: 'Something went wrong. Try again in a minute.' }; console.error(err); }
+  catch (err) { out = { ok: false, error: 'Request unconfirmed. Reload and check before retrying.' }; console.error(err); }
+  if (out && out.ok && act !== 'load' && !/_load$/.test(act)) out.confirmedAt = Date.now();
   console.log('doPost ' + (act || '?') + ' ' + (Date.now() - t0) + ' ms');   // Executions log: where the time goes
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -72,17 +79,18 @@ function handleLineup(req) {
   var bad = checkPin_(team, req.pin);
   if (bad) return { ok: false, error: bad };
 
-  // Opening the form reads only short-lived copies (no spreadsheet, no script lock): the lock check and this owner's file.
+  // Read current ownership and private selections on every open.
   if (req.action !== 'save') return { ok: true, lineup: currentLineup_(team), lock: lockState(new Date(), true) };
   var sh = SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup');
-  var lock = lockState(new Date());
   if (req.action === 'save') {
-    if (lock.locked) return { ok: false, error: lock.reason, lock: lock };
+
     var picks = (req.starters || []).map(function (v) { return String(v || '').trim(); });
     var guard = LockService.getUserLock();   // not the script lock: the stats run and Discord tick hold that for up to a minute
-    guard.waitLock(45000);
+    if (!ownerLock_(guard, req.action)) return {ok:false,error:'League busy. Nothing submitted. Try again shortly.'};
     try {
       var view = currentLineup_(team, sh);
+      var lock = lockState(new Date());
+      if (lock.locked) return { ok: false, error: lock.reason, lock: lock };
       var bad = checkPicks(picks, view.eligible);
       if (bad) return { ok: false, error: bad };
       sh.getRange('C7:C10').setValues(picks.map(function (p) { return [p]; }));
@@ -130,12 +138,12 @@ function copyToSubmissions(team, picks, when) {
 
 // The owner's file: B7:B10 default starters, C7:C10 their change, D7:D12 eligible roster.
 function readLineup(sh) {
-  var v = sh.getRange('A7:D12').getDisplayValues();
+  var block = sh.getRange('A5:D12').getDisplayValues(), v = block.slice(2);
   return {
     defaults: v.slice(0, 4).map(function (r) { return r[1]; }),
     changes: v.slice(0, 4).map(function (r) { return r[2]; }),
     eligible: v.map(function (r) { return String(r[3]).trim(); }).filter(String),
-    savedNote: String(sh.getRange('A5').getDisplayValue() || '')
+    savedNote: String(block[0][0] || '')
   };
 }
 
