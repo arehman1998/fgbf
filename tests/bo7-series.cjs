@@ -35,3 +35,16 @@ for(const ordered of [false,true]){
   assert(!formula.includes(letters[2]+'42'));
 }
 console.log('BO7 layout, matchup decoding, and weighted final formulas passed.');
+
+// Native in-cell team logos are not match data. Accept only the expected
+// logo row/column and reject numbers, text, other objects, or images elsewhere.
+const imageType = Symbol('IMAGE');
+ctx.SpreadsheetApp = {ValueType:{IMAGE:imageType}};
+const logoRows = {26:true,33:true,114:true};
+const image = {valueType:imageType};
+assert.equal(ctx.kickoffTemplateLogo_(image,26,88,logoRows),true);
+assert.equal(ctx.kickoffTemplateLogo_(image,33,88,logoRows),true);
+for (const [value,row,col] of [[image,27,88],[image,26,87],[1,26,88],['logo',26,88],[{},26,88],[null,26,88]]) {
+  assert.equal(ctx.kickoffTemplateLogo_(value,row,col,logoRows),false);
+}
+console.log('Decorative CJ logos accepted; unexpected image positions and raw stats rejected.');
