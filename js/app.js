@@ -297,7 +297,7 @@
 
   function matchupTabs(id, all, scores = "scores") {
     return `<nav class="subtabs" aria-label="Matchup views">
-      <a href="#${esc(id)}" ${all ? "" : 'aria-current="page"'}>Head-to-head</a>
+      <a href="#${esc(id)}" ${all ? "" : 'aria-current="page"'}>Matchup</a>
       <a href="#${esc(scores)}" ${all ? 'aria-current="page"' : ""}>All scores</a></nav>`;
   }
 
@@ -341,15 +341,15 @@
   }
 
   function scoresView(key) {
-    const weeks = scoreWeeks(), me = myTeam();
-    const link = g => g === weeks[0] ? "scores" : "scores/" + encodeURIComponent(g.id);
-    const selected = weeks.find(g => link(g) === key) || weeks[0];
+    const weeks = matchupPeriods(), me = myTeam();
+    const link = g => g.id === D.period.id ? "scores" : "scores/" + encodeURIComponent(g.id);
+    const selected = weeks.find(g => link(g) === key) || weeks.find(g => g.id === D.period.id);
     const current = selected.id === D.period.id;
-    const upcoming = !selected.final && (!current || preEvent());
-    const label = g => g.final ? "Final" : g.id !== D.period.id || preEvent() ? "Upcoming" : "In progress";
+    const upcoming = matchupPhase(selected) === "up";
+    const label = g => PHASE[matchupPhase(g)][1];
     const rowsOwner = selected.rows.find(r => r.owner === me)?.owner || selected.rows[0]?.owner;
     const options = weeks.map(g => [link(g), esc(`${g.week != null ? "W" + g.week + " · " : ""}${periodName(g.id)} · ${label(g)}`)]);
-    $("#picker").innerHTML = matchupTabs(!current && selected.final ? pastRoute(selected, rowsOwner) : me || D.teams[0].id, true, link(selected)) + routeMenu("Week", options, link(selected));
+    $("#picker").innerHTML = matchupTabs(matchupRoute(selected, rowsOwner || me || D.teams[0].id), true, link(selected)) + routeMenu("Week", options, link(selected));
     const rows = selected.rows.slice();
     if (!upcoming) rows.sort((a,b) => (b.points ?? -Infinity) - (a.points ?? -Infinity));
     const body = rows.map(r => {
@@ -359,14 +359,14 @@
       const result = selected.final && ["W","L","T"].includes(r.result) ? r.result : "";
       const name = `${crest(t)}<span>${tname(t)}</span>`;
       return `<tr class="${r.owner === me ? "mine" : ""}">
-        <td>${rank}</td><td>${current || selected.final ? `<a class="tcell" href="#${esc(current ? t.id : pastRoute(selected,t.id))}">${name}</a>` : `<span class="tcell">${name}</span>`}</td>
+        <td>${rank}</td><td><a class="tcell" href="#${esc(matchupRoute(selected,t.id))}">${name}</a></td>
         <td class="num"><b>${upcoming ? "—" : pointValue(r.points)}</b></td>
         <td>${opp ? tname(opp) : "TBD"}<small>${upcoming ? "" : pointValue(r.against)}</small></td>
         <td data-result="${result}">${result || "—"}</td></tr>`;
     }).join("");
     return `<section aria-labelledby="weekly-heading"><div class="mhead"><h2 id="weekly-heading">${esc(periodName(selected.id))}</h2><span class="sub">${label(selected)}</span></div>
       ${body ? `<table class="weekly-board" aria-label="All team scores"><thead><tr><th>#</th><th>Team</th><th class="num">Points</th><th>Opp.</th><th aria-label="Result">W/L</th></tr></thead><tbody>${body}</tbody></table>` : '<p class="empty">Pairings haven’t been posted yet.</p>'}
-      ${selected !== weeks[0] ? '<a class="sub" href="#scores">Back to latest week</a>' : ""}</section>${allMatchups(selected,me)}`;
+      ${!current ? '<a class="sub" href="#scores">Back to current week</a>' : ""}</section>${allMatchups(selected,me)}`;
   }
 
   const pastRoute = (g, id) => "match/" + encodeURIComponent(g.id) + "/" + id;
@@ -427,7 +427,7 @@
     const a = team(row.owner), b = team(row.opp);
     const other = group.rows.find(r => r.owner === b.id && r.opp === a.id);
     const current = group.id === D.period.id;
-    const upcoming = !group.final && (!current || preEvent());
+    const upcoming = matchupPhase(group) === "up";
     const snapshot = group.final && archivedMatchup(group);
     const live = id => current && D.lineups?.find(l => l.periodId === group.id && l.teamId === id);
     const useLive = current && !snapshot;
@@ -452,7 +452,7 @@
       return '<div class="pgrid">' + Array.from({length:Math.max(l.length,r.length)},(_,i) =>
         `<div class="prow">${cell(l[i],"l")}${cell(r[i],"r")}</div>`).join("") + '</div>';
     };
-    const board = `<section class="board sl"><div class="mhead"><h2>${title}</h2>${phaseBadge(group.final ? "final" : "provisional", upcoming ? "up" : undefined)}</div>
+    const board = `<section class="board sl"><div class="mhead"><h2>${title}</h2>${phaseBadge(group.final ? "final" : "provisional", matchupPhase(group))}</div>
       <div class="mhs">${half(a,row.points,group.final && row.result,"l")}<span class="vs">VS</span>${half(b,other?.points ?? row.against,group.final && other?.result,"r")}</div></section>`;
     if (!current && !group.final) return board;
     return board + (compact ? "" : h2hView(a,b)) + `
@@ -463,55 +463,270 @@
       ${snapshot?.rebuilt ? "Bench assignments reconstructed from transaction history." : ""}</p>`}</section>`;
   }
 
-  function teamView(id) {
-    if (id.startsWith("match/")) return pastMatchup(id);
-    if (id === "scores" || id.startsWith("scores/")) return scoresView(id);
-    const t = team(id) || D.teams[0];
-    $("#picker").innerHTML = matchupTabs(t.id, false) + matchupWeeks(t.id,t.id) + routeMenu("Matchup", D.teams.map(x => {
-      const game = matchOf(x.id);
-      const opponent = game && team(game.home.teamId === x.id ? game.away.teamId : game.home.teamId);
-      return [x.id, tname(x) + (opponent ? " vs " + tname(opponent) : "")];
-    }), t.id);
-    const m = matchOf(t.id), luOf = x => x && D.lineups.find(l => l.teamId === x.id && l.periodId === D.period.id);
-    const lu = luOf(t);
-    let h = "", opp = null;
-    if (m) {
-      const mine = m.home.teamId === t.id ? m.home : m.away, theirs = m.home.teamId === t.id ? m.away : m.home; opp = team(theirs.teamId);
-      const same = typeof mine.total === "number" && typeof theirs.total === "number" && mine.total.toFixed(2) === theirs.total.toFixed(2) && m.status === "final" && m.winnerTeamId;
-      const flag = x => m.status === "final" ? (m.winnerTeamId === x.id ? "Winner" : "") : (!preEvent() && m.leaderTeamId === x.id ? "Leading" : "");
-      const ea = m.status !== "final" ? estMatch(t.id) : null, eb = m.status !== "final" ? estMatch(opp.id) : null, live = !!(ea && eb);
-      const pa = ea && ea.proj, pb = eb && eb.proj;
-      const half = (x, s, mp, op, side) => { const w = live ? pct0((x.id === t.id ? ea : eb).win) : null;
-        return `<div class="mh ${side}">
-          <div class="mhtop"><a class="sidelink" href="#${esc(x.id)}" aria-label="Open ${tname(x)}">${crest(x)}</a>
-            <div class="mhw">${w != null ? `<span class="wp">${w}% <small>win</small></span>` : `<span class="lead">${flag(x)}</span>`}</div></div>
-          <div class="wbar" aria-hidden="true"><span style="width:${w != null ? w : (flag(x) ? 100 : 0)}%"></span></div>
-          <span class="mtot">${totalPoints(m, s)}</span>
-          <a class="sidelink tn" href="#${esc(x.id)}">${tname(x)}${titleBadge(x)}</a>
-          <span class="rec">${x.name && x.ownerName ? esc(x.ownerName) + " · " : ""}${record(x.record)}${stk(x.streak) ? " " + stk(x.streak) : ""}</span>
-          ${mp != null && m.status !== "final" ? `<span class="mproj">proj ${pointValue(mp)}</span>` : ""}${w != null && flag(x) ? `<span class="lead">${flag(x)}</span>` : ""}</div>`; };
-      h += `<section class="board sl" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(D.period.label)} matchup</h2>${phaseBadge(m.status)}</div>
-        <div class="mhs">${half(t, mine, pa, pb, "l")}<span class="vs">VS</span>${half(opp, theirs, pb, pa, "r")}</div>
-        ${live ? `<p class="estline">${estTag} Projected: ${marginText(ea, t, opp)}${ea.frozen ? " · set at lock" : ""}</p>` : ""}
-        ${same ? '<p class="fine">Decided on unrounded score.</p>' : ""}
-        <details class="score-help"><summary>ⓘ How scoring works</summary>
-        ${ROUND_NOTE}
-        <p class="fine">${m.status === "final" ? (m.tie ? "Final: tie." : "Final result.") : `${preEvent() ? "The event hasn't started; scores show once each pro team plays." : "Live totals, not a result."}${live ? " Win % and “proj” are estimates based on each side's 4 starters' season averages." : ""}${preEvent() ? "" : " Gold scores still have a series to play."}`}</p></details>
-        <button type="button" class="sharebtn" data-share="${esc(t.id)}">Share matchup card</button></section>`;
+  // Matchup navigation uses the whole published fantasy schedule (including future, unscored weeks).
+  function matchupPeriods() {
+    const byId = new Map();
+    const ensure = id => {
+      if (!byId.has(id)) byId.set(id, {id, rows:[]});
+      return byId.get(id);
+    };
+    for (const p of [...(D.periods || []), D.nextPeriod, D.period].filter(Boolean)) {
+      if (p.id) {const g = ensure(p.id); g.start = p.start || g.start; g.end = p.end || g.end;}
     }
-    if (opp) h += h2hView(t, opp);
-    const olu = luOf(opp);
-    if (lu) h += lineupWarn(lu.starters.map(p => p.player), (lu.bench || []).map(p => p.player), "team");
-    h += `<section aria-labelledby="sh"><div class="mhead"><h2 id="sh">Starters</h2>${D.period.locked ? `<span class="status lock" style="color:var(--mute)">Locked</span>` : ""}</div>`;
-    if (lu || olu) {
-      h += `<div class="pgrid">${pairs(lu ? lu.starters : [], olu ? olu.starters : [])}</div>`;
-      const bl = (lu && lu.bench) || [], br = (olu && olu.bench) || [];
-      if (lu && (t.id === myTeam() || !myTeam())) h += startSit([...lu.starters, ...(lu.bench || [])].map(p => p.player), lu.starters.map(p => p.player), `Start/sit helper${D.period.locked ? ' <span class="sub">rosters are locked; for reference</span>' : ""}`);
-      h += `<h3 class="bhd">Bench <span class="sub">doesn’t count toward the total</span></h3>`;
-      h += bl.length || br.length ? `<div class="pgrid">${pairs(bl, br, true)}</div>` : `<p class="empty">No bench players listed.</p>`;
-    } else h += `<p class="empty">${esc(t.ownerName || t.owner)}’s lineup isn’t available yet.</p>`;
-    return h + `<p class="fine">Tap any player for their breakdown. Small logos are this event's series: green ring won, red ring lost (results from Breaking Point), gold ring upcoming, TBD while the bracket isn't set. “proj” is each player's season average, the number win % is based on.</p>${AVG_NOTE}</section>` + seasonView(t);
+    for (const w of D.weeks || []) {
+      if (!w.periodId || !team(w.owner)) continue;
+      const g = ensure(w.periodId);
+      if (Number.isFinite(w.week)) g.week = w.week;
+      g.rows.push(w);
+    }
+    const active = ensure(D.period.id);
+    if (!active.rows.every(r => r.status === "final") || !active.rows.length) {
+      const live = (D.matchups || []).filter(m => m.periodId === active.id);
+      if (live.length) {
+        const rows = new Map(active.rows.map(r => [r.owner,r]));
+        for (const m of live) for (const [a,b] of [[m.home,m.away],[m.away,m.home]]) {
+          const r = rows.get(a.teamId);
+          rows.set(a.teamId, {...r, owner:a.teamId, opp:b.teamId, points:a.total, against:b.total, status:m.status,
+            result:m.tie ? "T" : m.winnerTeamId ? (m.winnerTeamId === a.teamId ? "W" : "L") : null});
+        }
+        active.rows = [...rows.values()];
+      }
+    }
+    const list = [...byId.values()].sort((a,b) => {
+      if (Number.isFinite(a.week) && Number.isFinite(b.week) && a.week !== b.week) return a.week-b.week;
+      if (a.start && b.start && a.start !== b.start) return a.start.localeCompare(b.start);
+      return 0;
+    });
+    const activeIndex = list.indexOf(active);
+    list.forEach((g,i) => {g.future = i > activeIndex;});
+    for (const g of list) {
+      g.final = g.rows.length > 0 && g.rows.every(r => r.status === "final");
+      if (g.id === D.period.id && D.period.status === "final") g.final = true;
+    }
+    return list;
   }
+  const matchupRoute = (g,id) => "match/" + encodeURIComponent(g.id) + "/" + encodeURIComponent(id);
+  function matchupSelection(key) {
+    const groups = matchupPeriods(), current = groups.find(g => g.id === D.period.id);
+    const [,period,owner] = key.split("/");
+    const g = key.startsWith("match/") ? groups.find(x => encodeURIComponent(x.id) === period) || current : current;
+    const chosen = D.teams.find(t => encodeURIComponent(t.id) === owner)?.id;
+    const focus = chosen || (team(key) ? key : myTeam()) || D.teams[0].id;
+    const row = g.rows.find(x => x.owner === focus && team(x.opp));
+    // A reciprocal row might be absent on an incomplete future schedule.
+    const reverse = g.rows.find(x => x.opp === focus && team(x.owner));
+    const flipped = r => ({owner:r.opp,opp:r.owner,points:r.against,against:r.points,status:r.status,
+      result:r.result === "W" ? "L" : r.result === "L" ? "W" : r.result});
+    const pairings = [], seen = new Set();
+    const add = r => {
+      if (!r || !team(r.owner) || !team(r.opp) || r.owner === r.opp) return;
+      const key = [r.owner,r.opp].sort().join("|");
+      if (!seen.has(key)) {seen.add(key); pairings.push(r);}
+    };
+    // Stable carousel order: my matchup first, then the other pairings in league order.
+    const mine = myTeam();
+    const first = g.rows.find(r => r.owner === mine && team(r.opp));
+    const firstReverse = g.rows.find(r => r.opp === mine && team(r.owner));
+    add(first || (firstReverse && flipped(firstReverse)));
+    for (const t of D.teams) add(g.rows.find(r => r.owner === t.id && team(r.opp)));
+    const selected = row || (reverse && flipped(reverse));
+    const index = selected ? pairings.findIndex(r => [r.owner,r.opp].includes(selected.owner) && [r.owner,r.opp].includes(selected.opp)) : -1;
+    return {groups,g,focus,selected,pairings,index};
+  }
+  function matchupPhase(g) {
+    if (g.final) return "final";
+    if (g.id !== D.period.id) return g.future ? "up" : "prov";
+    // A known future start is upcoming even if the pro schedule has not been posted.
+    if (g.start && g.start > new Date().toLocaleDateString("en-CA",{timeZone:C.timeZone})) return "up";
+    return periodPhase();
+  }
+  function matchupLineup(g, id) {
+    if (g.final) {
+      const snapshot = archivedMatchup(g)?.teams?.[id];
+      if (snapshot) return snapshot;
+    }
+    const exact = D.lineups.find(l => l.periodId === g.id && l.teamId === id);
+    if (exact) return exact;
+    if (g.future && !g.final) {
+      const current = D.lineups.find(l => l.periodId === D.period.id && l.teamId === id);
+      if (current) return {...current, preview:true};
+    }
+    return null;
+  }
+  function matchupPlayerInfo(g, p) {
+    const name = canonName(p.player), key = name.toLowerCase();
+    const st = (D.stats || []).find(s => canonName(s.player).toLowerCase() === key);
+    const cdl = window.FGBF_CDL;
+    const club = cdl.eventTeam(key, p.proTeam || playerTeamInfo(name)?.name, g.final ? g.end : null, D.transfers, canonName);
+    const base = {...p, player:name, role:p.role || st?.role || roleOf(name),
+      proTeam:club, proTeamLogo:club ? "logos/pro/" + proSlug(club) + ".png" : null};
+    const bd = eventStats(g)[key], series = eventSeries(st,g), phase = matchupPhase(g);
+    return {base, st, bd, series, phase, score:phase === "up" ? null : g.id === D.period.id && !g.final ? pscoreNum(base) : p.score ?? bd?.score ?? null};
+  }
+  function matchupOrbs(g, info) {
+    const {base,bd,series,phase} = info, cdl = window.FGBF_CDL;
+    const key = cdl.teamKey(base.proTeam);
+    const played = phase === "up" ? [] : cdl.playerSeries(series,bd,base.proTeam,cdl.resultsFor(D,g.id),oppName);
+    const orbs = played.map(({series,result}) => playedOrb({...series,oppLogo:series.opp ? "logos/pro/" + proSlug(series.opp) + ".png" : null},result));
+    if (!g.final && key) {
+      const bp = (D.bp || []).filter(m => m.periodId === g.id);
+      const done = new Set(bp.filter(m => m.w).map(m => String(m.id)));
+      const upcoming = new Map();
+      const add = (a,b,start,date,id) => {
+        const aKey = cdl.teamKey(a), bKey = cdl.teamKey(b);
+        if (aKey !== key && bKey !== key) return;
+        const opp = aKey === key ? b : a;
+        if (!opp || done.has(String(id))) return;
+        const now = Date.now();
+        if (start && Date.parse(start) <= now && phase !== "up") return;
+        if (!start && date && date < new Date().toLocaleDateString("en-CA",{timeZone:C.timeZone}) && phase !== "up") return;
+        if (!start && !date) return;
+        const k = id ? String(id) : cdl.teamKey(opp) + "|" + (start || date);
+        upcoming.set(k,{opp,start,date});
+      };
+      for (const s of D.proSchedule || []) if (s.periodId === g.id) add(s.home,s.away,s.start,s.date,s.breakingPointMatch);
+      for (const m of bp) if (!m.w) add(m.t1,m.t2,m.start,null,m.id);
+      for (const s of upcoming.values()) {
+        const label = "Upcoming vs " + s.opp + (s.start ? " · " + etTime(s.start) : s.date ? " · " + md(s.date) : "");
+        orbs.push(`<span class="ob next" role="img" aria-label="${esc(label)}" title="${esc(label)}"><img src="logos/pro/${esc(proSlug(s.opp))}.png" alt=""></span>`);
+      }
+    }
+    return orbs.length ? `<span class="ostrip mp-orbs" role="group" aria-label="Series this period">${orbs.join("")}</span>` : '<span class="mp-no-series">No series posted</span>';
+  }
+  function matchupCard(g, p, id, bench) {
+    if (!p) return '<div class="mp-card mp-empty">Lineup unavailable</div>';
+    const info = matchupPlayerInfo(g,p), {base,phase,score,st} = info;
+    const active = g.id === D.period.id && !g.final && phase !== "up";
+    const scoreHtml = active ? pscoreHtml(base) : pointValue(score);
+    return `<button type="button" class="mp-card${bench ? " mp-bench" : ""}" data-player="${esc(base.player)}" data-match-period="${esc(g.id)}" data-match-owner="${esc(id)}" aria-label="${esc(base.player)} · ${esc(periodName(g.id))} stats">
+      <span class="mp-player-head">${portrait(base)}<span class="mp-player-meta"><strong class="nm ${roleCls(base.role)}">${esc(base.player)}</strong>${roleBadge(base,base.role || "—")}</span></span>
+      <span class="mp-player-score"><strong class="sc">${scoreHtml}</strong><small>${phase === "up" ? "Upcoming" : "Event pts"}</small></span>
+      ${active && base.flag ? flagTag(base.flag) : ""}
+      ${matchupOrbs(g,info)}
+      ${Number.isFinite(st?.avg) ? `<span class="mp-avg">Season avg <b>${pointValue(st.avg)}</b></span>` : ""}
+    </button>`;
+  }
+  function matchupPairs(g,left,right,a,b,part) {
+    const l = left?.[part] || [], r = right?.[part] || [];
+    if (!l.length && !r.length) return '<p class="empty">Lineups have not been published for this period.</p>';
+    return `<div class="mp-pairs">${Array.from({length:Math.max(l.length,r.length)},(_,i) =>
+      matchupCard(g,l[i],a,part==="bench") + matchupCard(g,r[i],b,part==="bench")).join("")}</div>`;
+  }
+  function matchupArrow(target,label,dir,cls="") {
+    return target ? `<a class="mp-arrow ${cls}" href="#${esc(target)}" aria-label="${esc(label)}" title="${esc(label)}">${dir}</a>` : `<span class="mp-arrow disabled ${cls}" aria-hidden="true">${dir}</span>`;
+  }
+  function teamView(key) {
+    if (key === "scores" || key.startsWith("scores/")) return scoresView(key);
+    $("#picker").innerHTML = "";
+    const {groups,g,focus,selected:row,pairings,index} = matchupSelection(key);
+    const gi = groups.indexOf(g), phase = matchupPhase(g);
+    const prev = groups[gi-1], next = groups[gi+1];
+    const week = x => x.week != null ? "Week " + x.week + " · " : "";
+    const periodNav = `<div class="mp-period">${matchupArrow(prev && matchupRoute(prev,focus),"Previous period","‹")}
+      <label class="mp-period-choice"><select data-route aria-label="Scoring period">${groups.map(x => `<option value="${esc(matchupRoute(x,focus))}"${x === g ? " selected" : ""}>${esc(week(x)+periodName(x.id))}</option>`).join("")}</select><small>${esc(range(g.start,g.end))}</small></label>
+      ${matchupArrow(next && matchupRoute(next,focus),"Next period","›")}</div>`;
+    if (g.final && g.id !== D.period.id) loadEventArchive(g);
+    const pairLink = i => pairings[i] && matchupRoute(g,pairings[i].owner);
+    const prior = pairLink(index-1), after = pairLink(index+1);
+    const controls = pairings.length ? `<div class="mp-carousel-nav">${matchupArrow(prior,"Previous matchup","‹")}
+      <div class="mp-dots" aria-label="League matchups">${pairings.map((r,i) => `<a href="#${esc(pairLink(i))}" aria-label="${esc(team(r.owner).name || team(r.owner).owner)} versus ${esc(team(r.opp).name || team(r.opp).owner)}" ${i===index?'aria-current="page"':""}><span></span></a>`).join("")}</div>
+      ${matchupArrow(after,"Next matchup","›")}</div>` : "";
+    const heading = `<div class="mp-heading"><h2>Matchup</h2><a class="mp-secondary" href="#${esc(g.id === D.period.id ? "scores" : "scores/"+encodeURIComponent(g.id))}">All scores ›</a></div>${periodNav}`;
+    if (!row) return `<section class="mp-shell">${heading}<p class="empty">No matchup posted for ${team(focus) ? tname(team(focus)) : "this team"} in this period.</p>${controls}</section>`;
+    const a = team(row.owner), b = team(row.opp), other = g.rows.find(r => r.owner === b.id && r.opp === a.id);
+    const left = matchupLineup(g,a.id), right = matchupLineup(g,b.id);
+    const est = g.id === D.period.id && !g.final ? estMatch(a.id) : null;
+    const estOther = est ? estMatch(b.id) : null;
+    const half = (t,score,result,e,l) => {
+      const winner = g.final && result === "W", tie = g.final && result === "T";
+      return `<div class="mp-side${winner ? " mp-winner" : ""}">${crest(t)}<strong class="mp-team-name">${tname(t)}${t.id === myTeam() ? '<small class="mp-you">You</small>' : ""}</strong>
+        <span class="mp-record">${record(t.record)}${t.standing ? " · #"+esc(t.standing) : ""}</span>
+        <b class="mtot">${pointValue(phase === "up" ? null : score)}</b>
+        ${winner ? '<span class="mp-result">Winner</span>' : tie ? '<span class="mp-result">Tie</span>' : g.final && result==="L" ? '<span class="mp-result mp-loss">Loss</span>' : ""}
+        ${e ? `<span class="mp-projection">${pct0(e.win)}% win estimate</span><span class="mp-project-score">Proj ${pointValue(e.proj)}</span>` : ""}
+        ${g.id === D.period.id && !g.final && l && phase !== "up" ? `<small class="mp-remaining">${l.starters.filter(p => ["pre","up"].includes(pstate(p).k)).length} starters yet to play</small>` : ""}
+      </div>`;
+    };
+    const rResult = other?.result || (row.result === "W" ? "L" : row.result === "L" ? "W" : row.result);
+    const forecast = est && estOther ? `<div class="mp-winbar" role="img" aria-label="${tname(a)} ${pct0(est.win)} percent estimated win chance"><span style="width:${pct0(est.win)}%"></span></div>` : "";
+    const archive = eventArchives.get(g.id);
+    return `<section class="mp-shell">${heading}
+      <div class="mp-scoreboard" data-match-swipe data-prev="${esc(prior || "")}" data-next="${esc(after || "")}">
+        <div class="mp-score-top">${phaseBadge(g.final ? "final" : "provisional",phase)}<span>${index+1} / ${pairings.length} matchups</span></div>
+        <div class="mp-sides">${half(a,row.points,row.result,est,left)}<span class="mp-vs">VS</span>${half(b,other?.points ?? row.against,rResult,estOther,right)}</div>${forecast}
+      </div>
+      ${controls}<div class="mp-owner-action">${myTeam() && focus !== myTeam() ? `<a href="#${esc(matchupRoute(g,myTeam()))}">My matchup</a>` : !myTeam() ? '<a href="#myteam">Choose my team</a>' : ""}</div>
+      <div class="mp-lineups"><div class="mhead"><h2>Starters</h2>${phase === "up" ? '<span class="sub">No scores yet</span>' : ""}</div>
+        ${left?.preview || right?.preview ? '<p class="mp-preview">Current roster preview · future starters are not locked.</p>' : ""}
+        ${matchupPairs(g,left,right,a.id,b.id,"starters")}
+        <h3>Bench <span class="sub">Not counted in team total</span></h3>
+        ${matchupPairs(g,left,right,a.id,b.id,"bench")}
+        <p class="mp-legend"><span><i class="mp-ring w"></i> Win</span><span><i class="mp-ring l"></i> Loss</span><span><i class="mp-ring up"></i> Upcoming</span><span><i class="mp-ring neutral"></i> Unverified</span></p>
+        ${g.final && g.id !== D.period.id && !archive?.data ? `<p class="fine">${archive?.failed ? "Archived map stats are currently unavailable." : "Loading archived map stats…"}</p>` : ""}
+        ${left?.draftBench || right?.draftBench ? '<p class="fine">Chin’s sixth pick was KB per the draft. Kickoff bench spot unconfirmed.</p>' : ""}
+        <p class="fine">Tap a player for the selected period’s stats. Team records and season averages reflect the latest feed.</p>
+        <details class="info"><summary>How scoring works</summary>
+          ${ROUND_NOTE}${AVG_NOTE}</details>
+      </div>
+      <details class="mp-extra"><summary>Head-to-head &amp; season schedule</summary>${h2hView(a,b)}${seasonView(a)}</details>
+      ${g.id === D.period.id && left && !g.final && (a.id === myTeam() || !myTeam()) ? `<details class="mp-extra"><summary>Lineup analysis</summary>${lineupWarn(left.starters.map(p=>p.player),(left.bench || []).map(p=>p.player),"team")}${startSit([...left.starters,...(left.bench || [])].map(p=>p.player),left.starters.map(p=>p.player),"Start/sit helper")}</details>` : ""}
+      ${g.id === D.period.id ? `<button type="button" class="sharebtn" data-share="${esc(a.id)}">Share matchup card</button>` : ""}
+    </section>`;
+  }
+  // Swipe the score header; preserve normal vertical page scrolling and keyboard/button access.
+  let matchupTouch = null;
+  document.addEventListener("touchstart", e => {
+    const el = e.target.closest("[data-match-swipe]");
+    matchupTouch = el && e.touches.length === 1 ? {el,x:e.touches[0].clientX,y:e.touches[0].clientY} : null;
+  }, {passive:true});
+  document.addEventListener("touchcancel", () => {matchupTouch = null;}, {passive:true});
+  document.addEventListener("touchend", e => {
+    if (!matchupTouch) return;
+    const touch = matchupTouch; matchupTouch = null;
+    if (!e.changedTouches.length || !touch.el.isConnected) return;
+    const dx = e.changedTouches[0].clientX-touch.x, dy = e.changedTouches[0].clientY-touch.y;
+    if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy)*1.5) return;
+    const target = dx < 0 ? touch.el.dataset.next : touch.el.dataset.prev;
+    if (target) location.hash = target;
+  }, {passive:true});
+
+  // Matchup cards open the same native player sheet, scoped to the period rather than today's lineup.
+  let matchupPlayerContext = null;
+  function matchupPlayerSheet(name, g, id) {
+    const lineup = matchupLineup(g,id);
+    const nameKey = canonName(name).toLowerCase();
+    const p = [...(lineup?.starters || []),...(lineup?.bench || [])].find(x => canonName(x.player).toLowerCase() === nameKey);
+    if (!p) return '<header class="ph"><h2>Player unavailable</h2><button class="x" data-close aria-label="Close">✕</button></header>';
+    const info = matchupPlayerInfo(g,p), {base,st,bd,series,phase,score} = info;
+    const benched = lineup.bench?.includes(p);
+    const archived = eventArchives.get(g.id);
+    const graph = series.length ? formGraph({...st,series}, "Selected period") : phase === "up" ? formGraph(st) : "";
+    return `<header class="ph">${portrait(base)}<div><h2 class="nm ${roleCls(base.role)}">${esc(base.player)}</h2><p class="meta">${roleBadge(base,base.role || "Role not set")}<span>${esc(base.proTeam || "")}</span><span>${team(id) ? tname(team(id)) : ""}${benched ? " · bench" : ""}</span></p></div>
+      <button type="button" class="x" data-close aria-label="Close">✕</button></header>
+      <div class="pact">${starBtn(base.player)}<button type="button" class="pbtn" data-cmp="${esc(base.player)}">⇄ Compare</button></div>
+      <div class="ptot"><span>${esc(periodName(g.id))} score</span><b>${pointValue(score)}</b>${phaseBadge(g.final ? "final" : "provisional",phase)}</div>
+      ${matchupOrbs(g,info)}${graph}
+      ${Number.isFinite(st?.avg) ? `<div class="ptot avgline"><span>Season avg per series</span><b>${pointValue(st.avg)}</b></div>${AVG_NOTE}` : ""}
+      ${benched ? '<p class="fine">Bench: this score does not count toward the team total.</p>' : ""}
+      ${phase === "up" ? '<p class="empty">This period has not started. Stats will appear after play begins.</p>' :
+        bd?.modes?.length ? breakdownView(bd,score) + '<h3 class="pm">Series and map stats</h3>' + eventSeriesMaps(bd,series) :
+        `<p class="empty">${g.final && g.id !== D.period.id && !archived?.failed && !archived?.data ? "Loading archived map stats…" : "Map stats are not available for this player and period yet."}</p>${eventSeriesMaps(null,series)}`}
+      ${g.final && archived?.failed ? '<button type="button" class="pbtn" data-match-retry>Retry archived stats</button>' : ""}`;
+  }
+  function refreshMatchupPlayer() {
+    if (!matchupPlayerContext || !dlg.open) return;
+    const {name,period,id} = matchupPlayerContext;
+    const g = matchupPeriods().find(x => x.id === period);
+    if (!g) return;
+    const y = dlg.scrollTop;
+    dlg.innerHTML = `<div class="pbody">${matchupPlayerSheet(name,g,id)}</div>`;
+    dlg.scrollTop = y;
+  }
+  document.addEventListener("click", e => {
+    if (!e.target.closest("[data-match-retry]") || !matchupPlayerContext) return;
+    const g = matchupPeriods().find(x => x.id === matchupPlayerContext.period);
+    if (g?.final) {eventArchives.delete(g.id); loadEventArchive(g); refreshMatchupPlayer();}
+  });
 
 
   // Every team's live roster on one page, opponents side by side (like the sheet's Lineup Center).
@@ -804,13 +1019,13 @@
   const ROUND_NOTE = `<p class="fine rnote">Official totals use full-precision scores. Displayed values are rounded to two decimals, so the starters shown can add up a hundredth off the total.</p>`;
   const AVG_NOTE = `<details class="info"><summary>Why season avg and this week's score differ</summary><p>This week's score is a player's fantasy points for the whole scoring week, using every map they played. Season avg is their average points per series across the season. They measure different things, so the two numbers usually won't match.</p></details>`;
   // Series chart uses only scored, tagged columns in sheet order.
-  function formGraph(st) {
+  function formGraph(st, label) {
     const rows = (st?.series || []).filter(r => r.periodId && Number.isFinite(r.score));
     if (!rows.length) return "";
     const scores = rows.map(r => r.score), low = Math.min(...scores), high = Math.max(...scores);
     const dots = rows.map((r,i) => [rows.length === 1 ? 150 : 8 + i * 284 / (rows.length - 1),
       high === low ? 47 : 84 - 74 * (r.score - low) / (high - low)]);
-    return `<div class="formgraph"><div class="mhead"><strong>Series performance</strong><span class="sub">Last ${rows.length} series</span></div>
+    return `<div class="formgraph"><div class="mhead"><strong>Series performance</strong><span class="sub">${label ? esc(label) + " · " : "Last "}${rows.length} series</span></div>
       <svg viewBox="0 0 300 96" aria-hidden="true"><path d="M8 10H292 M8 47H292 M8 84H292" stroke="currentColor" opacity=".15"/>
       <polyline points="${dots.join(" ")}" fill="none" stroke="#5ee9c1" stroke-width="2.5"/>
       ${dots.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="3" data-dot="${i}"/>`).join("")}</svg>
@@ -819,7 +1034,7 @@
   }
   function pickPoint(el,n) {
     const box=el.closest(".formgraph"), slider=box.querySelector("input");
-    slider.value=n;
+    slider.value=Math.max(1,Math.min(+slider.max,n));
     box.querySelectorAll(".pointinfo").forEach((p,i)=>p.hidden=i+1!==+slider.value);
     box.querySelectorAll("circle").forEach((p,i)=>p.classList.toggle("focus",i+1===+slider.value));
     slider.setAttribute("aria-valuetext",box.querySelector(".pointinfo:not([hidden])").textContent);
@@ -1020,8 +1235,9 @@
   }
   function scoreNodes(){
     const values=new Map();
-    document.querySelectorAll("#view .mtot,#view .pc[data-player] .sc").forEach(el=>{
-      const key=el.closest("[data-player]")?.dataset.player || el.closest(".mh")?.querySelector("a")?.hash;
+    document.querySelectorAll("#view .mtot,#view .pc[data-player] .sc,#view .mp-card[data-player] .sc").forEach(el=>{
+      const card=el.closest("[data-player]");
+      const key=card?.dataset.matchPeriod ? card.dataset.matchPeriod + "/" + card.dataset.matchOwner + "/" + card.dataset.player : card?.dataset.player || el.closest(".mh")?.querySelector("a")?.hash;
       if(key)values.set(key,{el,value:el.textContent.trim()});
     });
     return values;
@@ -1064,19 +1280,24 @@
       <polyline points="${pts2}" class="ln"/>${mini ? `<circle cx="${X(v.length - 1).toFixed(1)}" cy="${Y(v[v.length - 1]).toFixed(1)}" r="2.2" class="dot"/>` : v.map((y, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="3" class="dot"><title>${y.toFixed(2)}</title></circle>`).join("")}</svg>`;
   }
   const dlg = $("#pd");
-  function openPlayer(name) {
+  function openPlayer(name, period, id) {
     if (!dlg || !D) return;
-    dlg.innerHTML = `<div class="pbody">${playerSheet(name)}</div>`;
-    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+    const g = period && matchupPeriods().find(x => x.id === period);
+    matchupPlayerContext = g ? {name,period,id} : null;
+    if (g?.final && g.id !== D.period.id) loadEventArchive(g);
+    dlg.innerHTML = `<div class="pbody">${g ? matchupPlayerSheet(name,g,id) : playerSheet(name)}</div>`;
+    if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); }
+    dlg.scrollTop = 0;
   }
+  dlg?.addEventListener("close", () => {matchupPlayerContext = null;});
   document.addEventListener("click", e => {
     if (e.target.closest("[data-close]") || e.target === dlg) { dlg.close ? dlg.close() : dlg.removeAttribute("open"); return; }
     const el = e.target.closest("[data-player]");
-    if (el && !e.target.closest("a")) openPlayer(el.dataset.player);
+    if (el && !e.target.closest("a")) openPlayer(el.dataset.player, el.dataset.matchPeriod, el.dataset.matchOwner);
   });
   document.addEventListener("keydown", e => {
     const el = e.target.closest && e.target.closest("[data-player]");
-    if (el && (e.key === "Enter" || e.key === " ") && el.tagName !== "BUTTON") { e.preventDefault(); openPlayer(el.dataset.player); }
+    if (el && (e.key === "Enter" || e.key === " ") && el.tagName !== "BUTTON") { e.preventDefault(); openPlayer(el.dataset.player, el.dataset.matchPeriod, el.dataset.matchOwner); }
   });
 
   // Transactions (adds/drops) logged in the workbook's Transactions tab. null = the feed doesn't carry the tab yet.
@@ -2306,7 +2527,8 @@
     } catch {
       slot.failed = true;
     }
-    if (/^#event(?:-player)?\//.test(location.hash)) route();
+    if (/^#event(?:-player)?\//.test(location.hash) || location.hash.startsWith("#match/" + encodeURIComponent(g.id) + "/")) route();
+    if (matchupPlayerContext?.period === g.id) refreshMatchupPlayer();
   }
 
   function eventMatchupScores(g) {
@@ -2321,9 +2543,9 @@
       const hide = !g.final && (g.id !== D.period.id || preEvent());
       const line = (t, score, won) => `<span class="event-team">${crest(t)}<span>${tname(t)}${won ? ' <small class="event-won">Won</small>' : ""}</span>
         <b>${pointValue(hide ? null : score)}</b></span>`;
-      const link = g.final && g.id !== D.period.id ? pastRoute(g,a.id) : a.id;
+      const link = matchupRoute(g,a.id);
       const lines = line(a,r.points,g.final && r.result === "W") + line(b,other?.points ?? r.against,g.final && other?.result === "W");
-      return hide && g.id !== D.period.id ? `<div class="event-game">${lines}</div>` : `<a class="event-game" href="#${esc(link)}">${lines}</a>`;
+      return `<a class="event-game" href="#${esc(link)}">${lines}</a>`;
     }).join("");
   }
 
@@ -2405,7 +2627,7 @@
     const archive = eventArchives.get(g.id);
     const games = eventMatchupScores(g);
     return `<section class="event-week"><div class="event-hero"><div class="event-title"><h2>${esc(periodName(g.id))}</h2>${phaseBadge(g.final ? "final" : "provisional",phase)}</div>
-      <nav class="event-actions" aria-label="Event shortcuts"><a href="#myteam">My Team</a><a href="#schedule">Pro schedule</a><a href="#${g.id === groups[0].id ? "scores" : "scores/" + esc(encodeURIComponent(g.id))}">Full matchups <span aria-hidden="true">↗</span></a></nav></div>
+      <nav class="event-actions" aria-label="Event shortcuts"><a href="#myteam">My Team</a><a href="#schedule">Pro schedule</a><a href="#${g.id === D.period.id ? "matchup" : esc(matchupRoute(g,myTeam() || g.rows[0]?.owner || D.teams[0].id))}">Full matchups <span aria-hidden="true">↗</span></a></nav></div>
       <h3>Fantasy matchups</h3><div class="event-games">${games || '<p class="empty">Pairings haven’t been posted yet.</p>'}</div></section>
       <section class="event-scoreboard" aria-labelledby="event-players"><h2 id="event-players">All player scores</h2>
       ${g.final && !active && !archive?.data ? `<p class="fine">${archive?.failed ? 'Archived map stats are unavailable. Published scores still appear below.' : 'Loading archived map stats…'}</p>` : ""}
@@ -2652,7 +2874,7 @@
     document.querySelectorAll(".bnav a").forEach(a => {
       const g = a.dataset.grp, on = g === grp;
       a.setAttribute("aria-current", on ? "page" : "false");
-      if (g === "team") a.href = "#" + (tab === "team" && team(k) ? k : myTeam() || D.teams[0].id);
+      if (g === "team") a.href = "#matchup";
       else if (SUBS[g]) a.href = "#" + (lastSub[g] || SUBS[g][0][0]);
       const n = g === "manage" ? tradeCount() : 0, b = a.querySelector(".tbadge, .rdot");
       if (b) b.remove();
@@ -2692,7 +2914,7 @@
     if ((tab === "lineup" && LU.busy) || (tab === "trades" && TR.busy) || (tab === "moves" && MV.busy)) {
       document.querySelectorAll("#view form input, #view form select, #view form button").forEach(el => { el.disabled = true; });
     }
-    if (tab === "schedule" || (tab === "team" && D.bpFromFeed && D.bp.some(m=>!m.w && /^(live|ongoing|in[ _-]?progress|started)$/i.test(m.st)))) $("#view").insertAdjacentHTML("afterbegin", cdlRail());
+    if (tab === "schedule") $("#view").insertAdjacentHTML("afterbegin", cdlRail());
     $("#view").insertAdjacentHTML("afterbegin", reviewBanner(tab));
     if (!HIST) loadHistory(); else fillTitles();
   }
