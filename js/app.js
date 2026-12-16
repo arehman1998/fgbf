@@ -618,16 +618,21 @@
   function matchupArrow(target,label,dir,cls="") {
     return target ? `<a class="mp-arrow ${cls}" href="#${esc(target)}" aria-label="${esc(label)}" title="${esc(label)}">${dir}</a>` : `<span class="mp-arrow disabled ${cls}" aria-hidden="true">${dir}</span>`;
   }
+  // Both Matchup and Event use the same chronological selector, hit targets,
+  // date caption and boundary behavior; only their destination routes differ.
+  function periodSelector(groups,g,routeFor) {
+    const i = groups.indexOf(g), prev = groups[i-1], next = groups[i+1];
+    const week = x => x.week != null ? "Week " + x.week + " · " : "";
+    return `<div class="mp-period">${matchupArrow(prev && routeFor(prev),"Previous period","‹")}
+      <label class="mp-period-choice"><select data-route aria-label="Scoring period">${groups.map(x => `<option value="${esc(routeFor(x))}"${x === g ? " selected" : ""}>${esc(week(x)+periodName(x.id))}</option>`).join("")}</select><small>${esc(range(g.start,g.end))}</small></label>
+      ${matchupArrow(next && routeFor(next),"Next period","›")}</div>`;
+  }
   function teamView(key) {
     if (key === "scores" || key.startsWith("scores/")) return scoresView(key);
     $("#picker").innerHTML = "";
     const {groups,g,focus,selected:row,pairings,index} = matchupSelection(key);
-    const gi = groups.indexOf(g), phase = matchupPhase(g);
-    const prev = groups[gi-1], next = groups[gi+1];
-    const week = x => x.week != null ? "Week " + x.week + " · " : "";
-    const periodNav = `<div class="mp-period">${matchupArrow(prev && matchupRoute(prev,focus),"Previous period","‹")}
-      <label class="mp-period-choice"><select data-route aria-label="Scoring period">${groups.map(x => `<option value="${esc(matchupRoute(x,focus))}"${x === g ? " selected" : ""}>${esc(week(x)+periodName(x.id))}</option>`).join("")}</select><small>${esc(range(g.start,g.end))}</small></label>
-      ${matchupArrow(next && matchupRoute(next,focus),"Next period","›")}</div>`;
+    const phase = matchupPhase(g);
+    const periodNav = periodSelector(groups,g,x=>matchupRoute(x,focus));
     if (g.final && g.id !== D.period.id) loadEventArchive(g);
     const pairLink = i => pairings[i] && matchupRoute(g,pairings[i].owner);
     const prior = pairLink(index-1), after = pairLink(index+1);
@@ -2614,13 +2619,13 @@
   }
 
   function eventView(k) {
-    const groups = scoreWeeks();
-    const current = groups.find(g => g.id === D.period.id) || groups[0];
+    const groups = matchupPeriods();
+    const current = groups.find(g => g.id === D.period.id);
     const g = groups.find(g => eventRoute(g) === k) || current;
     const active = current.id === g.id;
-    const phase = g.final ? "final" : !active || preEvent() ? "up" : periodPhase();
-    const options = groups.map(x => [eventRoute(x), esc(periodName(x.id) + (x.final ? " · Final" : x.id === D.period.id ? " · Current" : " · Upcoming"))]);
-    $("#picker").innerHTML = routeMenu("Event", options, eventRoute(g));
+    const phase = g.final ? "final" : !active ? "up" : matchupPhase(g);
+    $("#picker").innerHTML = "";
+    const periodNav = periodSelector(groups,g,eventRoute);
     if (g.final && !active) loadEventArchive(g);
     const stat = eventStats(g);
     const upcoming = phase === "up";
@@ -2634,7 +2639,7 @@
       names.set(name.toLowerCase(), entry);
     }
     for (const p of D.stats || []) {
-      const series = eventSeries(p,g);
+      const series = upcoming ? [] : eventSeries(p,g);
       if (!series.length) continue;
       const entry = names.get(p.player.toLowerCase()) || {name:p.player, score:null};
       entry.series = series;
@@ -2650,7 +2655,7 @@
       const avg = count ? p.series.reduce((sum,s) => sum+s.score,0)/count : null;
       const name = p.name.toLowerCase();
       const club = cdl.eventTeam(name, playerTeamInfo(p.name)?.name, periodEnd, D.transfers, canonName);
-      const played = cdl.playerSeries(p.series, stat[name], club, results, oppName);
+      const played = upcoming ? [] : cdl.playerSeries(p.series, stat[name], club, results, oppName);
       const orbs = played.map(({series,result}) => playedOrb({ ...series, oppLogo: series.opp ? `logos/pro/${proSlug(series.opp)}.png` : null }, result));
       return `<tr data-event-name="${esc(name)}"${name.includes(query) ? "" : " hidden"}>
         <td><a class="tcell event-player-link" href="${esc(eventPlayerRoute(g,p.name))}">${playerLabel(p.name)}</a>${orbs.length ? `<span class="ostrip event-orbs" role="group" aria-label="Played opponents">${orbs.join("")}</span>` : ""}</td>
@@ -2677,8 +2682,9 @@
     }
     const archive = eventArchives.get(g.id);
     const games = eventMatchupScores(g);
-    return `<section class="event-week"><div class="event-hero"><div class="event-title"><h2>${esc(periodName(g.id))}</h2>${phaseBadge(g.final ? "final" : "provisional",phase)}</div>
+    return `<section class="event-week"><div class="event-hero"><div class="event-title"><h2>Event</h2>${phaseBadge(g.final ? "final" : "provisional",phase)}</div>
       <nav class="event-actions" aria-label="Event shortcuts"><a href="#myteam">My Team</a><a href="#schedule">Pro schedule</a><a href="#${g.id === D.period.id ? "matchup" : esc(matchupRoute(g,myTeam() || g.rows[0]?.owner || D.teams[0].id))}">Full matchups <span aria-hidden="true">↗</span></a></nav></div>
+      ${periodNav}
       <h3>Fantasy matchups</h3><div class="event-games">${games || '<p class="empty">Pairings haven’t been posted yet.</p>'}</div></section>
       <section class="event-scoreboard" aria-labelledby="event-players"><h2 id="event-players">All player scores</h2>
       ${g.final && !active && !archive?.data ? `<p class="fine">${archive?.failed ? 'Archived map stats are unavailable. Published scores still appear below.' : 'Loading archived map stats…'}</p>` : ""}
@@ -2711,11 +2717,12 @@
   function eventPlayerView(k) {
     $("#picker").innerHTML = "";
     const [,period,encoded] = k.split("/");
-    const g = scoreWeeks().find(x => encodeURIComponent(x.id) === period);
+    const g = matchupPeriods().find(x => encodeURIComponent(x.id) === period);
     let name;
     try { name = decodeURIComponent(encoded || ""); } catch { name = ""; }
     if (!g || !name) return '<p class="empty"><a href="#event">Return to event scores</a></p>';
     const active = g.id === D.period.id;
+    if (!g.final && (!active || matchupPhase(g) === "up")) return `<section class="event-scoreboard event-player-detail"><a class="event-back" href="#${esc(eventRoute(g))}">‹ ${esc(periodName(g.id))} scores</a><h2>${playerLabel(name)}</h2><p class="empty">Player scores appear after the first stats are posted.</p></section>`;
     if (g.final && !active) loadEventArchive(g);
     const p = (D.stats || []).find(p => p.player.toLowerCase() === name.toLowerCase());
     const bd = eventStats(g)[name.toLowerCase()];
