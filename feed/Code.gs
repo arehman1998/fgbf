@@ -31,6 +31,10 @@ var KEEP_SECONDS = 21600; // How long a built copy is kept (CacheService maximum
 var CHUNK = 90000;        // Cache entries are capped at 100 KB, so the body is stored in pieces.
 
 function doGet(e) {
+  if (e && e.parameter && e.parameter.scoringPeriod) {
+    try { return json_(JSON.stringify(finalScoringPeriod_(String(e.parameter.scoringPeriod)))); }
+    catch (err) { console.error('Scoring archive: ' + err); return json_('{"ok":false}'); }
+  }
   if (e && e.parameter && e.parameter.voteTotals === '1') {
     try { return json_(voteTotals_()); } catch (err) { return json_('{"totals":[]}'); }
   }
@@ -46,6 +50,23 @@ function doGet(e) {
   // Only one rebuild at a time: while one runs, everyone else gets the kept copy.
   if (body && (!fresh || !stale || cache.get('raw:building'))) return json_(body);
   return json_(warmFeed_(cache) || body);
+}
+
+// Public history is restricted to scoring tabs published Final in Standings 2.0.
+function finalScoringPeriod_(periodId) {
+  if (!periodId || periodId.length > 48) return {ok:false};
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  var standings = ss.getSheetByName('Standings 2.0');
+  var rows = standings.getRange(2, 13, Math.min(199,standings.getMaxRows()-1), 8).getDisplayValues().filter(function (r) {
+    return String(r[1]).trim() === periodId && r[2] && r[3];
+  });
+  if (!rows.length || !rows.every(function (r) { return String(r[6]).trim().toLowerCase() === 'final'; })) return {ok:false};
+  var tab = ss.getSheetByName(periodId);
+  if (!tab) return {ok:false};
+  // Only score summaries and stat blocks are needed. Omit the lineup area.
+  var values = tab.getRange(1, 1, Math.min(420,tab.getMaxRows()), Math.min(160,tab.getMaxColumns())).getDisplayValues();
+  for (var i=0; i<Math.min(25,values.length); i++) values[i] = values[i].slice(0,12);
+  return {ok:true, periodId:periodId, scoring:trim(values)};
 }
 
 function json_(body) { return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON); }

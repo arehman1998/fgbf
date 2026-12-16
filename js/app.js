@@ -2236,6 +2236,152 @@
   const myTeam = () => { try { const id = localStorage.getItem(MYKEY); return id && team(id) ? id : ""; } catch (e) { return ""; } };
   document.addEventListener("click", e => { const b = e.target.closest("[data-myteam]"); if (!b) return;
     try { b.dataset.myteam ? localStorage.setItem(MYKEY, b.dataset.myteam) : localStorage.removeItem(MYKEY); } catch (x) {} route(); });
+  const eventArchives = new Map();
+  const eventRoute = g => g.id === D.period.id ? "home" : "event/" + encodeURIComponent(g.id);
+  const eventPlayerRoute = (g, name) => "#event-player/" + encodeURIComponent(g.id) + "/" + encodeURIComponent(name);
+  const eventSeries = (p, g) => (p?.series || []).filter(s => s.periodId === g.id && Number.isFinite(s.score));
+  function eventStats(g) {
+    if (g.id === D.period.id) return D.breakdown || {};
+    return eventArchives.get(g.id)?.data || {};
+  }
+
+  async function loadEventArchive(g) {
+    if (eventArchives.has(g.id) || !g.final) return;
+    const slot = {};
+    eventArchives.set(g.id, slot);
+    try {
+      const url = new URL(C.feedUrl);
+      url.searchParams.set("scoringPeriod", g.id);
+      const response = await fetch(url, {signal:AbortSignal.timeout(30000)});
+      const result = await response.json();
+      if (!response.ok || !result.ok || result.periodId !== g.id || !Array.isArray(result.scoring)) throw Error("Archive unavailable");
+      slot.data = window.FGBF_SCORING_PLAYERS(result.scoring);
+    } catch {
+      slot.failed = true;
+    }
+    if (/^#event(?:-player)?\//.test(location.hash)) route();
+  }
+
+  function eventMatchupScores(g) {
+    const seen = new Set();
+    return g.rows.map(r => {
+      const a = team(r.owner), b = team(r.opp);
+      if (!a || !b) return "";
+      const key = [a.id,b.id].sort().join("|");
+      if (seen.has(key)) return "";
+      seen.add(key);
+      const other = g.rows.find(r => r.owner === b.id && r.opp === a.id);
+      const hide = !g.final && (g.id !== D.period.id || preEvent());
+      const line = (t, score, won) => `<span class="event-team">${crest(t)}<span>${tname(t)}${won ? ' <small class="sub">Won</small>' : ""}</span>
+        <b>${hide ? "—" : pts(score)}</b></span>`;
+      const link = g.final && g.id !== D.period.id ? pastRoute(g,a.id) : a.id;
+      const lines = line(a,r.points,g.final && r.result === "W") + line(b,other?.points ?? r.against,g.final && other?.result === "W");
+      return hide && g.id !== D.period.id ? `<div class="event-game">${lines}</div>` : `<a class="event-game" href="#${esc(link)}">${lines}</a>`;
+    }).join("");
+  }
+
+  let eventQuery = "";
+  function eventView(k) {
+    const groups = scoreWeeks();
+    const current = groups.find(g => g.id === D.period.id) || groups[0];
+    const g = groups.find(g => eventRoute(g) === k) || current;
+    const active = current.id === g.id;
+    const phase = g.final ? "final" : !active || preEvent() ? "up" : periodPhase();
+    const options = groups.map(x => [eventRoute(x), esc(periodName(x.id) + (x.final ? " · Final" : x.id === D.period.id ? " · Current" : " · Upcoming"))]);
+    $("#picker").innerHTML = routeMenu("Event", options, eventRoute(g));
+    if (g.final && !active) loadEventArchive(g);
+    const stat = eventStats(g);
+    const upcoming = phase === "up";
+    const names = new Map();
+    for (const p of Object.values(stat)) names.set(canonName(p.player).toLowerCase(), {name:canonName(p.player), score:p.score});
+    const rosters = active ? D.lineups.filter(l => l.periodId === g.id) : Object.values(g.final && archivedMatchup(g)?.teams || {});
+    for (const l of rosters) for (const p of [...l.starters, ...(l.bench || [])]) {
+      const name = canonName(p.player);
+      const entry = names.get(name.toLowerCase()) || {name, score:null};
+      entry.score ??= active ? pscoreNum(p) : p.score;
+      names.set(name.toLowerCase(), entry);
+    }
+    for (const p of D.stats || []) {
+      const series = eventSeries(p,g);
+      if (!series.length) continue;
+      const entry = names.get(p.player.toLowerCase()) || {name:p.player, score:null};
+      entry.series = series;
+      names.set(p.player.toLowerCase(), entry);
+    }
+    const list = [...names.values()].sort((a,b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || a.name.localeCompare(b.name));
+    const rows = list.map(p => {
+      const count = p.series?.length || 0;
+      const avg = count ? p.series.reduce((sum,s) => sum+s.score,0)/count : null;
+      const query = p.name.toLowerCase();
+      return `<tr data-event-name="${esc(query)}"${query.includes(eventQuery.toLowerCase().trim()) ? "" : " hidden"}>
+        <td><a class="tcell" href="${esc(eventPlayerRoute(g,p.name))}">${playerLabel(p.name)}</a></td>
+        <td class="num"><b>${upcoming ? "—" : pts(p.score)}</b></td><td class="num">${upcoming ? "—" : pts(avg)}</td><td class="num">${count || "—"}</td></tr>`;
+    }).join("");
+    const archive = eventArchives.get(g.id);
+    const games = eventMatchupScores(g);
+    return `<section class="event-week"><div class="mhead"><h2>${esc(periodName(g.id))}</h2>${phaseBadge(g.final ? "final" : "provisional",phase)}</div>
+      <nav class="owner-shortcuts" aria-label="Event shortcuts"><a href="#myteam">My Team</a><a href="#schedule">Pro schedule</a><a href="#${g.id === groups[0].id ? "scores" : "scores/" + esc(encodeURIComponent(g.id))}">Full matchups</a></nav>
+      <h3>Fantasy matchups</h3><div class="event-games">${games || '<p class="empty">Pairings haven’t been posted yet.</p>'}</div></section>
+      <section aria-labelledby="event-players"><div class="mhead"><h2 id="event-players">All player scores</h2></div>
+      ${g.final && !active && !archive?.data ? `<p class="fine">${archive?.failed ? 'Archived map stats are unavailable. Published scores still appear below.' : 'Loading archived map stats…'}</p>` : ""}
+      ${rows ? `<label class="event-search">Find a player<input type="search" data-event-filter value="${esc(eventQuery)}" placeholder="Search by name"></label>
+        <table class="event-table"><thead><tr><th>Player</th><th class="num">Event pts</th><th class="num">Series avg</th><th class="num">Series</th></tr></thead><tbody>${rows}</tbody></table>`
+        : '<p class="empty">Player scores appear after the first stats are posted.</p>'}</section>`;
+  }
+
+  document.addEventListener("input", e => {
+    if (!e.target.matches("[data-event-filter]")) return;
+    eventQuery = e.target.value;
+    const q = eventQuery.toLowerCase().trim();
+    document.querySelectorAll("[data-event-name]").forEach(row => { row.hidden = !row.dataset.eventName.includes(q); });
+  });
+
+  function eventPlayerView(k) {
+    $("#picker").innerHTML = "";
+    const [,period,encoded] = k.split("/");
+    const g = scoreWeeks().find(x => encodeURIComponent(x.id) === period);
+    let name;
+    try { name = decodeURIComponent(encoded || ""); } catch { name = ""; }
+    if (!g || !name) return '<p class="empty"><a href="#home">Return to event scores</a></p>';
+    const active = g.id === D.period.id;
+    if (g.final && !active) loadEventArchive(g);
+    const p = (D.stats || []).find(p => p.player.toLowerCase() === name.toLowerCase());
+    const bd = eventStats(g)[name.toLowerCase()];
+    const series = eventSeries(p,g);
+    const score = bd?.score ?? (g.final ? Object.values(archivedMatchup(g)?.teams || {}).flatMap(l => [...l.starters,...(l.bench || [])]).find(p => canonName(p.player).toLowerCase() === name.toLowerCase())?.score : null);
+    const avg = series.length ? series.reduce((sum,s) => sum+s.score,0)/series.length : null;
+    return `<section><a class="owner-shortcut" href="#${esc(eventRoute(g))}">‹ ${esc(periodName(g.id))} scores</a>
+      <h2>${playerLabel(name)}</h2>
+      <div class="kvs"><span class="kv"><span>Event points</span><b>${pts(score)}</b></span>
+      <span class="kv"><span>Average per series</span><b>${pts(avg)}</b></span>
+      <span class="kv"><span>Series played</span><b>${series.length || "—"}</b></span></div>
+      <h3 class="pm">Series and map stats</h3>${eventSeriesMaps(bd,series)}
+      ${bd ? breakdownView(bd,score) : `<p class="fine">${g.final && !active && !eventArchives.get(g.id)?.failed ? "Loading archived map stats…" : "Map stats aren’t available for this player yet."}</p>`}</section>`;
+  }
+
+  function eventSeriesMaps(bd, series) {
+    const slots = new Map();
+    for (const m of bd?.modes || []) for (const map of m.maps) {
+      if (map[6] == null) continue;
+      if (!slots.has(map[6])) slots.set(map[6], []);
+      slots.get(map[6]).push({mode:m.mode, map});
+    }
+    const sort = (a,b) => (a === "Final" ? Infinity : a) - (b === "Final" ? Infinity : b);
+    return [...slots.keys()].sort(sort).map((key,i) => {
+      const maps = slots.get(key);
+      const order = {HP:[1,4], SND:[2,5], HJ:[3,6], CTRL:[3,6], CTL:[3,6]};
+      const mapNumber = ({mode,map}) => order[mode.toUpperCase()]?.[map[7]];
+      if (key !== "Final") maps.sort((a,b) => (mapNumber(a) ?? 99) - (mapNumber(b) ?? 99));
+      const opponent = maps.find(x => x.map[0])?.map[0];
+      const opponentName = oppName(opponent) || opponent || "";
+      const saved = series[i];
+      const points = saved && opponentName.toLowerCase() === String(saved.opp || "").toLowerCase() ? saved.score : null;
+      return `<details class="event-series"><summary>${key === "Final" ? "Final" : "Series " + key}${opponent ? " · vs " + esc(opponentName) : ""} <b>${pts(points)}</b></summary>
+        <table class="maps"><thead><tr><th>Mode</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Rnds</th><th class="num">Pts</th></tr></thead>
+        <tbody>${maps.map(({mode,map}) => `<tr><td>${key !== "Final" && mapNumber({mode,map}) ? mapNumber({mode,map}) + " · " : ""}${esc(modeName(mode))}</td><td class="num">${nv(map[1])}</td><td class="num">${nv(map[2])}</td><td class="num">${nv(map[3])}</td><td class="num">${ruleOf(mode)?.per === "round" ? nv(map[5]) : "—"}</td><td class="num">${pts(map[4])}</td></tr>`).join("")}</tbody></table></details>`;
+    }).join("") + (series.length ? `<details class="event-series"><summary>Official series points</summary><ol>${series.map(s => `<li>vs ${esc(s.opp || "TBD")} · <b>${pts(s.score)}</b></li>`).join("")}</ol></details>` : "");
+  }
+
   function homeView() {
     $("#picker").innerHTML = "";
     const me = myTeam(), t = me && team(me);
@@ -2337,7 +2483,7 @@
   function alertsView() {
     $("#picker").innerHTML = "";
     const me = myTeam();
-    if (!me) return `<section aria-labelledby="alh"><h2 id="alh">Alerts</h2><p class="empty">Pick your team on <a href="#home">Home</a> to see your trade offers, waiver status and lineup alerts here.</p></section>`;
+    if (!me) return `<section aria-labelledby="alh"><h2 id="alh">Alerts</h2><p class="empty">Pick your team in <a href="#myteam">My Team</a> to see your trade offers, waiver status and lineup alerts here.</p></section>`;
     const items = alertItems(), r = readSet();
     const CATS = [["trade", "Trades"], ["waiver", "Waivers & pickups"], ["lineup", "Lineup"]];
     let h = `<section aria-labelledby="alh"><div class="mhead"><h2 id="alh">Alerts</h2><span class="sub">${tname(team(me))}</span></div>
@@ -2387,7 +2533,7 @@
   const rdot = on => on ? `<span class="rdot" aria-label="new"></span>` : "";
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
   // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
-  const GROUPS = { home: "home", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", hof: "league", scoring: "league", lineup: "manage", trades: "manage", moves: "manage" };
+  const GROUPS = { home: "home", myteam: "manage", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", hof: "league", scoring: "league", lineup: "manage", trades: "manage", moves: "manage" };
   const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["power", "Power rankings"], ["odds", "Playoff odds"], ["allplay", "All-play"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["history", "History"], ["scoring", "Scoring"]],
                  manage: [["lineup", "Lineup"], ["moves", "Add or drop"], ["trades", "Trades"]] };
   const lastSub = {};
@@ -2400,7 +2546,7 @@
     if (e.target.matches("select[data-route]")) location.hash = e.target.value;
   });
   function navRender(tab, k) {
-    const grp = GROUPS[tab]; if (SUBS[grp]) lastSub[grp] = tab;
+    const grp = GROUPS[tab]; if (SUBS[grp] && tab !== "myteam") lastSub[grp] = tab;
     const cur = tab;
     const keys = dotKeys(); if (tab === "moves") markSeen(keys.moves); if (tab === "lineup") markSeen(keys.lineup);
     const dots = { moves: dotOn("moves", keys), lineup: dotOn("lineup", keys) };
@@ -2433,7 +2579,7 @@
 
   function route() {
     const k = location.hash.slice(1) || "home";
-    const tab = k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "alerts", "league", "power", "odds", "allplay", "recap", "history", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    const tab = k.startsWith("event/") || k.startsWith("event-player/") ? "home" : k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "myteam", "alerts", "league", "power", "odds", "allplay", "recap", "history", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     if (TR.view) reconcileVotes(TR.view.reviews);
     applyVoteTotals(D.trades);
     checkVoteTotals();
@@ -2441,7 +2587,7 @@
     navRender(tab, k);
     sideView();
     bellRender();
-    $("#view").innerHTML = tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    $("#view").innerHTML = tab === "home" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "myteam" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
     const pinInput = document.querySelector("#owner-login input");
     if (pinInput && pendingPin) pinInput.value = pendingPin;
     if ((tab === "lineup" && LU.busy) || (tab === "trades" && TR.busy) || (tab === "moves" && MV.busy)) {
