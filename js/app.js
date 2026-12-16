@@ -845,7 +845,7 @@
     return `<section aria-labelledby="stt"><div class="mhead"><h2 id="stt">Stats</h2><span class="sub">${wk ? "Week " + esc(wk.week) : "Season averages"}</span></div>
       <details class="score-help"><summary>ⓘ About player stats</summary>
       <p class="fine top">Each player's average fantasy points per series this season. It updates after each day's matches. Tap a player for splits, every series and how they scored this period.</p>${AVG_NOTE}</details>
-      <details id="stats-filters"${filtersOpen ? " open" : ""}><summary>Filters &amp; sort <span>${[statTeam, ({fa:"Available",ros:"Rostered",watch:"Watchlist"})[statAvail], ({pro:"Pro",am:"Pro-Am"})[statKind], ({avg:wk ? "Week " + wk.week : "Avg",win:"Win",loss:"Loss",last5:"Last 5"})[statSort]].filter(Boolean).map(esc).join(" · ")}</span></summary>
+      <details id="stats-filters"${filtersOpen ? " open" : ""}><summary>Filters &amp; sort <span>${[statTeam, ({fa:"Available",ros:"Rostered",watch:"Watchlist"})[statAvail], ({pro:"Pro",am:"AM"})[statKind], ({avg:wk ? "Week " + wk.week : "Avg",win:"Win",loss:"Loss",last5:"Last 5"})[statSort]].filter(Boolean).map(esc).join(" · ")}</span></summary>
       <div class="sctl"><label class="wsel">Week <select id="st-week"><option value="">Season average</option>${wkList.map(w =>
           `<option value="${w.week}"${String(w.week) === String(statWeek) ? " selected" : ""}>Wk ${w.week} · ${esc(periodName(w.periodId))}${w.periodId === D.period.id ? ` (${phaseWord()})` : ""}</option>`).join("")}</select></label>
         <details class="tpick"><summary>${statTeam ? proBadge(statTeam, logoOf(statTeam)) + `<span>${esc(statTeam)}</span>` : `<span class="pro all" aria-hidden="true">ALL</span><span>All pro teams</span>`}<span class="car" aria-hidden="true">▾</span></summary>
@@ -853,7 +853,7 @@
             `<button type="button" data-steam="${esc(t)}" aria-pressed="${t === statTeam}">${proBadge(t, logoOf(t))}<span>${esc(t)}</span></button>`).join("")}</div></details>
         <div class="seg" role="group" aria-label="Availability">${[["", "All"], ["fa", "Available"], ["ros", "Rostered"], ["watch", "★"]].map(([k, l]) =>
           `<button type="button" data-savail="${k}" aria-pressed="${k === statAvail}"${k === "watch" ? ' aria-label="Watchlist" title="Your watchlist"' : ""}>${l}</button>`).join("")}</div>
-        <div class="seg" role="group" aria-label="Pro or Pro-Am">${[["", "All"], ["pro", "Pro"], ["am", "Pro-Am"]].map(([k, l]) =>
+        <div class="seg" role="group" aria-label="Pro or AM">${[["", "All"], ["pro", "Pro"], ["am", "AM"]].map(([k, l]) =>
           `<button type="button" data-skind="${k}" aria-pressed="${k === statKind}">${l}</button>`).join("")}</div>
         <div class="seg" role="group" aria-label="Sort by">${[["avg", wk ? "Wk " + wk.week : "Avg"], ["win", "Win"], ["loss", "Loss"], ["last5", "Last 5"]].map(([k, l]) =>
           `<button type="button" data-sort="${k}" aria-pressed="${k === statSort}">${l}</button>`).join("")}</div></div></details>
