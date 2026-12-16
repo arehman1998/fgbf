@@ -151,6 +151,12 @@
   }
 
   // Opponent strip (Sleeper-style): series this period for the player's pro team.
+  function playedOrb(series, result) {
+    const {opp, oppLogo, score} = series;
+    const label = `${result ? (result.won ? "Won " : "Lost ") + result.score + " " : ""}vs ${opp || "unknown opponent"}`;
+    const title = `${label}${Number.isFinite(score) ? ` · ${pts(score)} fantasy pts` : ""}`;
+    return `<span class="ob done${result ? (result.won ? " w" : " l") : ""}" role="img" aria-label="${esc(label)}" title="${esc(title)}">${oppLogo ? `<img src="${esc(oppLogo)}" alt="">` : esc(opp ? mono(opp) : "?")}</span>`;
+  }
   // Played = average2.0 series tagged with this period (sheet score). Upcoming = Breaking Point times + the sheet's
   // confirmed slate (FGBF Status). "?" = the team is in a bracket whose later rounds aren't set yet.
   function oppStrip(p) {
@@ -173,7 +179,7 @@
     const tbd = !out && mine.length > 0 && per.some(x => fut(x) && (!x.home || !x.away));
     if (!played.length && !up.length && !tbd) return "";
     const when = x => x.start ? new Date(x.start).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }) + " ET" : x.date || "";
-    const b = [...played.map(x => { const r = resOf(x); return `<span class="ob done${r ? (r.won ? " w" : " l") : ""}" title="${r ? (r.won ? "Won " : "Lost ") + r.score + " " : ""}vs ${esc(x.opp)}: ${pts(x.score)}">${x.oppLogo ? `<img src="${esc(x.oppLogo)}" alt="${r ? (r.won ? "Won" : "Lost") + " " : ""}vs ${esc(x.opp)}">` : "?"}</span>`; }),
+    const b = [...played.map(x => playedOrb(x, resOf(x))),
       ...up.map(x => `<span class="ob next" title="vs ${esc(x.opp)} · ${esc(when(x))}">${x.logo ? `<img src="${esc(x.logo)}" alt="vs ${esc(x.opp)}, upcoming">` : "?"}</span>`),
       ...(tbd ? [`<span class="ob tbd" title="Bracket opponent not set yet">TBD</span>`] : [])];
     return `<span class="ostrip" aria-label="Series this period">${b.join("")}</span>`;
@@ -2322,6 +2328,18 @@
   }
 
   let eventQuery = "", eventSort = "score";
+  function refreshEventStandings() {
+    window.FGBF_CDL.refresh(D.season, () => {
+      if (eventSort !== "team" || !$("#event-players")) return;
+      const focused = document.activeElement;
+      const search = focused.matches("[data-event-filter]");
+      const sort = focused.dataset.eventSort;
+      route();
+      if (search) $("[data-event-filter]")?.focus({preventScroll:true});
+      if (sort) $(`[data-event-sort="${sort}"]`)?.focus({preventScroll:true});
+    });
+  }
+
   function eventView(k) {
     const groups = scoreWeeks();
     const current = groups.find(g => g.id === D.period.id) || groups[0];
@@ -2351,26 +2369,35 @@
     }
     const list = [...names.values()].sort((a,b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || a.name.localeCompare(b.name));
     const query = eventQuery.toLowerCase().trim();
+    const cdl = window.FGBF_CDL;
+    const results = cdl.resultsFor(D, g.id);
+    const periodEnd = D.periods?.find(p => p.id === g.id)?.end || (active ? D.period.end : null);
     const row = p => {
       const count = p.series?.length || 0;
       const avg = count ? p.series.reduce((sum,s) => sum+s.score,0)/count : null;
       const name = p.name.toLowerCase();
+      const club = cdl.eventTeam(name, playerTeamInfo(p.name)?.name, periodEnd, D.transfers, canonName);
+      const played = cdl.playerSeries(p.series, stat[name], club, results, oppName);
+      const orbs = played.map(({series,result}) => playedOrb({ ...series, oppLogo: series.opp ? `logos/pro/${proSlug(series.opp)}.png` : null }, result));
       return `<tr data-event-name="${esc(name)}"${name.includes(query) ? "" : " hidden"}>
-        <td><a class="tcell event-player-link" href="${esc(eventPlayerRoute(g,p.name))}">${playerLabel(p.name)}</a></td>
-        <td class="num event-points"><b>${pointValue(upcoming ? null : p.score)}</b></td><td class="num">${pointValue(upcoming ? null : avg)}</td><td class="num event-count">${count || "—"}</td></tr>`;
+        <td><a class="tcell event-player-link" href="${esc(eventPlayerRoute(g,p.name))}">${playerLabel(p.name)}</a>${orbs.length ? `<span class="ostrip event-orbs" role="group" aria-label="Played opponents">${orbs.join("")}</span>` : ""}</td>
+        <td class="num event-points"><b>${pointValue(upcoming ? null : p.score)}</b></td><td class="num">${pointValue(upcoming ? null : avg)}</td></tr>`;
     };
     let bodies;
     if (eventSort === "team") {
+      refreshEventStandings();
+      const standings = cdl.standings(D.season);
       const byTeam = new Map();
       for (const p of list) {
         const name = playerTeamInfo(p.name)?.name || "";
         if (!byTeam.has(name)) byTeam.set(name, []);
         byTeam.get(name).push(p);
       }
-      bodies = [...byTeam].sort(([a],[b]) => a && b ? a.localeCompare(b) : Number(!a) - Number(!b)).map(([name, players]) => {
+      bodies = [...byTeam].sort(([a],[b]) => cdl.compareTeams(a, b, standings)).map(([name, players]) => {
         const visible = players.some(p => p.name.toLowerCase().includes(query));
         const logo = name ? proBadge(name,playerTeamInfo(players[0].name)?.logo) : "";
-        return `<tbody data-event-team${visible ? "" : " hidden"}><tr><th class="event-team-heading" scope="rowgroup" colspan="4"><span>${logo}${esc(name || "Team unlisted")}</span></th></tr>${players.map(row).join("")}</tbody>`;
+        const standing = standings.get(cdl.teamKey(name));
+        return `<tbody data-event-team${visible ? "" : " hidden"}><tr><th class="event-team-heading" scope="rowgroup" colspan="3"><span>${logo}${esc(name || "Team unlisted")}${standing ? `<small>${standing.points} CDL pts</small>` : ""}</span></th></tr>${players.map(row).join("")}</tbody>`;
       }).join("");
     } else {
       bodies = `<tbody>${list.map(row).join("")}</tbody>`;
@@ -2387,7 +2414,7 @@
           <button type="button" data-event-sort="score" aria-pressed="${eventSort === "score"}">Best to worst</button>
           <button type="button" data-event-sort="team" aria-pressed="${eventSort === "team"}">Sort by team</button>
         </div></div>
-        <div class="event-table-wrap"><table class="event-table"><thead><tr><th scope="col">Player</th><th scope="col" class="num">Event pts</th><th scope="col" class="num">Series avg</th><th scope="col" class="num">Series</th></tr></thead>${bodies}</table>
+        <div class="event-table-wrap"><table class="event-table"><thead><tr><th scope="col">Player</th><th scope="col" class="num">Event pts</th><th scope="col" class="num">Series avg</th></tr></thead>${bodies}</table>
         <p class="event-no-results" role="status"${list.some(p => p.name.toLowerCase().includes(query)) ? " hidden" : ""}>No players match your search.</p></div>`
         : '<p class="empty">Player scores appear after the first stats are posted.</p>'}</section>`;
   }
@@ -2848,6 +2875,7 @@
   })();
   async function pull(force, fresh) {
     if (!force && document.hidden) return;
+    if (eventSort === "team" && $("#event-players")) refreshEventStandings();
     if (inflight) { if (!force && Date.now() - inflight.at < 20e3) return; inflight.ctl.abort(); }
     const me = inflight = { ctl: new AbortController(), at: Date.now() };
     last = Date.now(); setBusy(true);
