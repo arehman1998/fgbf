@@ -1249,3 +1249,20 @@ body[data-view="home"] main.wrap>#view{grid-column:1/-1;max-width:940px;width:10
   .owner-actions .primary{grid-column:1/-1}
   .owner-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Event scoreboard */
+body[data-view="myteam"] #cta,body[data-view="myteam"] #side{display:none}
+body[data-view="myteam"] main.wrap>#view{grid-column:1/-1;max-width:940px;width:100%;margin-inline:auto}
+.event-games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:8px;margin-top:8px}
+.event-game{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);text-decoration:none;color:var(--ink)}
+.event-team{display:grid;grid-template-columns:24px 1fr auto;align-items:center;gap:8px}
+.event-team .crest{width:24px;height:24px}
+.event-team b{font-variant-numeric:tabular-nums}
+.event-search{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:.85rem;color:var(--mute)}
+.event-search input{min-width:0;max-width:280px;flex:1;min-height:44px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit}
+.event-series{padding:8px 0;border-bottom:1px solid var(--line)}
+.event-series summary{cursor:pointer;min-height:34px}
+.event-series summary b{float:right}
+.event-table th,.event-table td{padding-inline:5px}
+.event-table .tcell{min-height:34px}
+@media(max-width:480px){.event-table{font-size:.8rem}.event-table th{font-size:.67rem}.event-table .playerCrest{display:none}}
