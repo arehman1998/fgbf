@@ -27,7 +27,7 @@ assert.equal(calls,1);assert.deepEqual([...view.roster],players);assert.equal(vi
 assert.equal(view.available.length,2);assert.equal(view.available[0].avg,'12.00');
 assert.equal(view.available[1].onWaivers,true);assert.equal(view.waiverSpot,1);
 const app=read('js/app.js');
-const b={C:{lineupUrl:'mock'},TR:{team:'ar'},route(){},AbortController,setTimeout,clearTimeout};
+const b={owner:{ready:true,pin:'mock'},C:{lineupUrl:'mock'},TR:{team:'ar'},route(){},AbortController,setTimeout,clearTimeout};
 vm.runInNewContext(app.slice(app.indexOf('  const unknownWrite'),app.indexOf('  async function lineupCall'))+
  app.slice(app.indexOf('  async function tradeCall'),app.indexOf('  document.addEventListener',app.indexOf('  async function tradeCall'))),b);
 (async()=>{

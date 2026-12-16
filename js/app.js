@@ -1354,10 +1354,10 @@
     return h;
   }
 
-  // Owner lineup form. The only thing on the site that writes: picks go to the owner's own
+  // Owner lineup form. Picks go to the owner's own
   // Private Lineup file through the Apps Script (feed/Lineups.gs), which checks the PIN, the lock and the picks.
   // The PIN and the owner's picks stay in this page's memory only.
-  const LU = { team: "", pin: "", data: null, picks: [], msg: "", err: false, busy: false };
+  const LU = { team: "", data: null, picks: [], msg: "", err: false, busy: false };
   const roleOf = name => { const k = String(name || "").toLowerCase();
     for (const l of D.lineups) for (const p of [...l.starters, ...(l.bench || [])]) if (p.player.toLowerCase() === k) return p.role;
     const s = (D.stats || []).find(p => p.player.toLowerCase() === k); return s ? s.role : null; };
@@ -1367,16 +1367,10 @@
     return null; };
   function lineupView() {
     $("#picker").innerHTML = "";
-    if (!LU.team && !LU.data) LU.team = myTeam();
     if (!C.lineupUrl) return `<section><h2>Set my lineup</h2><p class="empty">The lineup form isn't switched on yet.</p></section>`;
-    const opts = D.teams.map(t => `<option value="${esc(t.id)}"${t.id === LU.team ? " selected" : ""}>${tname(t)}</option>`).join("");
     let h = `<section class="lineup" aria-labelledby="lu"><h2 id="lu">Set my lineup</h2>
       <p class="fine top">Pick your 4 starters before rosters lock at the first match of the slate. Your picks stay private; only you and the commissioner see them. If you don't change anything, your default four start. Commissioner overrides take priority.</p>
-      <form id="luopen" class="luform" autocomplete="off">
-        <label>Team <select name="team" required><option value="">Choose your team</option>${opts}</select></label>
-        <label>PIN <input name="pin" type="password" inputmode="numeric" autocomplete="off" required value="${esc(LU.pin)}"></label>
-        <button type="submit"${LU.busy ? " disabled" : ""}>${LU.data ? "Reload" : "Open my lineup"}</button>
-      </form>`;
+      ${ownerBar("lineup")}`;
     const d = LU.data;
     if (d) {
       const lk = d.lock || {}, L = d.lineup;
@@ -1421,7 +1415,13 @@
         body:JSON.stringify(body), headers:{"Content-Type":"text/plain;charset=utf-8"}, signal:ctl.signal });
       if (!res.ok) throw Error("Service unavailable");
       const r = await res.json();
-      if (r.ok === false) return r;
+      if (r.ok === false) {
+        if (!loading && /PIN|Unknown team|set up/i.test(r.error || "")) {
+          owner.until = 0;
+          expireOwner();
+        }
+        return r;
+      }
       if (r.ok !== true) throw Error("Missing acknowledgement");
       if (loading) {
         if (!(body.action === "load" ? r.lineup : r.view)) throw Error("Missing view");
@@ -1438,35 +1438,29 @@
     } finally { clearTimeout(timer); }
   }
   async function lineupCall(body) {
-    if (LU.busy) return;
-    LU.busy = true; LU.msg = body.action === "save" ? "Saving…" : "Opening…"; LU.err = false; route();
+    if (LU.busy || !owner?.ready) return;
+    LU.busy = true; LU.msg = "Saving…"; LU.err = false; route();
     try {
-      const r = await ownerPost({ ...body, team: LU.team, pin: LU.pin }, body.action === "load");
-      if (r.lineup) { LU.data = r; LU.picks = r.lineup.defaults.map((x, i) => r.lineup.changes[i] || x); }
+      const r = await ownerPost({ ...body, team: LU.team, pin: owner.pin }, false);
+      if (r.lineup) { LU.dirty=false; LU.data = r; LU.picks = r.lineup.defaults.map((x, i) => r.lineup.changes[i] || x); }
       else if (r.lock && LU.data) LU.data.lock = r.lock;
       LU.err = !r.ok; LU.msg = r.ok ? (r.saved ? r.msg : "") : r.error || "Couldn't reach the lineup service.";
       if (!r.ok && /PIN|Unknown team|set up/.test(r.error || "")) LU.data = null;
-    } catch (e) { LU.err = true; LU.msg = body.action === "load" ? "Could not open. Try again." : unknownWrite; }
+    } catch (e) { LU.err = true; LU.msg = unknownWrite; }
     LU.busy = false; route();
   }
   document.addEventListener("submit", e => {
-    if (e.target.id === "luopen") { e.preventDefault(); if (LU.busy) return; const f = new FormData(e.target);
-      LU.team = f.get("team"); LU.pin = f.get("pin"); LU.data = null; lineupCall({ action: "load", team: LU.team, pin: LU.pin }); }
-    if (e.target.id === "lusave") { e.preventDefault(); lineupCall({ action: "save", team: LU.team, pin: LU.pin, starters: LU.picks }); }
+    if (e.target.id === "lusave") { e.preventDefault(); lineupCall({ action: "save", starters: LU.picks }); }
   });
-  document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#luopen") && e.target.name === "pin") LU.pin = e.target.value; });
   document.addEventListener("change", e => {
     const m = e.target.name && e.target.closest("#lusave") && e.target.name.match(/^s(\d)$/);
-    if (m) { LU.picks[+m[1]] = e.target.value; LU.msg = ""; route(); }
-    if (e.target.closest("#luopen")) { if (e.target.name === "pin") LU.pin = e.target.value; if (e.target.name === "team") {
-      LU.team = e.target.value; LU.pin=""; LU.msg=""; LU.data=null; LU.picks=[]; route();
-    } }
+    if (m) { LU.dirty = true; LU.picks[+m[1]] = e.target.value; LU.msg = ""; route(); }
   });
 
   // Trades between owners with a league veto (commissioner's rules, 2026-12-11). The public list is the feed's
   // Trade Proposals rows (accepted trades only). Owners act with their PIN through the same Apps Script as lineups
   // (feed/Trades.gs), which checks every rule and writes only the Trade Proposals tab. The site never moves players.
-  const TR = { team: "", pin: "", view: null, msg: "", err: false, busy: false, to: "", give: [], get: [] };
+  const TR = { team: "", view: null, msg: "", err: false, busy: false, to: "", give: [], get: [] };
   const VETOES = 4;
   const trStatus = s => `<span class="trs ${esc(String(s || "").toLowerCase().replace(/\s+/g, "-"))}">${esc(s)}</span>`;
   // Pro-Am rule: 5 Pro spots + 1 AM spot per roster; AM players come from List2.0's Pro/AM column (feed amPlayers).
@@ -1593,16 +1587,9 @@
     h += `</section>`;
     if (!C.lineupUrl) return h;
     const history = h; h = "";
-    if (!TR.team && !TR.view) TR.team = LU.team || myTeam();
-    if (!TR.pin && LU.pin && TR.team === LU.team) TR.pin = LU.pin;
-    const opts = D.teams.map(t => `<option value="${esc(t.id)}"${t.id === TR.team ? " selected" : ""}>${tname(t)}</option>`).join("");
     h += `<section class="lineup" aria-labelledby="trm"><h2 id="trm">My trades</h2>
-      <p class="fine top">Use your lineup PIN to make offers, answer offers, and veto other owners' trades. Offers stay private between the two teams until one is accepted.</p>
-      <form id="tropen" class="luform" autocomplete="off">
-        <label>Team <select name="team" required><option value="">Choose your team</option>${opts}</select></label>
-        <label>PIN <input name="pin" type="password" inputmode="numeric" autocomplete="off" required value="${esc(TR.pin)}"></label>
-        <button type="submit"${TR.busy ? " disabled" : ""}>${TR.view ? "Reload" : "Open my trades"}</button>
-      </form>${TR.msg ? `<p class="lumsg ${TR.busy ? "wait" : TR.err || TR.msg.includes("Discord delivery pending") ? "err" : "ok"}" role="status">${esc(TR.msg)}</p>` : ""}`;
+      <p class="fine top">Offers stay private between the two teams until one is accepted.</p>
+      ${ownerBar("trades")}${TR.msg ? `<p class="lumsg ${TR.busy ? "wait" : TR.err || TR.msg.includes("Discord delivery pending") ? "err" : "ok"}" role="status">${esc(TR.msg)}</p>` : ""}`;
     const v = TR.view;
     if (v) {
       const me = TR.team, w = v.window || {}, elim = v.eliminated || [];
@@ -1638,11 +1625,11 @@
     return h + `</section>` + history;
   }
   async function tradeCall(body) {
-    if (TR.busy) return;
+    if (TR.busy || !owner?.ready) return;
     TR.sendingVeto = body.action === "trade_veto" ? body.id : null;
-    TR.busy = true; TR.msg = body.action === "trade_load" ? "Opening…" : "Sending…"; TR.err = false; route();
+    TR.busy = true; TR.msg = "Sending…"; TR.err = false; route();
     try {
-      const r = await ownerPost({ ...body, team: TR.team, pin: TR.pin }, body.action === "trade_load");
+      const r = await ownerPost({ ...body, team: TR.team, pin: owner.pin }, false);
       if (r.ok && r.vote && TR.sendingVeto === r.vote.id) {
         applyVoteTotals([r.vote]);
         const mine = TR.view?.reviews?.find(x=>x.id===r.vote.id);
@@ -1657,12 +1644,10 @@
       }
       if (r.ok && body.action === "trade_propose") { TR.give = []; TR.get = []; }
       TR.err = !r.ok; TR.msg = r.ok ? r.msg || "" : r.error || "Couldn't reach the trade service.";
-    } catch (e) { TR.err = true; TR.msg = body.action === "trade_load" ? "Could not open. Try again." : unknownWrite; }
+    } catch (e) { TR.err = true; TR.msg = unknownWrite; }
     TR.sendingVeto = null; TR.busy = false; route();
   }
   document.addEventListener("submit", e => {
-    if (e.target.id === "tropen") { e.preventDefault(); if (TR.busy) return; const f = new FormData(e.target);
-      TR.team = f.get("team"); TR.pin = f.get("pin"); TR.view = null; TR.give = []; TR.get = []; tradeCall({ action: "trade_load" }); }
     if (e.target.id === "trnew") { e.preventDefault();
       tradeCall({ action: "trade_propose", to: TR.to, give: TR.give, get: TR.get }); }
   });
@@ -1673,16 +1658,12 @@
   });
   document.addEventListener("change", e => {
     if (!e.target.closest) return;
-    if (e.target.closest("#tropen")) { if (e.target.name === "pin") TR.pin = e.target.value; if (e.target.name === "team") {
-      TR.team = e.target.value; TR.pin=""; TR.msg=""; TR.view=null; TR.give=[]; TR.get=[]; TR.to=""; route();
-    } }
     if (e.target.closest("#trnew")) {
       if (e.target.name === "to") { TR.to = e.target.value; TR.get = []; TR.msg = ""; route(); }
       const side = e.target.dataset.trside;
       if (side) { const n = e.target.value; TR[side] = e.target.checked ? [...TR[side], n] : TR[side].filter(x => x !== n); TR.msg = ""; route(); }
     }
   });
-  document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#tropen") && e.target.name === "pin") TR.pin = e.target.value; });
 
 
   // Moves: waiver claims and free agent pickups (feed/Moves.gs, commissioner approved 2026-12-14). Same PIN as the lineup form.
@@ -1708,7 +1689,147 @@
     if (t.dataset.mftype) MF.type = t.dataset.mftype; else MF.mine = !MF.mine;
     route();
   });
-  const MV = { team: "", pin: "", view: null, msg: "", err: false, busy: false, add: "", drop: "" };
+  const MV = { team: "", view: null, msg: "", err: false, busy: false, add: "", drop: "" };
+  // One tab-local owner session. The server still authenticates every read and write.
+  const ownerTabs = { lineup: LU, trades: TR, moves: MV };
+  const openActions = { lineup: "load", trades: "trade_load", moves: "moves_load" };
+  let owner = null, ownerTimer, loginError = "", selectedOwner = "", pendingPin = "";
+  const ownerWriting = () => Object.values(ownerTabs).some(s => s.busy && !s.reading);
+  function clearOwner(reason = "") {
+    clearTimeout(ownerTimer);
+    owner = null; pendingPin = ""; loginError = reason;
+    for (const s of Object.values(ownerTabs)) {
+      Object.assign(s, {team:"", busy:false, reading:false, err:false, msg:"", loaded:0});
+    }
+    Object.assign(LU, {data:null, picks:[], dirty:false});
+    Object.assign(TR, {view:null, give:[], get:[], to:"", sendingVeto:null});
+    Object.assign(MV, {view:null, add:"", drop:""});
+    route();
+  }
+  function expireOwner() {
+    if (!owner) return;
+    const left = owner.until - Date.now();
+    if (left <= 0 && !ownerWriting()) return clearOwner("Session ended. Sign in again.");
+    clearTimeout(ownerTimer);
+    ownerTimer = setTimeout(expireOwner, Math.max(1000, left));
+  }
+  function ownerBar(tab) {
+    const s = ownerTabs[tab];
+    if (owner && !owner.ready) return '<div class="ownerbar"><span role="status">Checking PIN and opening your team…</span><button type="button" data-owner-out>Cancel</button></div>';
+    if (owner) {
+      const loaded = s === LU ? LU.data : s.view;
+      return `<div class="ownerbar"><strong>${tname(team(owner.team) || {name:owner.team})}</strong>
+        <button type="button" data-refresh-owner="${tab}"${s.busy ? " disabled" : ""}>${s.reading ? "Loading…" : loaded ? "Refresh" : "Load"}</button>
+        <button type="button" data-owner-out${ownerWriting() ? " disabled" : ""}>Sign out</button></div>`;
+    }
+    const id = selectedOwner || myTeam();
+    return `<form id="owner-login" class="luform" data-tab="${tab}" autocomplete="off">
+      <p class="fine">One PIN opens Lineup, Trades and Moves in this tab for 30 minutes.</p>
+      <label>Team<select name="team" required><option value="">Choose your team</option>${D.teams.map(t =>
+        `<option value="${esc(t.id)}"${t.id === id ? " selected" : ""}>${tname(t)}</option>`).join("")}</select></label>
+      <label>PIN<input name="pin" type="password" inputmode="numeric" autocomplete="off" required></label>
+      <button type="submit">Sign in</button>
+      ${loginError ? `<p class="lumsg err" role="alert">${esc(loginError)}</p>` : ""}
+    </form>`;
+  }
+  async function loadOwnerTab(tab, session) {
+    const s = ownerTabs[tab];
+    if (!session || session !== owner || !s || s.busy) return;
+    const first = !session.ready;
+    s.busy = s.reading = true; s.err = false; s.msg = "";
+    if (first || location.hash === "#" + tab) route();
+    const start = performance.now(), revision = session.revision;
+    try {
+      const r = await ownerPost({action:openActions[tab], team:session.team, pin:session.pin}, true);
+      if (owner !== session) return;
+      console.info("FGBF open", tab, Math.round(performance.now()-start), "ms");
+      if (!r.ok) throw Error(r.error || "Could not open this tab.");
+      if (revision !== session.revision) throw Error("Rosters changed. Refresh this tab.");
+      if (s === LU) {
+        const picks = r.lineup.defaults.map((x,i) => r.lineup.changes[i] || x);
+        LU.data = r; LU.picks = picks; LU.dirty = false;
+      } else {
+        s.view = r.view;
+        if (s === TR) {
+          TR.give=[]; TR.get=[]; TR.to="";
+          if (Array.isArray(r.view.reviews)) {
+            const active = r.view.reviews.map(({mine, voted, ...trade}) => trade);
+            D.trades = active.concat((D.trades || []).filter(x => x.status !== "Under review"));
+          }
+        } else { MV.add=""; MV.drop=""; }
+      }
+      s.loaded = Date.now();
+      if (first) {
+        session.ready = true;
+        for (const state of Object.values(ownerTabs)) {
+          state.team = session.team;
+        }
+        expireOwner();
+        for (const key of Object.keys(ownerTabs)) if (key !== tab) loadOwnerTab(key, session);
+      }
+    } catch (err) {
+      if (session !== owner) return;
+      const auth = /PIN|Unknown team|set up/i.test(err.message);
+      if (first || (auth && !ownerWriting())) {
+        return clearOwner(auth ? err.message : "Could not open your team. Please sign in again.");
+      }
+      s.err = true; s.msg = "Could not refresh. Check your connection and try again.";
+      if (s === LU) { LU.data = null; LU.dirty = false; LU.picks = []; }
+      else s.view = null;
+    } finally {
+      if (session === owner) {
+        s.busy = s.reading = false;
+        if (first || location.hash === "#" + tab || location.hash === "#alerts") route();
+      }
+    }
+  }
+  function signInOwner(tab, id, pin) {
+    if (owner || !id || !pin || !ownerTabs[tab]) return;
+    pendingPin = ""; selectedOwner = id; loginError = "";
+    owner = {team:id, pin, ready:false, revision:0, until:Date.now()+1800000};
+    return loadOwnerTab(tab, owner);
+  }
+  function hasDraft(s) {
+    if (s === LU) return LU.dirty;
+    if (s === TR) return TR.give.length || TR.get.length;
+    return MV.add || MV.drop;
+  }
+  function revisitOwner() {
+    if (!owner?.ready || document.hidden) return;
+    expireOwner();
+    const tab = location.hash.slice(1), s = ownerTabs[tab];
+    if (!owner || !s || s.busy || s.err || Date.now()-s.loaded < 45000) return;
+    if (hasDraft(s)) return;
+    loadOwnerTab(tab, owner);
+  }
+  document.addEventListener("submit", e => {
+    if (e.target.id !== "owner-login") return;
+    e.preventDefault();
+    const f = new FormData(e.target);
+    signInOwner(e.target.dataset.tab, f.get("team"), f.get("pin"));
+  });
+  document.addEventListener("input", e => {
+    if (e.target.form?.id !== "owner-login") return;
+    if (e.target.name === "pin") pendingPin = e.target.value;
+    if (e.target.name === "team") {
+      selectedOwner = e.target.value; pendingPin = ""; e.target.form.elements.pin.value = "";
+    }
+  });
+  document.addEventListener("click", e => {
+    if (e.target.closest?.("[data-owner-out]") && !ownerWriting()) clearOwner();
+    const tab = e.target.closest?.("[data-refresh-owner]")?.dataset.refreshOwner;
+    if (tab && owner?.ready) {
+      expireOwner();
+      if (owner && (!hasDraft(ownerTabs[tab]) || confirm("Refresh and discard your unsaved changes?"))) {
+        loadOwnerTab(tab, owner);
+      }
+    }
+  });
+  window.addEventListener("hashchange", () => { pendingPin = ""; revisitOwner(); });
+  document.addEventListener("visibilitychange", revisitOwner);
+  // Check expiry again after a suspended browser restores this page.
+  window.addEventListener("pageshow", revisitOwner);
+
   const mvOpt = (x, dis) => `<option value="${esc(x.name)}"${x.name === MV.add ? " selected" : ""}${dis ? " disabled" : ""}>${esc(x.name)}${x.role ? " · " + esc(x.role) : ""}${x.avg ? " · " + esc(x.avg) : ""}${x.pro ? " · " + esc(x.pro) : ""}${dis ? " (on waivers)" : ""}</option>`;
   const mvStatus = s => `<span class="trs ${s === "Won" ? "approved" : s === "Lost" ? "vetoed" : ""}">${esc(s)}</span>`;
   // Summary card at the top of Moves (2026-12-14 review): state, when claims clear, my waiver spot, the roster rules, two
@@ -1734,7 +1855,7 @@
       : fact("Waivers open", "Mon 12:00 AM ET, once the week is Final");
     const go = kind === "claims" ? "Submit claim" : kind === "fa" ? "Add a free agent" : "";
     return `<div class="wvcard ${S[0]}"><p class="wvstate"><span class="wvdot" aria-hidden="true"></span>${S[1]}</p>
-      <dl class="wvfacts">${when}${fact(t ? "Your priority" : "Priority", spot ? `#${esc(spot)}` : `<span class="mute">Open with your PIN</span>`)}${fact("AM players", "Max 1")}${fact("Roster size", "6 (4 + 2 bench)")}</dl>
+      <dl class="wvfacts">${when}${fact(t ? "Your priority" : "Priority", spot ? `#${esc(spot)}` : `<span class="mute">Sign in to check</span>`)}${fact("AM players", "Max 1")}${fact("Roster size", "6 (4 + 2 bench)")}</dl>
       <div class="wvbtns">${go ? `<button type="button" class="wvgo" data-mvgo>${go}</button>` : ""}<button type="button" class="wvmore" data-mvrules aria-expanded="${!!MV.rules}" aria-controls="wvrules">${MV.rules ? "Hide full rules" : "View full rules"}</button></div>
       <div id="wvrules"${MV.rules ? "" : " hidden"}>${RULES}</div></div>`;
   }
@@ -1742,25 +1863,18 @@
     if (!e.target.closest) return;
     if (e.target.closest("[data-mvrules]")) { MV.rules = !MV.rules; route(); return; }
     if (e.target.closest("[data-mvgo]")) {
-      const el = MV.view ? document.querySelector("#mvnew select[name=add]") : document.querySelector("#mvopen " + (MV.team ? "input[name=pin]" : "select[name=team]"));
+      const el = MV.view ? document.querySelector("#mvnew select[name=add]") : document.querySelector("#owner-login select, [data-refresh-owner]");
       const box = (el && el.closest("form")) || el;
       if (box) { box.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => el.focus({ preventScroll: true }), 350); }
     }
   });
   function movesView() {
     $("#picker").innerHTML = "";
-    let h = `<section class="lineup" aria-labelledby="mvh"><div class="mhead"><h2 id="mvh">Waiver claims &amp; pickups</h2><span class="sub">with your lineup PIN</span></div>`;
+    let h = `<section class="lineup" aria-labelledby="mvh"><div class="mhead"><h2 id="mvh">Waiver claims &amp; pickups</h2></div>`;
     h += waiverCard();
     h += waiverStrip();
     if (!C.lineupUrl) return h + `<p class="empty">Moves aren't switched on yet.</p>${movesFeed()}</section>`;
-    if (!MV.team && !MV.view) MV.team = LU.team || TR.team || myTeam();
-    if (!MV.pin) MV.pin = (LU.pin && MV.team === LU.team && LU.pin) || (TR.pin && MV.team === TR.team && TR.pin) || "";
-    const opts = D.teams.map(t => `<option value="${esc(t.id)}"${t.id === MV.team ? " selected" : ""}>${tname(t)}</option>`).join("");
-    h += `<form id="mvopen" class="luform" autocomplete="off">
-        <label>Team <select name="team" required><option value="">Choose your team</option>${opts}</select></label>
-        <label>PIN <input name="pin" type="password" inputmode="numeric" autocomplete="off" required value="${esc(MV.pin)}"></label>
-        <button type="submit"${MV.busy ? " disabled" : ""}>${MV.view ? "Reload" : "Open my moves"}</button>
-      </form>`;
+    h += `${ownerBar("moves")}`;
     const v = MV.view;
     if (v) {
       const p = v.phase || {}, roster = v.roster || [], avail = v.available || [];
@@ -1792,8 +1906,8 @@
   }
   // Only the original request may write. A lost response is never retried.
   async function submitPickup(body) {
-    if (MV.busy) return;
-    const team=MV.team, pin=MV.pin, requestId=crypto.randomUUID();
+    if (MV.busy || !owner?.ready) return;
+    const pickupSession=owner, team=MV.team, pin=owner.pin, requestId=crypto.randomUUID();
     const started=performance.now();
     MV.busy=true; MV.err=false; MV.msg="Confirming pickup…"; route();
     let confirmed=false, finished=false, pollTimer, checking=false, resolveReceipt;
@@ -1813,9 +1927,10 @@
       if (r.ok) {
         if (!confirmed) {
           confirmed=true;
+          owner.revision++;
           try { localStorage.setItem("fgbf-change", String(Date.now())); } catch (_) {}
           if (typeof LU !== "undefined" && LU.team===team) {
-            LU.data=null; LU.picks=[]; LU.msg="Roster changed. Open your lineup again."; LU.err=false;
+            LU.data=null; LU.dirty=false; LU.picks=[]; LU.msg="Roster changed. Open your lineup again."; LU.err=false;
           }
           if (typeof TR !== "undefined" && (TR.team===team || TR.to===team)) {
             TR.view=null; TR.give=[]; TR.get=[];
@@ -1853,7 +1968,7 @@
       const r=await Promise.race([write,receipt]);
       // A receipt can beat the optional Discord/private workbook results.
       if (r.ok && !r.view) write.then(late=>{
-        if (late.ok && late.msg && MV.team===team && MV.msg===r.msg && !MV.busy) {
+        if (owner===pickupSession && late.ok && late.msg && MV.team===team && MV.msg===r.msg && !MV.busy) {
           MV.msg=late.msg; if (late.view) MV.view=late.view; route();
         }
       }).catch(()=>{});
@@ -1872,11 +1987,11 @@
     }
   }
   async function movesCall(body) {
-    if (MV.busy) return;
+    if (MV.busy || !owner?.ready) return;
     if (body.action === "moves_add") return submitPickup(body);
-    MV.busy = true; MV.msg = body.action === "moves_load" ? "Opening…" : "Sending…"; MV.err = false; route();
+    MV.busy = true; MV.msg = "Sending…"; MV.err = false; route();
     try {
-      const r = await ownerPost({ ...body, team: MV.team, pin: MV.pin }, body.action === "moves_load");
+      const r = await ownerPost({ ...body, team: MV.team, pin: owner.pin }, false);
       if (r.ok && !r.view) { MV.err = true; MV.msg = "Moves aren't available yet. Try again later."; }
       else {
         if (r.view) MV.view = r.view;
@@ -1884,12 +1999,10 @@
         MV.err = !r.ok; MV.msg = r.ok ? r.msg || "" : r.error || "Couldn't reach the moves service.";
         if (r.ok && body.action === "moves_add") try { pull(true); } catch (x) {}
       }
-    } catch (e) { MV.err = true; MV.msg = body.action === "moves_load" ? "Could not open. Try again." : unknownWrite; }
+    } catch (e) { MV.err = true; MV.msg = unknownWrite; }
     MV.busy = false; route();
   }
   document.addEventListener("submit", e => {
-    if (e.target.id === "mvopen") { e.preventDefault(); if (MV.busy) return; const f = new FormData(e.target);
-      MV.team = f.get("team"); MV.pin = f.get("pin"); MV.view = null; MV.add = ""; MV.drop = ""; movesCall({ action: "moves_load" }); }
     if (e.target.id === "mvnew") { e.preventDefault(); if (!MV.view) return;
       if (MV.view.phase.kind === "fa") movesCall({ action: "moves_add", add: MV.add, drop: MV.drop });
       else movesCall({ action: "moves_claim", add: MV.add, drop: MV.drop }); }
@@ -1908,14 +2021,10 @@
   });
   document.addEventListener("change", e => {
     if (!e.target.closest) return;
-    if (e.target.closest("#mvopen")) { if (e.target.name === "pin") MV.pin = e.target.value; if (e.target.name === "team") {
-      MV.team = e.target.value; MV.pin=""; MV.msg=""; MV.view=null; MV.add=""; MV.drop=""; route();
-    } }
     if (e.target.dataset && e.target.dataset.mvdrop && e.target.value && !MV.busy) { const id = e.target.dataset.mvdrop, drop = e.target.value;
       movesCall({ action: "moves_setdrop", id, drop }); }
     if (e.target.closest("#mvnew") && !MV.busy) { if (e.target.name === "add") MV.add = e.target.value; if (e.target.name === "drop") MV.drop = e.target.value; MV.msg = ""; route(); }
   });
-  document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#mvopen") && e.target.name === "pin") MV.pin = e.target.value; });
 
   // Home: a landing page for any owner. "My team" is remembered on this device only (localStorage).
   const MYKEY = "fgbf-myteam";
@@ -2013,7 +2122,7 @@
     // Trades
     if (TR.view && TR.team === me) (TR.view.offers || []).filter(x => x.to === me && !x.saving).forEach(x =>
       add("tro:" + x.id, "trade", true, `${tn(x.from)} offers ${list(x.give)} for your ${list(x.get)}.`, "#trades"));
-    else { const n = tradeCount(); if (n) add("trin:" + n, "trade", true, `${n} trade offer${n > 1 ? "s are" : " is"} waiting for you. Open Trades with your PIN to answer.`, "#trades"); }
+    else { const n = tradeCount(); if (n) add("trin:" + n, "trade", true, `${n} trade offer${n > 1 ? "s are" : " is"} waiting for you. Open Trades to answer.`, "#trades"); }
     (D.trades || []).forEach(x => {
       const mine = x.from === me || x.to === me, other = x.from === me ? x.to : x.from;
       if (mine) {
@@ -2052,7 +2161,7 @@
     const items = alertItems(), r = readSet();
     const CATS = [["trade", "Trades"], ["waiver", "Waivers & pickups"], ["lineup", "Lineup"]];
     let h = `<section aria-labelledby="alh"><div class="mhead"><h2 id="alh">Alerts</h2><span class="sub">${tname(team(me))}</span></div>
-      <p class="fine top">Kept on this phone only, from league data and anything you opened with your PIN here. No notifications are sent. Open Trades or Moves with your PIN to see every offer and claim.</p>`;
+      <p class="fine top">Kept on this phone only, from league data and anything you opened with your PIN here. No notifications are sent. Sign in once on Lineup, Trades or Moves to see your offers and claims.</p>`;
     CATS.forEach(([c, label]) => { const xs = items.filter(x => x.cat === c).sort((a, b) => b.urgent - a.urgent);
       h += `<h3 class="pm">${label}</h3>` + (xs.length ? `<ul class="alist">${xs.map(x => `<li class="${x.urgent ? "urg" : ""}${r.includes(x.key) ? "" : " new"}"><a href="${x.href}">${r.includes(x.key) ? "" : `<span class="rdot" aria-label="new"></span>`}<span>${x.html}</span><span class="go" aria-hidden="true">›</span></a></li>`).join("")}</ul>` : `<p class="empty">Nothing right now.</p>`); });
     markRead(items.map(x => x.key));
@@ -2133,7 +2242,7 @@
     return (D.trades || []).filter(x => x.status === "Under review" && (!x.ends || Date.parse(x.ends) > Date.now())).map(x => {
       const mine = me && [x.from, x.to].includes(me);
       const voted = TR.view && TR.team === me && (TR.view.reviews || []).some(r => r.id === x.id && r.voted);
-      const action = mine ? "Your trade" : voted ? "Veto recorded" : tab === "trades" ? "Vote with your PIN below" : "Review & vote →";
+      const action = mine ? "Your trade" : voted ? "Veto recorded" : tab === "trades" ? (TR.view ? "Vote below" : "Vote with your PIN below") : "Review & vote →";
       const tag = tab === "trades" ? "div" : 'a href="#trades"';
       return `<${tag} class="league-review" data-review-id="${esc(x.id)}"><span><strong>TRADE UNDER REVIEW · ${esc(x.id)}</strong>
         <b>${name(x.from)} sends ${playerList(x.give)} · ${name(x.to)} sends ${playerList(x.get)}</b>
@@ -2153,6 +2262,8 @@
     sideView();
     bellRender();
     $("#view").innerHTML = tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    const pinInput = document.querySelector("#owner-login input");
+    if (pinInput && pendingPin) pinInput.value = pendingPin;
     if ((tab === "lineup" && LU.busy) || (tab === "trades" && TR.busy) || (tab === "moves" && MV.busy)) {
       document.querySelectorAll("#view form input, #view form select, #view form button").forEach(el => { el.disabled = true; });
     }
@@ -2287,12 +2398,13 @@
         return l && [...l.starters,...(l.bench||[])].map(x=>canonName(x.player).toLowerCase()).sort().join("|");
       };
       const changed=id=>id && rosterKey(D,id)!==rosterKey(d,id);
+      if (owner?.ready && d.teams.some(t=>changed(t.id))) owner.revision++;
       if (TR.view && !TR.busy && d.teams.some(t=>changed(t.id))) {
         TR.view = null; TR.give = []; TR.get = []; TR.err = false;
         TR.msg = "Rosters changed. Open Trades again for current players.";
       }
       if (LU.data && changed(LU.team) && !LU.busy) {
-        LU.data=null; LU.picks=[]; LU.err=false; LU.msg="Roster changed. Open your lineup again.";
+        LU.data=null; LU.dirty=false; LU.picks=[]; LU.err=false; LU.msg="Roster changed. Open your lineup again.";
       }
       if (MV.view && !MV.busy && d.teams.some(t=>changed(t.id))) {
         MV.view=null; MV.add=""; MV.drop=""; MV.err=false;

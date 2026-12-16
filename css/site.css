@@ -204,6 +204,10 @@ table.maps.ser { margin-top: .25rem; }
 .gold{color:var(--prov);font-weight:600}
 
 /* Owner lineup form */
+.ownerbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.ownerbar strong,.ownerbar span{flex:1 1 100px;overflow-wrap:anywhere}
+.ownerbar button{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+.ownerbar button:focus-visible{outline:2px solid var(--fin);outline-offset:2px}
 .luform,.lupicks{display:grid;gap:12px;margin-top:12px}
 .luform label{display:grid;gap:4px;font:600 13px Inter,sans-serif;color:var(--mute)}
 .luform select,.luform input,.luslot select{font:500 16px Inter,sans-serif;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
