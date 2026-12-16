@@ -33,7 +33,14 @@ var STATS_GF_PTS = [93, 98, 103]; // CO, CT, CY
 var STATS_MAX_COLS = 160;
 
 // Points column of map block k. Blocks 0–14 are the original layout; 15+ sit to the right of the grand-final area.
-function statsPts_(k) { return k < STATS_MAIN_BLOCKS ? STATS_MAIN_FIRST_PTS + 5 * k : STATS_OV_FIRST_PTS + 5 * (k - STATS_MAIN_BLOCKS); }
+function statsPts_(k, lay) {
+  if (lay && lay.bo7Ordered && k === 15) return 88; // CJ, the second block of series 8
+  return k < STATS_MAIN_BLOCKS ? STATS_MAIN_FIRST_PTS + 5 * k : STATS_OV_FIRST_PTS + 5 * (k - STATS_MAIN_BLOCKS);
+}
+function statsGfPts_(lay) { return lay && lay.bo7Ordered ? [98, 103, 108] : STATS_GF_PTS; }
+function statsBo7Ordered_(vals) {
+  return /BEST OF 7.*GRAND FINAL/i.test(String((vals[24] || [])[94] || '')); // title moved CL → CQ
+}
 
 // Corrections to an already-Final period: a filled K/D/third-stat cell whose value Breaking Point has since changed.
 function statsAlertChanges_(r) {
@@ -62,11 +69,12 @@ function refreshStats() {
     // A number Breaking Point changed after the week went Final: tell Discord (no ping). The sheet already took the new number.
     try { statsAlertChanges_(r); } catch (e) { console.error('change alert: ' + e); }
     // average2.0 (AverageFill.gs): add series columns + per-player formulas for series that have started.
-    try { if (typeof averageFill_ === 'function') averageFill_(false, r); } catch (e) { console.error('average2.0: ' + e); }
+    var avgWrites = 0;
+    try { if (typeof averageFill_ === 'function') { var avg = averageFill_(false, r); avgWrites = avg.writes.length + avg.colors.length; } } catch (e) { console.error('average2.0: ' + e); }
     // Weekly audit (Audit.gs): Final + handoff once a period's window has ended.
     try { if (typeof auditPeriods_ === 'function') auditPeriods_(r, false); } catch (e) { console.error('audit: ' + e); }
     // New scores in the sheet → rebuild the site feed now (Code.gs), so the next visitor gets them instantly.
-    try { if (r.writes.length && typeof warmFeed_ === 'function') warmFeed_(); } catch (e) { console.error('feed warm: ' + e); }
+    try { if ((r.writes.length || avgWrites) && typeof warmFeed_ === 'function') warmFeed_(); } catch (e) { console.error('feed warm: ' + e); }
     return r.writes.length; } finally { guard.releaseLock(); }
 }
 function setupStats() {
@@ -107,7 +115,7 @@ function runStats_(dryRun) {
       if (st) states.push(st); else out.issues.push(pid + ': match ' + m.id + ' page unreachable (kept as is)');
     });
     out.states[pid] = states; out.matches[pid] = byPeriod[pid];
-    if (!dryRun) { try { statsDividers_(sh); } catch (e) { console.error('dividers: ' + e); } }
+    if (!dryRun) { try { statsDividers_(sh, lay); } catch (e) { console.error('dividers: ' + e); } }
     statsFillTab_(pid, lay, states, logoRows, out);
     statsStrayLogos_(pid, lay, out);
     if (!dryRun) statsApply_(sh, out.writes.filter(function (w) { return w.tab === pid; }));
@@ -119,15 +127,17 @@ function runStats_(dryRun) {
 
 // Bold orange line after every series (right edge of the series' second map block: columns R, AB, AL, AV, BF, BP, BZ) down
 // the team blocks, so it is obvious where one matchup ends. Drawn once per tab (Script property dividers:<tab>).
-function statsDividers_(sh) {
-  var props = PropertiesService.getScriptProperties(), key = 'dividers12:' + sh.getName();
+function statsDividers_(sh, lay) {
+  var props = PropertiesService.getScriptProperties(), key = 'dividersBo7v2:' + sh.getName() + ':' + !!lay.bo7Ordered;
   if (props.getProperty(key)) return;
   var last = Math.min(377, sh.getMaxRows());
   for (var k = 0; k < STATS_MAX_SERIES; k++) {
-    var dc = statsPts_(2 * k + 1);
+    var dc = statsPts_(2 * k + 1, lay);
     if (dc > sh.getMaxColumns()) break;
     sh.getRange(26, dc, last - 25, 1).setBorder(null, null, null, true, null, null, '#ff991a', SpreadsheetApp.BorderStyle.SOLID_THICK);
   }
+  var end = statsGfPts_(lay)[2];
+  if (end <= sh.getMaxColumns()) sh.getRange(26, end, last - 25, 1).setBorder(null, null, null, true, null, null, '#ff991a', SpreadsheetApp.BorderStyle.SOLID_THICK);
   props.setProperty(key, '1');
 }
 
@@ -149,7 +159,7 @@ function statsLayout_(sh) {
     }
     cur.sections[mode] = { header: r + 1, players: players };
   }
-  return { vals: vals, forms: forms, teams: teams, nc: nc };
+  return { vals: vals, forms: forms, teams: teams, nc: nc, bo7Ordered: statsBo7Ordered_(vals) };
 }
 
 function statsKey_(name) {
@@ -167,7 +177,7 @@ function statsLogoRows_(ss) {
 }
 
 function statsFillTab_(pid, lay, states, logoRows, out) {
-  var seriesNo = {};   // team index → series count so far (date order)
+  var seriesNo = {}, matchNo = {}, grandFinalSeen = {};   // team index → series count so far (date order)
   states.forEach(function (st) {
     var names = {}; names[st.team_1_id] = st.team1 || {}; names[st.team_2_id] = st.team2 || {};
     // Which team block belongs to each Breaking Point team: most of its players' names are in that block.
@@ -187,10 +197,13 @@ function statsFillTab_(pid, lay, states, logoRows, out) {
       var ti = blockOf[tid]; if (ti == null) return;
       var team = lay.teams[ti], opp = names[tid === st.team_1_id ? st.team_2_id : st.team_1_id] || {};
       var s = bo7 ? null : (seriesNo[ti] = (seriesNo[ti] == null ? 0 : seriesNo[ti] + 1));
+      if (bo7 && grandFinalSeen[ti]) { out.issues.push(pid + ': multiple BO7 series for team block ' + ti + '; match ' + st.id + ' requires another BO7 block'); return; }
+      if (bo7) grandFinalSeen[ti] = true;
+      var chronological = matchNo[ti] = (matchNo[ti] == null ? 0 : matchNo[ti] + 1);
       // Series result per team block (average2.0 Win/Loss columns read this). Only finished series with a winner.
-      if (!bo7 && s < STATS_MAX_SERIES && String(st.status || '').toLowerCase() === 'complete' && st.winner_id != null) {
+      if ((bo7 || s < STATS_MAX_SERIES) && /^(complete|completed)$/.test(String(st.status || '').toLowerCase()) && st.winner_id != null) {
         out.results = out.results || {};
-        (out.results[pid] = out.results[pid] || []).push({ team: ti, series: s, won: String(st.winner_id) === String(tid), match: st.id });
+        (out.results[pid] = out.results[pid] || []).push({ team: ti, series: chronological, won: String(st.winner_id) === String(tid), match: st.id });
       }
       if (!bo7 && s >= STATS_MAX_SERIES) { out.issues.push(pid + ': ' + (names[tid].name || tid) + ' has more than ' + STATS_MAX_SERIES + ' series; match ' + st.id + ' NOT FILLED - needs more map blocks'); return; }
       var occ = {};
@@ -198,7 +211,7 @@ function statsFillTab_(pid, lay, states, logoRows, out) {
         var mode = STATS_MODES[g.mode_id]; if (!mode) return;
         var j = occ[mode] = (occ[mode] == null ? 0 : occ[mode] + 1);
         var sec = team.sections[mode]; if (!sec) return;
-        var pts = bo7 ? STATS_GF_PTS[j] : statsPts_(2 * s + j);
+        var pts = bo7 ? statsGfPts_(lay)[j] : statsPts_(2 * s + j, lay);
         if (!pts || (!bo7 && j > 1) || pts > lay.nc) { out.issues.push(pid + ': NO COLUMN for ' + mode + ' map ' + g.game_num + ' of match ' + st.id + (pts > lay.nc ? ' (tab has no map block ' + (2 * s + j) + ' yet - add the extra blocks)' : '') + ' - not filled'); return; }
         var stats = (g.player_stats || []).filter(function (p) { return !p.deleted_at && p.team_id === tid; });
         var all = (g.player_stats || []).filter(function (p) { return !p.deleted_at; });
@@ -230,7 +243,7 @@ function statsFillTab_(pid, lay, states, logoRows, out) {
       if (!bo7 && done) Object.keys(team.sections).forEach(function (mode) {
         var sec = team.sections[mode];
         for (var jj = (occ[mode] == null ? 0 : occ[mode] + 1); jj <= 1; jj++) {
-          var pc = statsPts_(2 * s + jj);
+          var pc = statsPts_(2 * s + jj, lay);
           var cells = [];
           sec.players.forEach(function (x) {
             [pc - 3, pc - 2, pc - 1].forEach(function (c) { cells.push([x.row, c]); });
@@ -257,7 +270,7 @@ function statsStrayLogos_(pid, lay, out) {
     Object.keys(team.sections).forEach(function (mode) {
       var sec = team.sections[mode];
       for (var k = 0; k < STATS_BLOCKS_MAX; k++) {
-        var pts = statsPts_(k);
+        var pts = statsPts_(k, lay);
         if (pts > lay.nc) break;
         var f = lay.forms[sec.header - 1][pts - 2];
         if (!f || !/Season Setup'!\$?B\$?\d+/.test(f)) continue;
@@ -309,4 +322,121 @@ function writeStatsReport_(r) {
 function a1_(row, col) {
   var s = ''; for (var c = col; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + (c - 1) % 26) + s;
   return s + row;
+}
+
+// Commissioner-requested one-time Kickoff repair. Move the existing second KOI/Paris
+// BO5 block, not its raw numbers. Sheets moves the dependent formula references with
+// the columns. No scoring inputs, published result, lineup, or trigger is edited here.
+function previewKickoffBo7Repair() { return kickoffBo7Repair_(true); }
+function repairKickoffBo7() { return kickoffBo7Repair_(false); }
+function kickoffBo7Repair_(dryRun) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) throw new Error('Stats are running; retry after they finish.');
+  try {
+    var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+    var sh = ss.getSheetByName('min1.1');
+    if (!sh || sh.getSheetId() !== 2095002696) throw new Error('Unexpected Kickoff sheet; no repair performed.');
+    var lay = statsLayout_(sh);
+    var oldLayout = !lay.bo7Ordered && /BEST OF 7.*GRAND FINAL/i.test(String(lay.vals[24][89]));
+    if (!oldLayout && !lay.bo7Ordered) throw new Error('Unrecognized BO7 layout; no repair performed.');
+    var stats = runStats_(true), matches = stats.states['min1.1'] || [];
+    var final = matches.filter(function (m) { return String(m.id) === '358270' && Number(m.best_of) === 7; })[0];
+    var semi = matches.filter(function (m) { return String(m.id) === '358269'; })[0];
+    if (!final || !semi || final.winner_id == null || semi.winner_id == null ||
+        stats.issues.some(function (v) { return v.indexOf('min1.1:') === 0; }) ||
+        stats.writes.some(function (w) { return w.tab === 'min1.1'; })) {
+      throw new Error('Kickoff source verification failed or stats updates are pending. Run previewStats and resolve those first.');
+    }
+    // The reserved CF:CJ map block was excluded from every aggregate on the old layout.
+    // Refuse to hide it if somebody has placed any map inputs or other non-template data in it.
+    if (oldLayout) {
+      for (var r = 0; r < lay.vals.length; r++) for (var c = 83; c < 88; c++) {
+        var v = lay.vals[r][c], f = lay.forms[r][c];
+        if (!f && v !== '' && v != null && v !== '↓') throw new Error('CF:CJ has live data at ' + a1_(r+1,c+1) + '; no columns moved.');
+      }
+      // Ensure the exact known overflow map counts and aggregate references still exist.
+      if (Number(lay.vals[114][109]) !== 1 || Number(lay.vals[121][109]) !== 10 ||
+          !/\bDF115\b/.test(lay.forms[115][2]) ||
+          !/\bDC116\b/.test(lay.forms[115][3])) throw new Error('Unexpected Paris layout; no columns moved.');
+    }
+    if (dryRun) {
+      Logger.log('Verified BP matches 358269 and 358270. ' + (oldLayout ? 'Move DB:DF before CF; hide unused CK:CO; rebuild final series.' : 'Layout already ordered; rebuild final series if needed.'));
+      var preview = averageFill_(true, stats); logAverage_(preview);
+      if (preview.issues.length) throw new Error('Average preview has issues; inspect execution log before repair.');
+      return { ordered: lay.bo7Ordered, pendingAverageWrites: preview.writes.length };
+    }
+    if (oldLayout) {
+      var snapshot = function () {
+        // Name/official score cells, all named players, rather than formatted logos.
+        return sh.getRange(2, 1, 22, 12).getValues().map(function (row) {
+          return [1,4,7,10].map(function (i) { return [String(row[i] || ''), typeof row[i+1] === 'number' ? row[i+1] : String(row[i+1] || '')]; });
+        });
+      };
+      var before = snapshot();
+      sh.moveColumns(sh.getRange('DB:DF'), 84); // old overflow slot → CF:CJ, before the BO7
+      SpreadsheetApp.flush();
+      var after = snapshot(), moved = statsLayout_(sh);
+      var unchanged = before.every(function (row,i) { return row.every(function (cell,j) {
+        var other = after[i][j];
+        return cell[0] === other[0] && (typeof cell[1] === 'number' && typeof other[1] === 'number' ?
+          Math.abs(cell[1] - other[1]) < 1e-8 : cell[1] === other[1]);
+      }); });
+      if (!unchanged || !moved.bo7Ordered || !/\bCJ115\b/.test(moved.forms[115][2])) {
+        sh.moveColumns(sh.getRange('CF:CJ'), 111); // restore the original column order
+        SpreadsheetApp.flush();
+        throw new Error('Layout/score verification failed; original column order restored. No average edits made.');
+      }
+      lay = moved;
+      // The old empty map template shifted to CK:CO. Keep it intact, but out of view.
+      sh.hideColumns(89, 5);
+    }
+    statsDividers_(sh, lay);
+    // Check the moved layout against the already fetched BP match states (no second network crawl).
+    // Queue hypothetical corrections only: no raw stats are written.
+    var check = {writes: [], issues: []};
+    statsFillTab_('min1.1', lay, matches, statsLogoRows_(ss), check);
+    statsStrayLogos_('min1.1', lay, check);
+    if (check.issues.length || check.writes.length) throw new Error('Post-move verification requires attention; average sheet not changed.');
+
+    var planned = averageFill_(true, stats); logAverage_(planned);
+    if (planned.issues.length) throw new Error('Average preview has issues; no average edits made.');
+    var result = averageFill_(false, stats);
+    logAverage_(result);
+    if (result.issues.length) throw new Error('Average update reported issues; review execution log.');
+    verifyKickoffBo7Averages_(ss, statsLayout_(sh));
+    if (typeof warmFeed_ === 'function' && !warmFeed_()) throw new Error('Sheet repaired and verified; public feed refresh failed. Retry warmFeed_.');
+    Logger.log('Kickoff BO7 repair complete. Official period scores unchanged; series averages and public feed refreshed.');
+    return result.writes.length;
+  } finally { lock.releaseLock(); }
+}
+
+// Check all eight player's series totals against their map points and actual rounds,
+// as well as the expected 6/9 series counts. The official weekly score is a different aggregation.
+function verifyKickoffBo7Averages_(ss, lay) {
+  var av = ss.getSheetByName('average2.0'), pts = statsGfPts_(lay);
+  function mode(header, row, pcs, weighted) {
+    var n = 0, total = 0;
+    pcs.forEach(function (c) {
+      var count = Number(lay.vals[header - 1][c - 1]) || 0;
+      if (!count) return;
+      var score = lay.vals[row - 1][c - 1];
+      if (typeof score !== 'number') throw new Error('Missing BO7 points at ' + a1_(row,c));
+      n += count; total += score * (weighted ? count : 1);
+    });
+    if (!n) throw new Error('No BO7 maps in mode on row ' + header);
+    return total / n;
+  }
+  [[27,3,6],[115,39,9]].forEach(function (g) {
+    var actual = av.getRange(g[1],13,4,g[2]).getValues();
+    for (var i = 0; i < 4; i++) {
+      var h = g[0], r = h+i+1;
+      var expected = mode(h,r,pts.slice(0,2),false)+mode(h+7,r+7,pts,true)+mode(h+14,r+14,pts.slice(0,2),false);
+      var v = actual[i][g[2]-1];
+      if (actual[i].filter(function (x) { return typeof x === 'number'; }).length !== g[2] ||
+          typeof v !== 'number' || Math.abs(v-expected) > 1e-8) {
+        throw new Error('Grand final series failed verification on average2.0 row ' + (g[1]+i));
+      }
+      Logger.log(lay.vals[r-1][1] + ': final series ' + v + ' · ' + g[2] + ' series');
+    }
+  });
 }
