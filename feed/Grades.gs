@@ -26,9 +26,41 @@ var GRADE_VERSION = 1;
 var GRADE_W = { bench: 0.5, missed: 3, moveDiv: 4, moveCap: 10 };
 var GRADE_LETTERS = [[97, 'A+'], [93, 'A'], [90, 'A−'], [87, 'B+'], [83, 'B'], [80, 'B−'], [77, 'C+'], [73, 'C'], [70, 'C−'], [60, 'D'], [-1, 'F']];
 
+// Keep these separate from frozen grades and their per-property size limit.
+function saveMatchup_(props, pid, archive) {
+  if (!archive.teams) return;
+  try { props.setProperty('matchup:' + pid, JSON.stringify(archive)); }
+  catch (e) { console.error('matchup archive ' + pid + ': ' + e); }
+}
+
+function finalLineups_(starters, rosters, totals, reliable, uncertain) {
+  var teams = {};
+  function player(n) {
+    var value = totals[statsKey_(n)];
+    return {player:n, score:typeof value === 'number' && isFinite(value) ? value : null};
+  }
+  Object.keys(OWNER_NAMES).forEach(function(id) {
+    var owner = OWNER_NAMES[id].toLowerCase(), st = starters[owner] || [], ro = rosters[owner] || [];
+    var keys = st.map(statsKey_), rosterKeys = ro.map(statsKey_);
+    if (keys.length !== 4 || new Set(keys).size !== 4) return;
+    var verified = reliable && !(uncertain && uncertain[owner]) && ro.length === 6 && new Set(rosterKeys).size === 6 &&
+      keys.every(function(k){ return rosterKeys.indexOf(k) >= 0; });
+    teams[id] = {starters:st.map(player), bench:verified ?
+      ro.filter(function(n){return keys.indexOf(statsKey_(n)) < 0;}).map(player) : null};
+  });
+  return teams;
+}
+
 // Audit.gs hook: grade a week right after it is marked Final (before the handoff repoints Lineup Center).
 function gradeAfterFinal_(ss, pid) {
-  try { var g = gradeWeek_(ss, pid, false); if (g) PropertiesService.getScriptProperties().setProperty('grades:' + pid, JSON.stringify(g)); }
+  try {
+    var props = PropertiesService.getScriptProperties(), archive = {};
+    var g = gradeWeek_(ss, pid, false, archive);
+    if (g) {
+      saveMatchup_(props, pid, archive);
+      props.setProperty('grades:' + pid, JSON.stringify(g));
+    }
+  }
   catch (e) { console.error('grades ' + pid + ': ' + e); }
 }
 
@@ -69,6 +101,23 @@ function gradesFeed_(ss, standings) {
     catch (e) { console.error('grades backfill ' + missing + ': ' + e); }
   }
   weeks.sort(function (a, b) { return (a.week || 0) - (b.week || 0); });
+  // Backfill one older final per feed build without replacing its manager grades.
+  var attempted = false;
+  weeks.forEach(function(g) {
+    if (!finals[g.periodId]) return;
+    var key = 'matchup:' + g.periodId;
+    try {
+      if (all[key]) g.matchup = JSON.parse(all[key]);
+      else if (!attempted) {
+        attempted = true;
+        var archive = {};
+        if (gradeWeek_(ss, g.periodId, true, archive) && archive.teams) {
+          saveMatchup_(props, g.periodId, archive);
+          g.matchup = archive;
+        }
+      }
+    } catch (e) { console.error('matchup backfill ' + g.periodId + ': ' + e); }
+  });
   var sum = {};
   weeks.forEach(function (g) { g.teams.forEach(function (t) {
     var s = sum[t.teamId] || (sum[t.teamId] = { teamId: t.teamId, total: 0, n: 0, left: 0 });
@@ -85,7 +134,7 @@ function gradesFeed_(ss, standings) {
 function gradeLetter_(s) { for (var i = 0; i < GRADE_LETTERS.length; i++) if (s >= GRADE_LETTERS[i][0]) return GRADE_LETTERS[i][1]; return 'F'; }
 
 // One week. rebuild=true: undo roster moves made after the week went Final. Returns null unless the week is Final.
-function gradeWeek_(ss, pid, rebuild) {
+function gradeWeek_(ss, pid, rebuild, archive) {
   var sh = ss.getSheetByName(pid); if (!sh) return null;
   var num = function (v) { var t = String(v == null ? '' : v).replace(/[^0-9.\-]/g, ''); var n = Number(t); return t === '' || !isFinite(n) ? null : n; };
   var r2 = function (n) { return Math.round(n * 100) / 100; };
@@ -111,14 +160,16 @@ function gradeWeek_(ss, pid, rebuild) {
   var finalAt = props.getProperty('finalDone:' + pid); finalAt = finalAt ? new Date(finalAt) : (w ? w.to : new Date());
 
   var moves = gradeMoves_(ss);
-  var rosters = lineupRosters_(ss);
+  var rosters = lineupRosters_(ss), uncertain = {};
   if (rebuild) {
+    moves.forEach(function(m) { if (!m.at) uncertain[m.owner] = true; });
     // Undo, newest first, every move made after Final: put the dropped / given players back.
     moves.filter(function (m) { return m.at && m.at > finalAt; }).sort(function (a, b) { return b.at - a.at; }).forEach(function (m) {
       var ro = rosters[m.owner]; if (!ro) return;
       if (!m.add.length) { m.drop.forEach(function (d) { ro.push(d); }); return; }   // a drop with no add: put the player back
       m.add.forEach(function (a, i) {
         var at = -1; ro.forEach(function (x, j) { if (statsKey_(x) === statsKey_(a)) at = j; });
+        if (at < 0) uncertain[m.owner] = true;
         if (at >= 0 && m.drop[i]) ro[at] = m.drop[i]; else if (at >= 0) ro.splice(at, 1);
       });
     });
@@ -130,6 +181,14 @@ function gradeWeek_(ss, pid, rebuild) {
     var owner = String(area[slot.row - 1][slot.col - 1] || '').trim().toLowerCase(); if (!owner) return;
     starters[owner] = [1, 2, 3, 4].map(function (i) { return String(area[slot.row - 1 + i][slot.col - 1] || '').trim(); }).filter(String);
   });
+
+  if (archive) {
+    try {
+      archive.rebuilt = rebuild;
+      archive.teams = finalLineups_(starters, rosters, totals,
+        !rebuild || (!!(props.getProperty('finalDone:' + pid) || w) && isFinite(finalAt.getTime())), uncertain);
+    } catch (e) { console.error('matchup capture ' + pid + ': ' + e); }
+  }
 
   var teams = [];
   Object.keys(OWNER_NAMES).forEach(function (id) {
