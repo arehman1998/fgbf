@@ -21,6 +21,10 @@ function scoringPlayers(sc) {
   var breakdown = {};
   sc = sc || [];
   var points = {};
+  // The Kickoff repair moves the overflow slot ahead of the grand-final area.
+  // Both legacy and repaired archives must decode correctly during rollout.
+  var ordered = /BEST OF 7.*GRAND FINAL/i.test(String((sc[24] || [])[94] || ''));
+  var finalPts = ordered ? [98,103,108] : [93,98,103];
   sc.slice(1, 23).forEach(function (row) {
     [1,4,7,10].forEach(function (c) {
       if (row[c]) points[key(row[c])] = num(row[c + 1]);
@@ -29,20 +33,22 @@ function scoringPlayers(sc) {
   for (var hr = 0; hr < sc.length; hr++) {
     var hdr = sc[hr] || [], mode = String(hdr[3] || '').trim();
     if (!mode || String(hdr[1] || '').trim() || !hdr.some(function (v) { return v === '↓'; })) continue;
-    var blocks = [], opp = null;
+    var blocks = [], opp = null, seriesOpp = {};
     for (var c3 = 8; c3 < hdr.length; c3++) {
       var hv = String(hdr[c3] || '').trim();
-      if (hv === '↓') {
+      if (hv === '↓' || /^(HP|S&D|Hijack)\s*·\s*Map\s+\d+$/i.test(hv)) {
         var pc = c3 + 4, series = null, slot = null;
         var block = pc >= 110 ? 15 + (pc - 110) / 5 : (pc - 13) / 5;
-        if ([93,98,103].indexOf(pc) >= 0) {
+        if (finalPts.indexOf(pc) >= 0) {
           series = 'Final';
-          slot = (pc - 93) / 5;
-        } else if (Number.isInteger(block) && (pc <= 83 || pc >= 110) && block >= 0 && block < 24) {
+          slot = finalPts.indexOf(pc);
+        } else if (Number.isInteger(block) && (pc <= (ordered ? 88 : 83) || pc >= 110) && block >= 0 && block < 24 && !(ordered && pc === 110)) {
           series = 1 + Math.floor(block / 2);
           slot = block % 2;
         }
-        blocks.push({ col: c3, opp: opp, series: series, slot: slot });
+        if (series === null) continue; // unused map template
+        if (slot === 0 || !seriesOpp[series]) seriesOpp[series] = opp;
+        blocks.push({ col: c3, opp: seriesOpp[series], series: series, slot: slot });
       }
       else if (hv && hv.indexOf("·") < 0 && !/^[\d.]+$/.test(hv)) opp = hv;  // opponent code, e.g. M8G
     }
@@ -332,3 +338,4 @@ window.FGBF_TOFEED = toFeed;
 window.FGBF_SCORING_PLAYERS = scoringPlayers;
 window.FGBF_DRAFT = toDraft;
 })();
+
