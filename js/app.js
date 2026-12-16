@@ -2240,72 +2240,47 @@
     $("#picker").innerHTML = "";
     const me = myTeam(), t = me && team(me);
     const pick = `<div class="hpick">${D.teams.map(x => `<button type="button" class="chip" data-myteam="${esc(x.id)}" aria-pressed="${x.id === me}">${crest(x)}<span>${tname(x)}</span></button>`).join("")}</div>`;
-    let h = "";
-    if (!t) return `<section class="hero" aria-labelledby="hh"><h2 id="hh">Welcome to ${esc(C.leagueName)}</h2><p class="fine top">Pick your team. This device remembers it, so Home opens on your matchup next time.</p>${pick}</section>` + homeLeague(null);
-    h += myDash(t) + personal(t);
-    // Your best starter this period, from the sheet's live scores.
-    const lu = D.lineups.find(l => l.teamId === t.id && l.periodId === D.period.id);
-    const news = lu ? [...lu.starters.map(p => ({ p, st: true })), ...(lu.bench || []).map(p => ({ p, st: false }))].filter(x => x.p.flag) : [];
-    if (news.length) h += `<section class="newsbox" aria-labelledby="hnews"><h2 id="hnews">⚠ Pro roster news</h2><ul>${news.map(x =>
-      `<li><b>${playerLabel(x.p.player)}</b> <span class="sub">${x.st ? "starter" : "bench"}</span> ${flagTag(x.p.flag, true)} <span class="sub">${esc(x.p.flag.source)}${x.p.flag.date ? ", " + esc(x.p.flag.date) : ""}</span></li>`).join("")}</ul>
-      ${news.some(x => x.st && x.p.flag.kind !== "moved") ? `<p class="fine">A flagged starter may not play. <a href="#lineup">Swap them before the next lock ›</a> If rosters are already locked and they play no maps, the league's auto-sub rule applies.</p>` : ""}</section>`;
-    if (lu && lu.starters.length) { const top = lu.starters.filter(p => pscoreNum(p) != null).sort((a, b) => b.score - a.score)[0];
-      if (top) h += `<section aria-labelledby="htop"><h2 id="htop">Your top starter</h2><div class="pgrid"><div class="prow one">${pcell(top, false, "l")}</div></div></section>`; }
-    return h + watchSection(t.id) + homeLeague(t.id) + `<details class="hchange"><summary>Not ${tname(t)}? Change team</summary>${pick}<button type="button" class="linkbtn" data-myteam="">Forget my team</button></details>`;
+    if (!t) return `<section class="owner-home"><h2>Choose your team</h2>
+      <p class="fine">Open your roster and lineup tools. Your PIN is required to make changes.</p>${pick}
+      <a class="owner-shortcut" href="#scores">See all matchups ›</a></section>`;
+
+    const period = D.period, now = Date.now();
+    const currentLock = Date.parse(curLockAt());
+    const locked = period.locked && !(currentLock > now);
+    const lock = currentLock > now ? currentLock : Date.parse(D.nextPeriod?.lockAt);
+    const lockLabel = locked ? "Lineups locked" : lock > now ? "Locks " + etFull(new Date(lock).toISOString()) : "Locks at the first match";
+    const offers = tradeCount();
+    const lu = D.lineups.find(l => l.teamId === t.id && l.periodId === period.id);
+    const saved = D.lineupSaved?.[t.id];
+    const game = matchOf(t.id);
+    const opponent = game && team(game.home.teamId === t.id ? game.away.teamId : game.home.teamId);
+    const action = (route, label, caption, primary = false) =>
+      `<a class="owner-action${primary ? " primary" : ""}" href="#${route}"><strong>${label}</strong><span>${caption}</span></a>`;
+    const roster = (players, bench) => players?.map(p => `<div class="prow one">${pcell(p, bench, "l")}</div>`).join("") || "";
+
+    return `<section class="owner-home" aria-labelledby="owner-title">
+      <div class="owner-identity">${crest(t)}<div><p class="owner-kicker">My Team</p><h2 id="owner-title">${tname(t)}</h2></div>
+      <a class="owner-record" href="#league">${record(t.record)}</a></div>
+      <div class="owner-week"><strong>${esc(period.label)}</strong><span>${esc(lockLabel)}</span></div>
+      <nav class="owner-actions" aria-label="Manage your team">
+        ${action("lineup", locked ? "View lineup" : "Set lineup", locked ? "Starters are locked" : "Choose 4 starters", true)}
+        ${C.movesOn ? action("moves", "Add or drop", "Waivers and free agents") : ""}
+        ${action("trades", "Trade", offers ? `${offers} waiting` : "Offers and proposals")}
+      </nav>
+      ${homeAlerts()}
+    </section>
+    <section class="owner-roster" aria-labelledby="owner-roster-title">
+      <div class="mhead"><h2 id="owner-roster-title">Your roster</h2><a class="sub" href="#${esc(t.id)}">${opponent ? `vs ${tname(opponent)}` : "Matchup"} ›</a></div>
+      ${saved ? `<p class="fine">Last lineup save ${esc(saved)} · <a href="#lineup">View saved picks</a></p>` : ""}
+      ${lu ? `<div class="owner-roster-groups"><div><h3>Current starters</h3><div class="pgrid">${roster(lu.starters, false)}</div></div>
+        <div><h3>Bench</h3><div class="pgrid">${roster(lu.bench, true) || '<p class="empty">No bench players listed.</p>'}</div></div></div>` : '<p class="empty">Roster is unavailable. Check Lineup for the latest roster.</p>'}
+    </section>
+    <nav class="owner-shortcuts" aria-label="League shortcuts"><a href="#scores">All matchups</a><a href="#league">Standings</a><a href="#stats">Player stats</a><a href="#recap">Recap</a></nav>
+    <details class="hchange"><summary>League overview</summary>${personal(t)}${watchSection(t.id)}${homeLeague(t.id)}</details>
+    <details class="hchange"><summary>Change team</summary>${pick}<button type="button" class="linkbtn" data-myteam="">Forget my team</button></details>`;
   }
-  // My Team dashboard (top of Home once a team is picked on this device). Every number is a finished value from the feed:
-  // record, rank, move and waiver spot from Standings 2.0, totals and the Provisional/Final badge from the sheet, the open-offer
-  // count from the feed's tradeInbox (a number only), lock times from Breaking Point, and the lineup save time (no picks) from
-  // the Lineup Submissions tab. Nothing here is scored or decided on the site.
-  const tile = (href, label, val, sub) => `<a class="mtile" href="${href}"><span class="mtl">${label}</span><b class="mtv">${val}</b>${sub ? `<span class="mts">${sub}</span>` : ""}</a>`;
   const cdText = iso => { const s = Math.max(0, Math.floor((Date.parse(iso) - Date.now()) / 1000)), d = Math.floor(s / 86400), pad = n => String(n).padStart(2, "0");
     return `${d ? d + "d " : ""}${pad(Math.floor(s % 86400 / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; };
-  // "Sat Dec 12, 3:10 PM ET" (Lineups.gs writes no year) → ms, taking the year that puts it closest to now.
-  const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
-  const etToMs = (y, mo, d, h, mi) => { let t = Date.UTC(y, mo, d, h + 5, mi);
-    const eh = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date(t)));
-    return t - (((eh - h) % 24 + 24 + 12) % 24 - 12) * 3600000; };
-  const savedMs = v => { const m = String(v || "").match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{1,2}):(\d{2})\s*([AP])M/i); if (!m || !(m[1].toLowerCase() in MON)) return null;
-    const h = (Number(m[3]) % 12) + (m[5].toUpperCase() === "P" ? 12 : 0), y0 = new Date().getUTCFullYear();
-    return [y0 - 1, y0, y0 + 1].map(y => etToMs(y, MON[m[1].toLowerCase()], Number(m[2]), h, Number(m[4]))).sort((a, b) => Math.abs(a - Date.now()) - Math.abs(b - Date.now()))[0]; };
-  function myDash(t) {
-    const m = matchOf(t.id), now = Date.now();
-    let h = `<section class="board hero mydash" aria-labelledby="hh"><div class="mhead"><h2 id="hh"><span class="mylbl">My team</span>${tname(t)}${titleBadge(t)}</h2>${m ? phaseBadge(m.status) : ""}</div>
-      ${t.ownerName ? `<p class="hsub">${esc(t.ownerName)}</p>` : ""}`;
-    // Tiles: official record and rank (Final results only, from Standings 2.0), waiver spot, open trade offers.
-    const offers = tradeCount(), review = (D.trades || []).filter(x => x.status === "Under review" && (x.from === t.id || x.to === t.id)).length;
-    h += `<div class="mtiles">${tile("#league", "Record", record(t.record), stk(t.streak) || "official")}
-      ${tile("#league", "Rank", ordinal(t.standing), `of ${D.teams.length}${typeof t.move === "number" ? " " + moveTag(t.move) : ""}`)}
-      ${tile("#moves", "Waiver priority", t.waiver ? "#" + esc(t.waiver) : "—", t.waiver ? `of ${D.teams.filter(x => x.waiver).length}` : "not set")}
-      ${tile("#trades", "Trade offers", offers ? `<span class="tbadge big">${offers}</span>` : "0", offers ? `waiting on you` : review ? `${review} under review` : "none open")}</div>`;
-    if (m) {
-      const mine = m.home.teamId === t.id ? m.home : m.away, theirs = m.home.teamId === t.id ? m.away : m.home, o = team(theirs.teamId);
-      const he = m.status !== "final" ? estMatch(t.id) : null, w = he ? pct0(he.win) : null;
-      const flag = m.status === "final" ? (m.winnerTeamId === t.id ? "Won" : m.winnerTeamId ? "Lost" : m.tie ? "Tie" : "") : preEvent() ? "Upcoming" : (m.leaderTeamId === t.id ? "Leading" : m.leaderTeamId ? "Trailing" : "");
-      const same = m.status === "final" && m.winnerTeamId && pts(mine.total) === pts(theirs.total);
-      h += `<h3 class="mysub">This week's matchup</h3><a class="hmatch" href="#${esc(t.id)}"><span class="hs">${crest(t)}<b>${totalTxt(m, mine)}</b></span><span class="hv">${esc(D.period.label)}<br><span class="lead">${flag}</span></span><span class="hs r"><b>${totalTxt(m, theirs)}</b>${crest(o)}</span></a>
-        <p class="hsub c">vs ${tname(o)}${w != null ? ` · <span class="estin">est. ${w}% to win · proj. ${marginText(he, t, o)}</span>` : ""}${same ? " · decided on unrounded score" : ""} · <a href="#${esc(t.id)}">Open matchup ›</a></p>`;
-    }
-    // Lineup status: lock countdown, whether a change is saved for the next lock (time only), and the current four.
-    const lu = D.lineups.find(l => l.teamId === t.id && l.periodId === D.period.id);
-    const np = D.nextPeriod, lockAt = [D.period.lockAt, curLockAt(), np && np.lockAt].filter(x => x && Date.parse(x) > now).sort()[0] || null;
-    const lockedNow = D.period.locked && !(D.period.lockAt && Date.parse(D.period.lockAt) > now);
-    const pastLocks = [D.period.lockAt, curLockAt()].filter(x => x && Date.parse(x) <= now).map(Date.parse);
-    const lastLock = pastLocks.length ? Math.max(...pastLocks) : 0;
-    const sv = D.lineupSaved ? D.lineupSaved[t.id] : undefined, svMs = savedMs(sv);
-    let saved = "";
-    if (D.lineupSaved && !lockedNow) saved = !lastLock ? (sv ? `<li>Last change saved ${esc(sv)}.</li>` : `<li>No change saved from the site yet.</li>`)
-      : svMs && svMs > lastLock ? `<li class="ok">✓ Change saved ${esc(sv)}. It starts at the next lock.</li>`
-      : `<li>No change saved since the last lock, so your current four carry over.</li>`;
-    else if (D.lineupSaved && lockedNow) saved = `<li>Rosters are locked; the four below are the ones scoring.</li>`;
-    const st = lu ? lu.starters : [], flagged = st.filter(p => p.flag && p.flag.kind !== "moved").length, left = st.filter(p => p.seriesLeft > 0).length;
-    h += `<div class="mylu"><div class="mhead"><h3 class="mysub">Lineup</h3><a class="sub" href="#lineup">Set lineup ›</a></div>
-      ${lockAt ? `<p class="mycd"><span>${lockedNow ? "Next lock in" : "Locks in"}</span> <b class="cd" data-cd="${esc(lockAt)}">${cdText(lockAt)}</b> <span class="when">${etFull(lockAt)}</span></p>`
-        : lockedNow ? `<p class="mycd">🔒 ${esc(D.period.label)} rosters are locked.</p>` : np && np.start ? `<p class="mycd">${esc(np.label)} locks at its first match, ${esc(md(np.start))}, time TBA.</p>` : ""}
-      <ul class="mystat">${saved}${st.length ? `<li>${st.length} starters${D.bp && D.bp.length ? ` · ${left} with series left this period` : ""}${flagged ? ` · <span class="warn">⚠ ${flagged} flagged</span>` : ""}</li>` : ""}</ul>
-      ${st.length ? `<ul class="myfour">${st.map(p => { const r = roleCls(p.role); return `<li><span class="nm ${r}">${playerName(p.player)}</span> ${roleBadge(p, p.role || "Role not set")}${p.flag ? " " + flagTag(p.flag) : ""}</li>`; }).join("")}</ul>` : ""}</div>`;
-    return h + `${homeAlerts()}${(n => n ? `<p class="hlock alert"><a href="#alerts">🔔 ${n} new alert${n > 1 ? "s" : ""} ›</a></p>` : "")(unreadCount())}${phaseLine()}</section>`;
-  }
   // Red-dot reminders spelled out on Home: a lock within 48 hours you haven't checked, or a claim still missing its drop.
   function homeAlerts() {
     const keys = dotKeys(), at = curLockAt(); let h = "";
@@ -2414,7 +2389,7 @@
   // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
   const GROUPS = { home: "home", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", hof: "league", scoring: "league", lineup: "manage", trades: "manage", moves: "manage" };
   const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["power", "Power rankings"], ["odds", "Playoff odds"], ["allplay", "All-play"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["history", "History"], ["scoring", "Scoring"]],
-                 manage: [["lineup", "Lineup"], ["trades", "Trades"], ["moves", "Moves"]] };
+                 manage: [["lineup", "Lineup"], ["moves", "Add or drop"], ["trades", "Trades"]] };
   const lastSub = {};
   // Labels are escaped team names or fixed navigation strings.
   function routeMenu(label, items, selected) {
@@ -2472,7 +2447,7 @@
     if ((tab === "lineup" && LU.busy) || (tab === "trades" && TR.busy) || (tab === "moves" && MV.busy)) {
       document.querySelectorAll("#view form input, #view form select, #view form button").forEach(el => { el.disabled = true; });
     }
-    if (tab === "home" || tab === "schedule" || (tab === "team" && D.bpFromFeed && D.bp.some(m=>!m.w && /^(live|ongoing|in[ _-]?progress|started)$/i.test(m.st)))) $("#view").insertAdjacentHTML("afterbegin", cdlRail());
+    if (tab === "schedule" || (tab === "team" && D.bpFromFeed && D.bp.some(m=>!m.w && /^(live|ongoing|in[ _-]?progress|started)$/i.test(m.st)))) $("#view").insertAdjacentHTML("afterbegin", cdlRail());
     $("#view").insertAdjacentHTML("afterbegin", reviewBanner(tab));
     if (!HIST) loadHistory(); else fillTitles();
   }
