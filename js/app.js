@@ -857,7 +857,7 @@
       return `<div><small class="${live(m)?"onair":""}">${live(m)?"● Live":m.w?"Final":esc(etFull(m.start))}</small>${esc(m.t1||"TBD")} <b>${score}</b> ${esc(m.t2||"TBD")}</div>`;
     }).join("")}</div>`;
   }
-  // Breaking Point player directory. Keep team marks when a portrait is unavailable.
+  // Breaking Point provides Challengers portraits and a fallback for CDL players.
   const portraits={
   "owake": "2025/Champs/BOS/Owakening_Champs.webp",
   "abuzah": "2026/m1/Abuzah.webp",
@@ -915,13 +915,32 @@
   "vik": "2026/vikpf.png",
   "iconz": "2026/iconzpf.png"
 };
+  // Official roster headshot IDs from https://callofdutyleague.com/en-us/teams.
+  const cdlPortraits = {
+    nejra:744, owake:227, renegade:749, skyz:120,
+    accuracy:66, arian:735, cammy:36, insight:264, lurqxx:734, majormaniak:33, pred:425,
+    alluka:750, crowder:557, hydra:262, scrap:517, simp:37,
+    abe:738, loony:583, prolute:522, spart:222, teej:97,
+    abezy:94, dk:751, envoy:111, ghosty:572, nadeshot:585, shanee:338,
+    estreal:582, nastie:426, neptune:266, nium:742, seany:107,
+    methodzsick:730, mettalz:578, reeal:551, snoopy:577, super:539,
+    dashy:98, huke:51, karma:74, mercules:732, shotzzy:42,
+    o4:586, abuzah:542, brack:49, drazah:229, decieves:550, rambo:388, sender:213,
+    cellium:35, exceed:217, kismet:50, kremp:576, qk4b:728, sib:268,
+    cleanx:65, ethan:752, flux:737, kips:747, renkor:729,
+    atura:115, mamba:736, nemi:753, vik:754, wevy:748
+  };
   function portrait(p){
     const key=String(p.player || "").trim().toLowerCase();
-    const alias={tjhaly:"teej",scrappy:"scrap",deceives:"decieves",joedeceives:"decieves",owakening:"owake"};
-    const id=Object.hasOwn(alias,key)?alias[key]:key;
-    const src=Object.hasOwn(portraits,id)?portraits[id]:null;
+    const alias={tjhaly:"teej",tjhaley:"teej",scrappy:"scrap",deceives:"decieves",joedeceives:"decieves",owakening:"owake",nemensions:"nemi","04":"o4"};
+    const name=Object.hasOwn(alias,key)?alias[key]:key;
+    const cdlId=Object.hasOwn(cdlPortraits,name)?cdlPortraits[name]:null;
+    const path=Object.hasOwn(portraits,name)?portraits[name]:null;
+    const fallback=path?`https://dfpiiufxcciujugzjvgx.supabase.co/storage/v1/render/image/public/players/${path.split("?")[0]}?width=128&height=128&resize=cover`:"";
+    const src=cdlId?`https://telescope.callofduty.com/ts/codp/content/cdl/en/headshots/${cdlId}.png`:fallback;
     const badge=`<span class="initials" aria-hidden="true">${esc(key.slice(0,2).toUpperCase())}</span>`;
-    return src?`<span class="portrait">${badge}<img class="face" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="https://dfpiiufxcciujugzjvgx.supabase.co/storage/v1/render/image/public/players/${esc(src.split("?")[0])}?width=128&amp;height=128&amp;resize=cover"></span>`:`<span class="portrait">${badge}</span>`;
+    const image=src?`<img class="face" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="${esc(src)}"${cdlId&&fallback?` data-face-fallback="${esc(fallback)}"`:""}>`:"";
+    return `<span class="portrait">${badge}${image}</span>`;
   }
   function miniFace(n) {
     return n ? `<span class="miniFace" aria-hidden="true">${portrait({player:n})}</span>` : "";
@@ -961,7 +980,17 @@
   function playerLabel(n) { return playerName(n) + playerCrest(n); }
   function playerList(names) { return names.map(playerLabel).join(", "); }
   document.addEventListener("load",e=>{if(e.target.matches?.(".face"))e.target.classList.add("ready");},true);
-  document.addEventListener("error",e=>{if(e.target.matches?.(".face"))e.target.remove();},true);
+  document.addEventListener("error", e => {
+    const img = e.target;
+    if (!img.matches?.(".face")) return;
+    const fallback = img.dataset.faceFallback;
+    if (fallback) {
+      delete img.dataset.faceFallback;
+      img.src = fallback;
+    } else {
+      img.remove();
+    }
+  }, true);
   function bracket(){
     const rows=D.weeks||[], seeds=[1,2,3,4].map(i=>D.teams.find(t=>Number(t.standing)===i));
     const games=pattern=>{
