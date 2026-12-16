@@ -10,6 +10,7 @@
     const band = value >= 1000 ? "base" : pointBands.find(min => value >= min) ?? (value < 6 ? "low" : 0);
     return `<span class="point-value" data-point-band="${band}">${pts(value)}</span>`;
   }
+  const ownerPoints = value => Number.isFinite(value) ? `<span class="owner-points">${pts(value)}</span>` : "—";
   const etTime = iso => new Intl.DateTimeFormat("en-US", { timeZone: C.timeZone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)) + " ET";
   // Date-only strings: show the calendar date as written, no time-zone shift.
   const ymd = (s, o) => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", ...o }); };
@@ -45,7 +46,7 @@
   // A weekly row from Standings 2.0 counts as scored only once its event has started.
   const hasPts = w => typeof w.points === "number" && !(w.periodId === D.period.id && preEvent());
   const totalTxt = (m, s) => m && m.status !== "final" && preEvent() ? "—" : pts(s && s.total);
-  const totalPoints = (m, s) => pointValue(m && m.status !== "final" && preEvent() ? null : s?.total);
+  const totalPoints = (m, s) => ownerPoints(m && m.status !== "final" && preEvent() ? null : s?.total);
   // One set of player states used on every page (display only: Breaking Point match times and results plus the roster-news
   // flags, never the scores). pre = event not started ("—"), up = their pro team hasn't played yet ("Upcoming"), live = their
   // series is under way ("Live"), done = finished series (the sheet's score), out = pro team knocked out ("Finished"),
@@ -125,7 +126,7 @@
   const estTag = `<span class="esttag">Estimate</span>`;
   // "ClaudAR by 35.10" from the feed's projected margin.
   const marginText = (e, t, o) => e.margin === 0 ? "Even" : `${e.margin > 0 ? tname(t) : tname(o)} by ${pts(Math.abs(e.margin))}`;
-  const projLine = (e, t, o) => !e ? "" : `<div class="projrow est">${estTag}<span>Projected <b>${pointValue(e.proj)}</b> – <b>${pointValue(e.oppProj)}</b> · ${marginText(e, t, o)}</span>
+  const projLine = (e, t, o) => !e ? "" : `<div class="projrow est">${estTag}<span>Projected <b>${ownerPoints(e.proj)}</b> – <b>${ownerPoints(e.oppProj)}</b> · ${marginText(e, t, o)}</span>
     <span class="wc"><span class="wcbar"><span style="width:${pct0(e.win)}%"></span></span><span>${tname(t)} ${pct0(e.win)}% · ${tname(o)} ${100 - pct0(e.win)}%</span></span></div>`;
   let schedWeek = {};
   document.addEventListener("click", e => { const b = e.target.closest("[data-sweek]"); if (b) { schedWeek[b.dataset.team] = Number(b.dataset.sweek); route(); } });
@@ -139,11 +140,11 @@
       return `<button type="button" class="wkrow" data-sweek="${w.week}" data-team="${esc(t.id)}" aria-pressed="${w === sel}">
         <span class="wkn">Wk ${w.week}</span><span class="wke">${esc(periodName(w.periodId))}</span>
         <span class="wko">${o ? crest(o) : ""}<span>${o ? tname(o) : esc(w.opp)}</span></span>
-        <span class="wks">${hasPts(w) ? `<span class="rs ${w.result === "W" ? "w" : w.result === "L" ? "l" : "p"}" title="${w.status === "final" ? "Final" : "Live: provisional, can still change"}">${r}</span><span class="sc2"><b>${pointValue(w.points)}</b><span>${pointValue(w.against)}</span></span>` : `<span class="up">${w.week === cur && !preEvent() ? PHASE[periodPhase()][1].split(" ·")[0] : "Upcoming"}</span>`}</span></button>`; }).join("");
+        <span class="wks">${hasPts(w) ? `<span class="rs ${w.result === "W" ? "w" : w.result === "L" ? "l" : "p"}" title="${w.status === "final" ? "Final" : "Live: provisional, can still change"}">${r}</span><span class="sc2"><b>${ownerPoints(w.points)}</b><span>${ownerPoints(w.against)}</span></span>` : `<span class="up">${w.week === cur && !preEvent() ? PHASE[periodPhase()][1].split(" ·")[0] : "Upcoming"}</span>`}</span></button>`; }).join("");
     // Detail of the chosen week.
     const o = team(sel.opp), played = hasPts(sel);
     let det = `<div class="wkdet"><div class="mhead"><h3>Week ${sel.week} · ${esc(periodName(sel.periodId))}</h3>${played ? statusBadge(sel.status) : `<span class="status up">Upcoming</span>`}</div>
-      <div class="sides">${[[t, sel.points], [o, sel.against]].map(([x, v]) => x ? `<div class="side"><a class="sidelink" href="#${esc(x.id)}">${crest(x)}<span class="tn">${tname(x)}</span></a><span class="tot">${played ? pointValue(v) : "—"}</span></div>` : "").join('<span class="vs">VS</span>')}</div>`;
+      <div class="sides">${[[t, sel.points], [o, sel.against]].map(([x, v]) => x ? `<div class="side"><a class="sidelink" href="#${esc(x.id)}">${crest(x)}<span class="tn">${tname(x)}</span></a><span class="tot">${played ? ownerPoints(v) : "—"}</span></div>` : "").join('<span class="vs">VS</span>')}</div>`;
     if (played) det += `<p class="fine">${sel.status === "final" ? (sel.result === "W" ? `${tname(t)} won` : sel.result === "L" ? `${tname(t)} lost` : sel.result === "T" ? "Tie" : "") + "." : "Live, provisional totals."}</p>`;
     const se = sel.week === cur && sel.status !== "final" && o ? estMatch(t.id) : null;
     if (se) det += projLine(se, t, o) + `<p class="fine">Projection: based on each side's 4 starters' season averages${se.frozen ? ", frozen at lock" : ""}. An estimate, not a result.</p>`;
@@ -206,7 +207,7 @@
     const fin = ws.filter(w => w.status === "final" && w.result), W = fin.filter(w => w.result === "W").length, L = fin.filter(w => w.result === "L").length, T = fin.filter(w => w.result === "T").length;
     const played = ws.filter(hasPts), next = ws.filter(w => !hasPts(w));
     const row = w => { const live = w.status !== "final"; const r = w.result === "W" ? "w" : w.result === "L" ? "l" : "p";
-      return `<li><span class="hwk">Wk ${w.week}</span><span class="hev">${esc(periodName(w.periodId))}</span><span class="hhs"><span class="rs ${r}">${live ? (w.result === "W" ? "▲" : w.result === "L" ? "▼" : "") : esc(w.result)}</span><b>${pointValue(w.points)}</b>–${pointValue(w.against)}${live ? ` <span class="sub">live</span>` : ""}</span></li>`; };
+      return `<li><span class="hwk">Wk ${w.week}</span><span class="hev">${esc(periodName(w.periodId))}</span><span class="hhs"><span class="rs ${r}">${live ? (w.result === "W" ? "▲" : w.result === "L" ? "▼" : "") : esc(w.result)}</span><b>${ownerPoints(w.points)}</b>–${ownerPoints(w.against)}${live ? ` <span class="sub">live</span>` : ""}</span></li>`; };
     return `<section class="h2h" aria-labelledby="h2h"><div class="mhead"><h2 id="h2h">Head-to-head</h2><span class="sub">vs ${tname(o)}</span></div>
       <p class="h2hrec"><b>${W}–${L}${T ? "–" + T : ""}</b> <span class="sub">${fin.length ? "this season, final results only" : "no final results yet this season"}</span></p>
       ${played.length ? `<ul class="h2hl">${played.map(row).join("")}</ul>` : ""}
@@ -261,8 +262,9 @@
     const mine = m.home.teamId === id ? m.home : m.away, theirs = m.home.teamId === id ? m.away : m.home, o = team(theirs.teamId);
     const W = 1200, H = 675, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
     await (document.fonts && document.fonts.ready);
-    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0c1420"); bg.addColorStop(1, "#1b2d47"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    g.fillStyle = "#ff5a1f"; g.fillRect(0, 0, W, 8);
+    const holiday = document.body.classList.contains("xmas");
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, holiday ? "#192e24" : "#142c39"); bg.addColorStop(1, holiday ? "#432330" : "#192c48"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = holiday ? "#edcb83" : "#6ce5bc"; g.fillRect(0, 0, W, 8);
     const font = (w, sz, fam) => `${w} ${sz}px ${fam === "b" ? '"Barlow Condensed",Inter,sans-serif' : "Inter,sans-serif"}`;
     g.textBaseline = "alphabetic"; g.fillStyle = "#a9b5c3"; g.font = font(600, 26); g.textAlign = "left";
     g.fillText(`${C.leagueName} · ${D.period.label}`, 48, 62);
@@ -275,7 +277,8 @@
       await crestAt(x, cx, 190);
       g.textAlign = "center"; g.fillStyle = "#fff"; g.font = font(700, 44, "b"); g.fillText(x.name || x.ownerName || x.owner, cx, 310);
       g.fillStyle = "#a9b5c3"; g.font = font(500, 22); g.fillText(`${x.name && x.ownerName ? x.ownerName + " · " : ""}${record(x.record)}`, cx, 342);
-      g.fillStyle = won ? "#ffc857" : "#fff"; g.font = font(700, 110, "b"); g.fillText(totalTxt(m, s), cx, 455);
+      g.fillStyle = "#fff"; g.font = font(700, 110, "b"); g.fillText(totalTxt(m, s), cx, 455);
+      if (won) { g.fillStyle = "#a3f6d7"; g.font = font(700, 20); g.fillText(m.status === "final" ? "WINNER" : "LEADING", cx, 483); }
     };
     const lead = m.status === "final" ? m.winnerTeamId : preEvent() ? null : m.leaderTeamId;
     await side(t, mine, 300, "l", lead === t.id); await side(o, theirs, 900, "r", lead === o.id);
@@ -360,8 +363,8 @@
       const name = `${crest(t)}<span>${tname(t)}</span>`;
       return `<tr class="${r.owner === me ? "mine" : ""}">
         <td>${rank}</td><td><a class="tcell" href="#${esc(matchupRoute(selected,t.id))}">${name}</a></td>
-        <td class="num"><b>${upcoming ? "—" : pointValue(r.points)}</b></td>
-        <td>${opp ? tname(opp) : "TBD"}<small>${upcoming ? "" : pointValue(r.against)}</small></td>
+        <td class="num"><b>${upcoming ? "—" : ownerPoints(r.points)}</b></td>
+        <td>${opp ? tname(opp) : "TBD"}<small>${upcoming ? "" : ownerPoints(r.against)}</small></td>
         <td data-result="${result}">${result || "—"}</td></tr>`;
     }).join("");
     return `<section aria-labelledby="weekly-heading"><div class="mhead"><h2 id="weekly-heading">${esc(periodName(selected.id))}</h2><span class="sub">${label(selected)}</span></div>
@@ -436,7 +439,7 @@
     const half = (t,score,result,side) => `<div class="mh ${side}">
       <div class="mhtop">${crest(t)}<span class="lead">${result === "W" ? "Winner" : result === "T" ? "Tie" : ""}</span></div>
       <div class="wbar" aria-hidden="true"><span style="width:${result === "W" ? 100 : 0}%"></span></div>
-      <span class="mtot">${upcoming ? "—" : pointValue(score)}</span><span class="tn">${tname(t)}</span>
+      <span class="mtot">${upcoming ? "—" : ownerPoints(score)}</span><span class="tn">${tname(t)}</span>
       <span class="rec">${esc(t.ownerName || t.owner || "")}</span></div>`;
     const cards = part => {
       const l = left?.[part] || [], r = right?.[part] || [];
@@ -600,10 +603,10 @@
     const scoreHtml = active ? pscoreHtml(base) : pointValue(score);
     return `<button type="button" class="mp-card${bench ? " mp-bench" : ""}" data-player="${esc(base.player)}" data-match-period="${esc(g.id)}" data-match-owner="${esc(id)}" aria-label="${esc(base.player)} · ${esc(periodName(g.id))} stats">
       <span class="mp-player-head">${portrait(base)}<span class="mp-player-meta"><strong class="nm ${roleCls(base.role)}">${esc(base.player)}</strong>${roleBadge(base,base.role || "—")}</span></span>
-      <span class="mp-player-score"><strong class="sc">${scoreHtml}</strong><small>${phase === "up" ? "Upcoming" : "Event pts"}</small></span>
+      <span class="mp-player-numbers"><span class="mp-player-score"><small>${phase === "up" ? "Upcoming" : "Event pts"}</small><strong class="sc">${scoreHtml}</strong></span>
+      ${Number.isFinite(st?.avg) ? `<span class="mp-avg"><small>Season avg</small><b>${pointValue(st.avg)}</b></span>` : ""}</span>
       ${active && base.flag ? flagTag(base.flag) : ""}
-      ${matchupOrbs(g,info)}
-      ${Number.isFinite(st?.avg) ? `<span class="mp-avg">Season avg <b>${pointValue(st.avg)}</b></span>` : ""}
+      <span class="mp-player-series">${matchupOrbs(g,info)}</span>
     </button>`;
   }
   function matchupPairs(g,left,right,a,b,part) {
@@ -629,7 +632,7 @@
     const pairLink = i => pairings[i] && matchupRoute(g,pairings[i].owner);
     const prior = pairLink(index-1), after = pairLink(index+1);
     const controls = pairings.length ? `<div class="mp-carousel-nav">${matchupArrow(prior,"Previous matchup","‹")}
-      <div class="mp-dots" aria-label="League matchups">${pairings.map((r,i) => `<a href="#${esc(pairLink(i))}" aria-label="${esc(team(r.owner).name || team(r.owner).owner)} versus ${esc(team(r.opp).name || team(r.opp).owner)}" ${i===index?'aria-current="page"':""}><span></span></a>`).join("")}</div>
+      <div class="mp-dots" aria-label="League matchups">${pairings.map((r,i) => `<a href="#${esc(pairLink(i))}" aria-label="${esc(team(r.owner).name || team(r.owner).owner)} versus ${esc(team(r.opp).name || team(r.opp).owner)}" ${i===index?'aria-current="page"':""}><span class="mp-dot-crests">${crest(team(r.owner))}${crest(team(r.opp))}</span></a>`).join("")}</div>
       ${matchupArrow(after,"Next matchup","›")}</div>` : "";
     const heading = `<div class="mp-heading"><h2>Matchup</h2><a class="mp-secondary" href="#${esc(g.id === D.period.id ? "scores" : "scores/"+encodeURIComponent(g.id))}">All scores ›</a></div>${periodNav}`;
     if (!row) return `<section class="mp-shell">${heading}<p class="empty">No matchup posted for ${team(focus) ? tname(team(focus)) : "this team"} in this period.</p>${controls}</section>`;
@@ -639,11 +642,12 @@
     const estOther = est ? estMatch(b.id) : null;
     const half = (t,score,result,e,l) => {
       const winner = g.final && result === "W", tie = g.final && result === "T";
-      return `<div class="mp-side${winner ? " mp-winner" : ""}">${crest(t)}<strong class="mp-team-name">${tname(t)}${t.id === myTeam() ? '<small class="mp-you">You</small>' : ""}</strong>
-        <span class="mp-record">${record(t.record)}${t.standing ? " · #"+esc(t.standing) : ""}</span>
-        <b class="mtot">${pointValue(phase === "up" ? null : score)}</b>
+      return `<div class="mp-side${winner ? " mp-winner" : g.final && result === "L" ? " mp-defeated" : ""}">
+        <div class="mp-identity">${crest(t)}<div class="mp-team-details"><strong class="mp-team-name">${tname(t)}</strong>
+        <span class="mp-record">${record(t.record)}${t.standing ? " · #"+esc(t.standing) : ""}${t.id === myTeam() ? ' <small class="mp-you">You</small>' : ""}</span></div></div>
+        <b class="mtot">${ownerPoints(phase === "up" ? null : score)}</b>
         ${winner ? '<span class="mp-result">Winner</span>' : tie ? '<span class="mp-result">Tie</span>' : g.final && result==="L" ? '<span class="mp-result mp-loss">Loss</span>' : ""}
-        ${e ? `<span class="mp-projection">${pct0(e.win)}% win estimate</span><span class="mp-project-score">Proj ${pointValue(e.proj)}</span>` : ""}
+        ${e ? `<span class="mp-projection">${pct0(e.win)}% win estimate</span><span class="mp-project-score">Proj ${ownerPoints(e.proj)}</span>` : ""}
         ${g.id === D.period.id && !g.final && l && phase !== "up" ? `<small class="mp-remaining">${l.starters.filter(p => ["pre","up"].includes(pstate(p).k)).length} starters yet to play</small>` : ""}
       </div>`;
     };
@@ -654,10 +658,12 @@
       <div class="mp-scoreboard" data-match-swipe data-prev="${esc(prior || "")}" data-next="${esc(after || "")}">
         <div class="mp-score-top">${phaseBadge(g.final ? "final" : "provisional",phase)}<span>${index+1} / ${pairings.length} matchups</span></div>
         <div class="mp-sides">${half(a,row.points,row.result,est,left)}<span class="mp-vs">VS</span>${half(b,other?.points ?? row.against,rResult,estOther,right)}</div>${forecast}
+        ${controls}
       </div>
-      ${controls}<div class="mp-owner-action">${myTeam() && focus !== myTeam() ? `<a href="#${esc(matchupRoute(g,myTeam()))}">My matchup</a>` : !myTeam() ? '<a href="#myteam">Choose my team</a>' : ""}</div>
+      <div class="mp-owner-action">${myTeam() && focus !== myTeam() ? `<a href="#${esc(matchupRoute(g,myTeam()))}">My matchup</a>` : !myTeam() ? '<a href="#myteam">Choose my team</a>' : ""}</div>
       <div class="mp-lineups"><div class="mhead"><h2>Starters</h2>${phase === "up" ? '<span class="sub">No scores yet</span>' : ""}</div>
         ${left?.preview || right?.preview ? '<p class="mp-preview">Current roster preview · future starters are not locked.</p>' : ""}
+        <div class="mp-roster-labels"><span>${crest(a)}${tname(a)}</span><span>${crest(b)}${tname(b)}</span></div>
         ${matchupPairs(g,left,right,a.id,b.id,"starters")}
         <h3>Bench <span class="sub">Not counted in team total</span></h3>
         ${matchupPairs(g,left,right,a.id,b.id,"bench")}
@@ -1224,7 +1230,7 @@
     const semi=games(/^4\.3$/i), final=games(/^(m4|major ?4)$/i)[0];
     const winner=g=>g?.status==="final" ? team(g.result==="W"?g.owner:g.result==="L"?g.opp:"") : null;
     const pair=(game,a,b)=>{
-      const cell=(t,score,win,placeholder)=>`<div class="${win?"advance":""}">${t?crest(t)+tname(t):placeholder}<b>${Number.isFinite(score)?pointValue(score):""}</b></div>`;
+      const cell=(t,score,win,placeholder)=>`<div class="${win?"advance":""}">${t?crest(t)+tname(t):placeholder}<b>${Number.isFinite(score)?ownerPoints(score):""}</b></div>`;
       const done=game?.status==="final";
       return `<div class="duel">${cell(game?team(game.owner):a,game?.points,done&&game.result==="W","Winner 1")}${cell(game?team(game.opp):b,game?.against,done&&game.result==="L","Winner 2")}${game?`<small>${done?"Final":"Scheduled · unofficial"}</small>`:""}</div>`;
     };
@@ -1370,7 +1376,7 @@
       return `<tr class="${r.teamId === me ? "mine" : ""}"><td class="rk"><b>${r.rank}</b></td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}<span class="tinfo"><span class="tnm">${tname(t)}${titleBadge(t)}</span><span class="wl">Actual ${record(r.actual)}</span></span></a></td>
         <td class="num"><b>${record(r)}</b><span class="sub">${r.pct == null ? "" : r.pct.toFixed(1) + "%"}</span></td><td class="num">${r.expW.toFixed(2)}</td><td class="num">${luck(r.luck)}</td></tr>`; }).join("");
     const lw = a.lastWeek, wkList = lw ? lw.rows.map(r => { const t = team(r.teamId); if (!t) return "";
-      return `<li class="${r.teamId === me ? "mine" : ""}">${crest(t)}<span class="pn">${tname(t)}<span class="sub">${pointValue(r.points)} pts</span></span><span class="opct"><b>${record(r)}</b></span></li>`; }).join("") : "";
+      return `<li class="${r.teamId === me ? "mine" : ""}">${crest(t)}<span class="pn">${tname(t)}<span class="sub">${ownerPoints(r.points)} pts</span></span><span class="opct"><b>${record(r)}</b></span></li>`; }).join("") : "";
     const span = a.weeks.length === 1 ? `week ${a.weeks[0]}` : `weeks ${a.weeks[0]}–${a.through} (${a.weeks.length} Final)`;
     return `<section class="estbox apbox" aria-labelledby="aph"><div class="mhead"><h2 id="aph">All-play standings</h2>${tag}</div>${intro}
       <p class="sub apspan">Through ${esc(span)}</p>
@@ -1387,7 +1393,7 @@
     let h = `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
       <table class="stand"><thead><tr><th class="rk">Rank</th><th>Team</th><th class="num wv">Waiver</th><th class="num">PF</th><th class="num">PA</th></tr></thead><tbody>${D.teams.map((t, i) =>
       `${i === 4 ? `<tr class="cutrow"><td colspan="5"><span>Playoff line · top 4 make it</span></td></tr>` : ""}<tr class="${[t.id === myTeam() ? "mine" : "", i < 4 ? "in" : ""].filter(Boolean).join(" ")}"><td class="rk"><b>${esc(t.standing)}</b>${moveTag(t.move)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}<span class="tinfo"><span class="tnm">${tname(t)}${titleBadge(t)}</span>${t.name && t.ownerName ? `<span class="oname">${esc(t.ownerName)}</span>` : ""}<span class="wl">${record(t.record)}${stk(t.streak) ? ` · ${stk(t.streak)}` : ""}</span></span></a></td>
-        <td class="num wv">${dash(t.waiver)}</td><td class="num">${pointValue(t.pf)}</td><td class="num">${pointValue(t.pa)}</td></tr>`).join("")}</tbody></table>
+        <td class="num wv">${dash(t.waiver)}</td><td class="num">${ownerPoints(t.pf)}</td><td class="num">${ownerPoints(t.pa)}</td></tr>`).join("")}</tbody></table>
       <p class="fine">Teams are ranked by record, then points scored, then head-to-head. Arrows show the change since last week. The top four qualify for the playoffs.</p></section>
       ${bracket()}
       <p class="lnext"><a href="#power">Power Rankings ›</a><a href="#odds">Playoff Odds ›</a></p>
@@ -1455,12 +1461,12 @@
   function bookFor(gs, ss, cur) {
     const recs = []; if (!gs.length) return recs;
     const hi = hBy(ss, s => s.points)[0], lo = hBy(ss, s => -s.points)[0], ls = hBy(ss.filter(s => s.result === "L"), s => s.points)[0];
-    recs.push(hAward("🔥", "Highest weekly score", hWho(hi.owner), pointValue(hi.points), hWhen(hi.g)), hAward("🧊", "Lowest weekly score", hWho(lo.owner), pointValue(lo.points), hWhen(lo.g)));
-    if (ls) recs.push(hAward("😤", "Highest-scoring loss", hWho(ls.owner), pointValue(ls.points), hWhen(ls.g)));
+    recs.push(hAward("🔥", "Highest weekly score", hWho(hi.owner), ownerPoints(hi.points), hWhen(hi.g)), hAward("🧊", "Lowest weekly score", hWho(lo.owner), ownerPoints(lo.points), hWhen(lo.g)));
+    if (ls) recs.push(hAward("😤", "Highest-scoring loss", hWho(ls.owner), ownerPoints(ls.points), hWhen(ls.g)));
     const cl = hBy(gs, g => -g.margin)[0], tot = hBy(gs, g => g.total)[0];
     if (cur) { const bl = hBy(gs, g => g.margin)[0]; recs.push(hAward("💥", "Biggest blowout", hGame(bl), pts(bl.margin), "margin · " + hWhen(bl))); }
     recs.push(hAward("⚔️", "Closest matchup", hGame(cl), pts(cl.margin), "margin · " + hWhen(cl) + (cl.winner && pts(cl.margin) === "0.00" ? " · decided on unrounded score" : "")),
-      hAward("🎆", "Highest-scoring game", hGame(tot), pointValue(tot.total), "both teams · " + hWhen(tot)));
+      hAward("🎆", "Highest-scoring game", hGame(tot), ownerPoints(tot.total), "both teams · " + hWhen(tot)));
     if (cur) { const st = hStreaks(ss); if (st.length) { const lead = st.filter(x => x.n === st[0].n);
       recs.push(hAward("📈", "Longest win streak", lead.map(x => hWho(x.owner)).join(", "), `${st[0].n}W`, lead.length === 1 ? hWeeks(lead[0]) : `${lead.length} share it`)); } }
     return recs;
@@ -1482,10 +1488,10 @@
 
     // Past seasons: each season's final standings and playoff rounds (workbook Standings tab, copied into history.json).
     const plist = x => (x.games || []).filter(g => g.round).map(g => { const w = g.winner, l = w === g.a ? g.b : g.a, wp = w === g.a ? g.aPts : g.bPts, lp = w === g.a ? g.bPts : g.aPts;
-      return `<li><span class="as">${esc(g.round)}</span> ${who(w)} <span class="v">beat</span> ${who(l)} <b>${pointValue(wp)}–${pointValue(lp)}</b></li>`; }).join("");
+      return `<li><span class="as">${esc(g.round)}</span> ${who(w)} <span class="v">beat</span> ${who(l)} <b>${ownerPoints(wp)}–${ownerPoints(lp)}</b></li>`; }).join("");
     const past = seasons.length ? `<p class="sub">Champions, title-game lineups and all-time records are in the <a href="#hof">Hall of Fame</a>.</p>
         ${seasons.map(x => x.titleOnly ? `<details class="pastst"><summary>${esc(x.year)} · ${esc(x.source)} <span class="as">🏆 ${esc(x.champion)}</span></summary><p class="fine">${esc(x.note)}</p></details>` : `<details class="pastst"><summary>${esc(x.year)} standings and playoffs${x.champion ? ` <span class="as">🏆 ${tn(x.champion)}</span>` : ""}</summary><table class="stand"><thead><tr><th class="rk">Seed</th><th>Team</th><th class="num">W–L</th><th class="num">PF</th></tr></thead><tbody>${x.standings.slice().sort((a, b) => a.seed - b.seed).map(r =>
-          `<tr${r.playoff ? ' class="in"' : ""}><td class="rk"><b>${esc(r.seed)}</b></td><td><span class="tcell">${who(r.owner)}${r.owner === x.champion ? " 🏆" : ""}</span></td><td class="num">${record({ w: r.w || 0, l: r.l || 0, t: r.t || 0 })}</td><td class="num">${pointValue(r.pf)}</td></tr>`).join("")}</tbody></table>
+          `<tr${r.playoff ? ' class="in"' : ""}><td class="rk"><b>${esc(r.seed)}</b></td><td><span class="tcell">${who(r.owner)}${r.owner === x.champion ? " 🏆" : ""}</span></td><td class="num">${record({ w: r.w || 0, l: r.l || 0, t: r.t || 0 })}</td><td class="num">${ownerPoints(r.pf)}</td></tr>`).join("")}</tbody></table>
           ${plist(x) ? `<h3 class="pm">Playoffs</h3><ul class="poff">${plist(x)}</ul>` : ""}</details>`).join("")}`
       : `<p class="empty">Past seasons will show here once they're added.</p>`;
 
@@ -1504,7 +1510,7 @@
       const next = (D.weeks || []).filter(w => w.owner === me && w.opp === t.id && w.status !== "final" && !fr.some(r => r.week === w.week && r.owner === me)).sort((a, b) => a.week - b.week)[0];
       return { t, life, cur, last: m[0], next, n: m.length, po: po.length }; });
     const rlist = `<ul class="rivals">${riv.map(x => `<li><span class="rvt">${crest(x.t)}${tname(x.t)}</span><span class="rvr"><b class="${x.life.w > x.life.l ? "up" : x.life.w < x.life.l ? "dn" : ""}">${record(x.life)}</b><span class="as">${x.n ? `lifetime${x.n && (x.cur.w + x.cur.l + x.cur.t) ? " · " + record(x.cur) + " this year" : ""}` : "no games yet"}</span></span>
-        <span class="rvl">${x.last ? `Last: ${x.last.g.cur ? "" : esc(x.last.g.season) + " "}${x.last.g.round ? esc(x.last.g.round) : "Wk " + x.last.g.week} <span class="res ${x.last.result.toLowerCase()}">${x.last.result}</span> ${pointValue(x.last.points)}–${pointValue(x.last.against)}` : ""}${x.po ? ` · ${x.po} playoff meeting${x.po > 1 ? "s" : ""}` : ""}${x.next ? `${x.last ? " · " : ""}Next: Wk ${x.next.week}` : ""}</span></li>`).join("")}</ul>`;
+        <span class="rvl">${x.last ? `Last: ${x.last.g.cur ? "" : esc(x.last.g.season) + " "}${x.last.g.round ? esc(x.last.g.round) : "Wk " + x.last.g.week} <span class="res ${x.last.result.toLowerCase()}">${x.last.result}</span> ${ownerPoints(x.last.points)}–${ownerPoints(x.last.against)}` : ""}${x.po ? ` · ${x.po} playoff meeting${x.po > 1 ? "s" : ""}` : ""}${x.next ? `${x.last ? " · " : ""}Next: Wk ${x.next.week}` : ""}</span></li>`).join("")}</ul>`;
     const hasPast = seasons.length > 0;
 
     // Draft recap: pick order from the Draft tab; performance = average2.0 season average (sheet value). The site ranks drafted
@@ -1552,7 +1558,7 @@
     const nav = `<nav class="jump" aria-label="On this page"><a href="#hof" data-jump="fch">Champions</a><a href="#hof" data-jump="fst">All-time standings</a><a href="#hof" data-jump="fh2h">Head-to-head</a><a href="#hof" data-jump="fbig">Biggest wins</a><a href="#hof" data-jump="fstk">Streaks</a><a href="#hof" data-jump="fpl">Best player weeks</a><a href="#hof" data-jump="frec">Record book</a></nav>`;
 
     // Champions + title-game lineups (the four starters in that season's final-round scoring tab).
-    const lineup = (side, champ) => side ? `<div class="hl${champ ? " win" : ""}"><h4>${champ ? "🏆 " : ""}${who(side.owner)}</h4><ol>${(side.starters || []).map(p => `<li><span>${playerLabel(p.player)}</span><b>${pointValue(p.score)}</b></li>`).join("")}</ol><p class="hlt">Total <b>${pointValue(side.total)}</b></p></div>` : "";
+    const lineup = (side, champ) => side ? `<div class="hl${champ ? " win" : ""}"><h4>${champ ? "🏆 " : ""}${who(side.owner)}</h4><ol>${(side.starters || []).map(p => `<li><span>${playerLabel(p.player)}</span><b>${pointValue(p.score)}</b></li>`).join("")}</ol><p class="hlt">Total <b>${ownerPoints(side.total)}</b></p></div>` : "";
     const tl = Object.entries(titles).sort((a, b) => b[1] - a[1]);
     const champs = `<ul class="hofch">${seasons.map(x => { const t = x.titleGame;
       return `<li><h3><span class="yr">${esc(x.year)}</span> <span class="ch">${who(x.champion)}</span>${titles[ownerId(x.champion)] > 1 ? ` <span class="as">${titles[ownerId(x.champion)]}× champ</span>` : ""}</h3>
@@ -1583,7 +1589,7 @@
     // Biggest wins (margin between the two sheet totals), longest streaks, best individual weeks.
     const big = hBy(games.filter(g => g.winner), g => g.margin).slice(0, 5);
     const bigs = `<ol class="hofl">${big.map(g => { const wp = g.winner === g.a ? g.aPts : g.bPts, lp = g.winner === g.a ? g.bPts : g.aPts;
-      return `<li><span class="hw">${hGame(g)}</span><b>+${pts(g.margin)}</b><span class="as">${pointValue(wp)}–${pointValue(lp)} · ${hWhen(g)}</span></li>`; }).join("")}</ol>`;
+      return `<li><span class="hw">${hGame(g)}</span><b>+${pts(g.margin)}</b><span class="as">${ownerPoints(wp)}–${ownerPoints(lp)} · ${hWhen(g)}</span></li>`; }).join("")}</ol>`;
     const st = hStreaks(sides).slice(0, 5);
     const stks = `<ol class="hofl">${st.map(x => `<li><span class="hw">${who(x.owner)}</span><b>${x.n}W</b><span class="as">${x.cur ? "This season" : esc(x.yr)} · ${hWeeks(x)}</span></li>`).join("")}</ol>`;
     const pw = seasons.flatMap(x => (x.topWeeks || []).map(p => ({ ...p, yr: x.year }))).sort((a, b) => b.score - a.score).slice(0, 10);
@@ -1594,7 +1600,7 @@
     const recs = bookFor(games, sides, false);
     const seasonRows = seasons.flatMap(x => (x.standings || []).map(r => ({ ...r, yr: x.year })));
     if (seasonRows.length) { const mw = hBy(seasonRows, r => r.w + r.pf / 1e6)[0], mp = hBy(seasonRows, r => r.pf)[0];
-      recs.push(hAward("🥇", "Most wins in a season", who(mw.owner), `${mw.w}–${mw.l}`, `${mw.yr} regular season`), hAward("💰", "Most points in a season", who(mp.owner), pointValue(mp.pf), `${mp.yr} regular season`)); }
+      recs.push(hAward("🥇", "Most wins in a season", who(mw.owner), `${mw.w}–${mw.l}`, `${mw.yr} regular season`), hAward("💰", "Most points in a season", who(mp.owner), ownerPoints(mp.pf), `${mp.yr} regular season`)); }
     const extra = (H.records || []).map(r => hAward("📜", esc(r.label), r.owner ? who(r.owner) : "", esc(r.value), [r.season, r.week ? "Week " + r.week : "", r.note].filter(Boolean).map(esc).join(" · ")));
 
     return `<section aria-labelledby="hf" class="hofhead"><div class="mhead"><h2 id="hf">🏆 Hall of Fame</h2><span class="sub">${seasons.length} championship seasons</span></div>${nav}</section>
@@ -1703,12 +1709,12 @@
     const close = by(pairs, p => -p.margin)[0], blow = by(pairs, p => p.margin)[0];
     const loss = by(rows.filter(lost), r => r.points)[0], win = by(rows.filter(won), r => -r.points)[0];
     const pr = p => `${cr(p.a.owner)}${tn(p.a.owner)} <span class="v">vs</span> ${cr(p.b.owner)}${tn(p.b.owner)}`;
-    let aw = [award("🔥", "Top score", `${cr(hi.owner)}${tn(hi.owner)}`, pointValue(hi.points)),
-      award("🧊", "Lowest score", `${cr(lo.owner)}${tn(lo.owner)}`, pointValue(lo.points)),
+    let aw = [award("🔥", "Top score", `${cr(hi.owner)}${tn(hi.owner)}`, ownerPoints(hi.points)),
+      award("🧊", "Lowest score", `${cr(lo.owner)}${tn(lo.owner)}`, ownerPoints(lo.points)),
       award("⚔️", "Closest game", pr(close), pts(close.margin), fin && pts(close.margin) === "0.00" ? "margin · decided on unrounded score" : "margin"),
       award("💥", "Biggest blowout", pr(blow), pts(blow.margin), "margin")];
-    if (loss) aw.push(award("😤", fin ? "Highest-scoring loss" : "Highest score trailing", `${cr(loss.owner)}${tn(loss.owner)}`, pointValue(loss.points)));
-    if (win) aw.push(award("🍀", fin ? "Lowest-scoring win" : "Lowest score leading", `${cr(win.owner)}${tn(win.owner)}`, pointValue(win.points)));
+    if (loss) aw.push(award("😤", fin ? "Highest-scoring loss" : "Highest score trailing", `${cr(loss.owner)}${tn(loss.owner)}`, ownerPoints(loss.points)));
+    if (win) aw.push(award("🍀", fin ? "Lowest-scoring win" : "Lowest score leading", `${cr(win.owner)}${tn(win.owner)}`, ownerPoints(win.points)));
     // Biggest upset (Final weeks only): the winner had the worse win % going into the week. Records entering the week are
     // counted from earlier weeks' Final results in Standings 2.0 (tie = half a win); the result itself is the sheet's.
     if (fin) {
@@ -1719,7 +1725,7 @@
         return record({ w: c("W"), l: c("L"), t: c("T") }); };
       const ups = rows.filter(won).map(r => ({ r, gap: (pctIn(r.opp) ?? NaN) - (pctIn(r.owner) ?? NaN) })).filter(x => x.gap > 0);
       const u = by(ups, x => x.gap)[0];
-      if (u) aw.push(award("🎁", "Biggest upset", `${cr(u.r.owner)}${tn(u.r.owner)} (${recIn(u.r.owner)}) <span class="v">beat</span> ${cr(u.r.opp)}${tn(u.r.opp)} (${recIn(u.r.opp)})`, pointValue(u.r.points), "records going in"));
+      if (u) aw.push(award("🎁", "Biggest upset", `${cr(u.r.owner)}${tn(u.r.owner)} (${recIn(u.r.owner)}) <span class="v">beat</span> ${cr(u.r.opp)}${tn(u.r.opp)} (${recIn(u.r.opp)})`, ownerPoints(u.r.points), "records going in"));
     }
     // Player awards: only for the week whose lineups are in the feed (the current period).
     let players = "";
@@ -1742,7 +1748,7 @@
       if (kds.length) { const t = by(kds, x => x.kd)[0]; pa.push(award("🎯", "Best K/D (starters)", pl(t.p), t.kd.toFixed(2))); }
       players = `<h3 class="pm">Players</h3><ul class="awards">${pa.join("")}</ul>`;
     }
-    const games = pairs.map(p => { const side = r => `<span class="r">${cr(r.owner)}${tn(r.owner)}${r.result ? ` <span class="res ${r.result.toLowerCase()}">${word[r.result] || ""}</span>` : ""}</span><span class="s">${pointValue(r.points)}</span>`;
+    const games = pairs.map(p => { const side = r => `<span class="r">${cr(r.owner)}${tn(r.owner)}${r.result ? ` <span class="res ${r.result.toLowerCase()}">${word[r.result] || ""}</span>` : ""}</span><span class="s">${ownerPoints(r.points)}</span>`;
       return `<a class="mini" href="#${esc(p.a.owner)}">${side(p.a)}${side(p.b)}<span class="mg">Margin ${pts(p.margin)}</span></a>`; }).join("");
     return `<section aria-labelledby="rc"><div class="mhead"><h2 id="rc">Week ${wk} recap</h2>${statusBadge(fin ? "final" : "provisional")}</div>
       <p class="sub">${esc(periodName(pid))}${fin ? "" : " · live, updates as scores come in"}</p>
@@ -2029,7 +2035,7 @@
     const row = sd => { const t = team(sd.team); if (!t) return "";
       const c = sd.change > 0.004 ? "up" : sd.change < -0.004 ? "dn" : "";
       return `<div class="anrow"><div class="anhead">${crest(t)}<b>${tname(t)}</b><span class="anc ${c}">${sd.change > 0.004 ? "+" : ""}${pts(sd.change)}</span></div>
-        <p class="anv">${pointValue(sd.before.total)} now → <b>${pointValue(sd.after.total)}</b> after</p>
+        <p class="anv">${ownerPoints(sd.before.total)} now → <b>${ownerPoints(sd.after.total)}</b> after</p>
         <p class="anst">Best 4 after: ${sd.after.starters.map(x => `${playerLabel(x.name)} <span class="sub">${pointValue(x.avg)}</span>`).join(", ")}</p></div>`; };
     return `<div class="anbox"><h4>📊 Lineup strength <span class="sub">estimate, not a score</span></h4>${r.sides.map(row).join("")}
       ${warn.length ? `<p class="fine">${warn.map(([n, f]) => `<b>${playerLabel(n)}</b> ${flagTag(f)}`).join(" · ")}</p>` : ""}
@@ -2542,7 +2548,7 @@
       const other = g.rows.find(r => r.owner === b.id && r.opp === a.id);
       const hide = !g.final && (g.id !== D.period.id || preEvent());
       const line = (t, score, won) => `<span class="event-team">${crest(t)}<span>${tname(t)}${won ? ' <small class="event-won">Won</small>' : ""}</span>
-        <b>${pointValue(hide ? null : score)}</b></span>`;
+        <b>${ownerPoints(hide ? null : score)}</b></span>`;
       const link = matchupRoute(g,a.id);
       const lines = line(a,r.points,g.final && r.result === "W") + line(b,other?.points ?? r.against,g.final && other?.result === "W");
       return `<a class="event-game" href="#${esc(link)}">${lines}</a>`;
