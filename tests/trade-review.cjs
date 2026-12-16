@@ -44,6 +44,9 @@ const app=fs.readFileSync('js/app.js','utf8');
 const env={D:{trades:[{...t,status:'Under review',ends:new Date(Date.now()+3600000).toISOString()}]},TR:{},
  team:x=>x,tname:x=>x,myTeam:()=>null,esc:x=>x,etFull:()=>'12:12 PM ET',VETOES:4};
 env.setInterval=()=>{};env.document={addEventListener(){}};
+vm.runInNewContext(app.slice(app.indexOf("  const portraits="),app.indexOf('  document.addEventListener("load",e=>')),env);
+assert.match(env.playerLabel("Spart"),/class="face"/);
+assert.match(env.playerLabel("Unknown"),/class="initials"/);
 vm.runInNewContext(app.slice(app.indexOf('  const confirmedVotes'),app.indexOf('  function tradeCard')),env);
 vm.runInNewContext(app.slice(app.indexOf('  function reviewBanner'),app.indexOf('  function route() {')),env);
 assert.match(env.reviewBanner('home'),/href="#trades".*TRADE UNDER REVIEW/);
