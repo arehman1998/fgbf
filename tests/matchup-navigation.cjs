@@ -112,3 +112,33 @@ for(const fn of listeners.touchstart) fn({target:{closest:()=>el},touches:[{clie
 for(const fn of listeners.touchend) fn({changedTouches:[{clientX:275,clientY:300}]});
 assert.equal(loc.hash,"initial");
 console.log("PASS matchup schedule, own team, unique pairings, period changes, no future scores, archived detail, swipe and vertical-scroll guard");
+
+// Event renders the identical period selector within its header card and uses
+// Event-only period routes (including future weeks with no posted scores).
+context.playerLabel = name => name;
+context.preEvent = () => true;
+context.refreshEventStandings = () => {};
+vm.runInContext(app.slice(app.indexOf("  const eventRoute ="),app.indexOf("  const eventSeries =")),context);
+vm.runInContext(app.slice(app.indexOf("  function eventMatchupScores("),app.indexOf("  function refreshEventStandings()")),context);
+vm.runInContext(app.slice(app.indexOf("  function eventView("),app.indexOf('  document.addEventListener("click", e => {\n    const button = e.target.closest("[data-event-sort]")')),context);
+s.series.push({periodId:"1.1",score:999,opp:"Houston Empire"});
+let event = context.eventView("event");
+assert.equal(picker.innerHTML,"");
+assert.match(event,/<section class="event-week">[\s\S]*<h2>Event<\/h2>[\s\S]*<div class="mp-period">/);
+assert.match(event,/href="#event\/min1\.1" aria-label="Previous period"/);
+assert.match(event,/href="#event\/1\.1" aria-label="Next period"/);
+assert.match(event,/<option value="event" selected>Week 2 · Minor 1<\/option>/);
+assert.match(event,/<small>2027-01-08–2027-01-10<\/small>/);
+assert.doesNotMatch(event,/999\.00/);
+event=context.eventView("event/min1.1");
+assert.match(event,/mp-arrow disabled/);
+assert.match(event,/<option value="event\/min1\.1" selected>Week 1 · Kickoff Pro-Am<\/option>/);
+assert.match(event,/href="#event" aria-label="Next period"/);
+assert.match(event,/88\.12/);
+event=context.eventView("event/1.1");
+assert.match(event,/href="#event" aria-label="Previous period"/);
+assert.match(event,/<option value="event\/1\.1" selected>Week 3 · Qualifier 1<\/option>/);
+assert.match(event,/mp-arrow disabled/);
+assert.doesNotMatch(event,/999\.00|data-event-name=/);
+assert.match(event,/Player scores appear after the first stats are posted/);
+console.log("PASS shared Event header period selector, chronological arrows, selected dates, boundary controls, historical scores and future placeholders");

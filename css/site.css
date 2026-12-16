@@ -1401,13 +1401,15 @@ body.xmas[data-view="team"]::before,body.xmas[data-view="team"]::after{opacity:.
 }
 .mp-secondary:hover,.mp-owner-action a:hover{filter:brightness(1.1)}
 .mp-period{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin:0 auto 13px;max-width:520px}
-.mp-period-choice{display:grid;gap:3px;text-align:center}
+.mp-period-choice{display:grid;gap:3px;min-width:0;text-align:center}
 .mp-period-choice select{
   width:100%;min-height:44px;border:1px solid var(--match-card-edge);border-radius:10px;
   background:var(--match-card);color:var(--ink);font:700 15px Inter,system-ui,sans-serif;
   text-align:center;text-overflow:ellipsis;padding:0 6px;cursor:pointer;
 }
 .mp-period-choice small{font-size:11px;color:var(--mute)}
+.mp-period :is(select,a):focus-visible{outline:2px solid var(--match-accent);outline-offset:2px}
+.event-week .event-hero{margin-bottom:13px}
 .mp-arrow{display:grid;place-items:center;width:44px;min-height:44px;color:var(--match-accent);background:var(--match-tint);border:1px solid var(--match-border);border-radius:11px;font-size:29px;font-weight:500;text-decoration:none;line-height:1}
 .mp-arrow:hover{border-color:var(--match-accent)}
 .mp-arrow.disabled{opacity:.24;pointer-events:none}
