@@ -17,12 +17,17 @@ for (const [code,name] of Object.entries(env.C.proCodes)) {
 }
 const players=["Simp","Ethan","Kremp","Reeal"];
 env.st=players.map(n=>env.D.stats.find(p=>p.player===n));
-const start=app.indexOf('<ul class="myfour">');
-const html=vm.runInNewContext('`'+app.slice(start,app.indexOf('</ul>',start)+5)+'`',env);
+Object.assign(env,{
+  flagTag:()=>"",pscoreNum:()=>null,pscoreParts:()=>({main:"—"}),
+  oppStrip:()=>"",pts:n=>String(n)
+});
+vm.runInNewContext(app.slice(app.indexOf("  function pcell"),app.indexOf("  // Roster-news tag")),env);
+const cards=env.st.map(p=>env.pcell(p,false,"l"));
+const html=cards.join("");
 assert.equal((html.match(/class="face"/g)||[]).length,4);
 assert.equal((html.match(/class="playerCrest"/g)||[]).length,4);
-for(const p of env.st){
-  const card=html.split("</li>").find(x=>x.includes(">"+p.player+"<") || x.includes("</span>"+p.player+"<"));
+for(const [index,p] of env.st.entries()){
+  const card=cards[index];
   assert.ok(card.indexOf(p.proTeamLogo)>card.indexOf(p.player+"<"));
   assert.ok(card.indexOf('class="tag ')>card.indexOf(p.proTeamLogo));
 }
