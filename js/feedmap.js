@@ -10,6 +10,61 @@ var ALIASES = { 'nemensions': 'Nemi', 'tjhaly': 'Teej', 'tjhaley': 'Teej', 'scra
 function canon(v) { var t = String(v || '').trim(); return ALIASES[t.toLowerCase()] || t; }
 var KNOWN_PERIODS = { 'min1.1': { start: '2026-12-04', end: '2026-12-13' } };
 
+function scoringPlayers(sc) {
+  var key = function (v) { return canon(v).toLowerCase(); };
+  var num = function (v) {
+    if (/#/.test(String(v))) return null;
+    var t = String(v ?? '').replace(/[^0-9.\-]/g, '');
+    var n = Number(t);
+    return t === '' || !isFinite(n) ? null : n;
+  };
+  var breakdown = {};
+  sc = sc || [];
+  var points = {};
+  sc.slice(1, 23).forEach(function (row) {
+    [1,4,7,10].forEach(function (c) {
+      if (row[c]) points[key(row[c])] = num(row[c + 1]);
+    });
+  });
+  for (var hr = 0; hr < sc.length; hr++) {
+    var hdr = sc[hr] || [], mode = String(hdr[3] || '').trim();
+    if (!mode || String(hdr[1] || '').trim() || !hdr.some(function (v) { return v === '↓'; })) continue;
+    var blocks = [], opp = null;
+    for (var c3 = 8; c3 < hdr.length; c3++) {
+      var hv = String(hdr[c3] || '').trim();
+      if (hv === '↓') {
+        var pc = c3 + 4, series = null, slot = null;
+        var block = pc >= 110 ? 15 + (pc - 110) / 5 : (pc - 13) / 5;
+        if ([93,98,103].indexOf(pc) >= 0) {
+          series = 'Final';
+          slot = (pc - 93) / 5;
+        } else if (Number.isInteger(block) && (pc <= 83 || pc >= 110) && block >= 0 && block < 24) {
+          series = 1 + Math.floor(block / 2);
+          slot = block % 2;
+        }
+        blocks.push({ col: c3, opp: opp, series: series, slot: slot });
+      }
+      else if (hv && hv.indexOf("·") < 0 && !/^[\d.]+$/.test(hv)) opp = hv;  // opponent code, e.g. M8G
+    }
+    var teamN = num((sc[hr + 1] || [])[2]);
+    for (var pr = hr + 1; pr < sc.length; pr++) {
+      var prow = sc[pr] || [], pname = String(prow[1] || '').trim();
+      if (!pname) break;
+      var maps = [];
+      blocks.forEach(function (b) {
+        var k = num(prow[b.col]), dth = num(prow[b.col + 1]), pts = num(prow[b.col + 3]);
+        if (k === null && dth === null) return;
+        // [opp code, kills, deaths, objective, points, map count or rounds from the header]
+        maps.push([b.opp, k, dth, num(prow[b.col + 2]), pts, num(hdr[b.col + 3]), b.series, b.slot]);
+      });
+      var entry = breakdown[key(pname)] || (breakdown[key(pname)] = { player: canon(pname), score: points[key(pname)] ?? null, modes: [] });
+      entry.modes.push({ mode: mode, k: num(prow[3]), d: num(prow[4]), obj: num(prow[5]), avg: num(prow[6]), n: teamN, maps: maps });
+    }
+  }
+
+  return breakdown;
+}
+
 function toFeed(s) {
   var key = function (v) { return canon(v).toLowerCase(); };
   var num = function (v) { if (/#/.test(String(v))) return null; var t = String(v || '').replace(/[^0-9.\-]/g, ''); var n = Number(t); return t === '' || !isFinite(n) ? null : n; };
@@ -187,32 +242,7 @@ function toFeed(s) {
   // Header cells to the right name each opponent (e.g. "M8G") and mark each map with "↓";
   // under a "↓" sit kills, deaths, objective, points, and the header cell over points holds that map's count
   // (1 map, or the map's rounds for SnD). Unplayed maps are skipped. Values as the sheet shows them.
-  var breakdown = {};
-  var sc = s.scoring || [];
-  for (var hr = 0; hr < sc.length; hr++) {
-    var hdr = sc[hr] || [], mode = String(hdr[3] || '').trim();
-    if (!mode || String(hdr[1] || '').trim() || !hdr.some(function (v) { return v === '↓'; })) continue;
-    var blocks = [], opp = null;
-    for (var c3 = 8; c3 < hdr.length; c3++) {
-      var hv = String(hdr[c3] || '').trim();
-      if (hv === '↓') blocks.push({ col: c3, opp: opp });
-      else if (hv && hv.indexOf("·") < 0 && !/^[\d.]+$/.test(hv)) opp = hv;  // opponent code, e.g. M8G
-    }
-    var teamN = num((sc[hr + 1] || [])[2]);
-    for (var pr = hr + 1; pr < sc.length; pr++) {
-      var prow = sc[pr] || [], pname = String(prow[1] || '').trim();
-      if (!pname) break;
-      var maps = [];
-      blocks.forEach(function (b) {
-        var k = num(prow[b.col]), dth = num(prow[b.col + 1]), pts = num(prow[b.col + 3]);
-        if (k === null && dth === null) return;
-        // [opp code, kills, deaths, objective, points, map count or rounds from the header]
-        maps.push([b.opp, k, dth, num(prow[b.col + 2]), pts, num(hdr[b.col + 3])]);
-      });
-      var entry = breakdown[key(pname)] || (breakdown[key(pname)] = { player: pname, modes: [] });
-      entry.modes.push({ mode: mode, k: num(prow[3]), d: num(prow[4]), obj: num(prow[5]), avg: num(prow[6]), n: teamN, maps: maps });
-    }
-  }
+  var breakdown = scoringPlayers(s.scoring);
 
   var pStatus = matchups.length && matchups.every(function (m) { return m.status === 'final'; }) ? 'final' : 'provisional';
   var dates = known[periodId] || {};
@@ -299,5 +329,6 @@ function toDraft(rows) {
 }
 
 window.FGBF_TOFEED = toFeed;
+window.FGBF_SCORING_PLAYERS = scoringPlayers;
 window.FGBF_DRAFT = toDraft;
 })();
