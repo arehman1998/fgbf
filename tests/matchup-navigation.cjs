@@ -1,0 +1,102 @@
+const assert = require("node:assert/strict"), fs = require("node:fs"), vm = require("node:vm");
+const app = fs.readFileSync("js/app.js","utf8");
+const sample = require("../data/sample.json");
+const clone = x => JSON.parse(JSON.stringify(x));
+const D = clone(sample);
+D.period = {id:"min1.2",label:"Minor 1",start:"2027-01-08",end:"2027-01-10",status:"provisional"};
+D.nextPeriod = {id:"1.1",label:"Qualifier 1",start:"2027-01-15",end:"2027-01-17"};
+D.periods = [{id:"min1.1",start:"2026-12-04",end:"2026-12-13"},D.period,D.nextPeriod];
+D.matchups = sample.matchups.map(m=>({...m,periodId:"min1.2",home:{...m.home,total:0},away:{...m.away,total:0}}));
+D.lineups = sample.lineups.map(l=>({...l,periodId:"min1.2"}));
+const pairRows = (periodId, week, final) => sample.matchups.flatMap(m =>
+  [[m.home,m.away],[m.away,m.home]].map(([a,b]) => ({periodId,week,owner:a.teamId,opp:b.teamId,
+    points:final ? a.total : 999,against:final ? b.total : 999,status:final?"final":"provisional",
+    result:final ? (a.total > b.total ? "W":"L") : null})));
+D.weeks = [...pairRows("min1.1",1,true),...pairRows("min1.2",2,false),...pairRows("1.1",3,false)];
+D.bp = [];
+D.eventResults = [];
+const player = D.lineups.find(l => l.teamId === "ar").starters[0];
+const s= D.stats.find(p=>p.player===player.player);
+s.proTeam="Paris Gentle Mates";
+player.proTeam=s.proTeam;
+s.series=[{periodId:"min1.1",opp:"Houston Empire",score:90}];
+D.eventResults=[{id:"fixture",periodId:"min1.1",t1:"Paris Gentle Mates",t2:"Houston Empire",w:1,s1:3,s2:1,start:"2026-12-05T12:00:00Z"}];
+const archive={player:player.player,score:88.12,modes:[{mode:"HP",avg:46,maps:[["HOU",30,20,60,46,1,1,0]]}]};
+const picker={innerHTML:""}, listeners={}, loc={hash:"#matchup"};
+const context={
+  window:{},D, C:{timeZone:"America/New_York",proCodes:{HOU:"Houston Empire"}},
+  $:()=>picker, document:{addEventListener:(type,fn)=>{(listeners[type]??=[]).push(fn)}},
+  location:loc, esc:String, pts:n=>Number.isFinite(n)?n.toFixed(2):"—",
+  periodName:id=>({ "min1.1":"Kickoff Pro-Am", "min1.2":"Minor 1","1.1":"Qualifier 1" })[id],
+  pointValue:n=>Number.isFinite(n)?n.toFixed(2):"—",
+  phaseBadge:(_,phase)=>phase, periodPhase:()=>"up", record:r=>r.w+"–"+r.l,
+  pct0:n=>Math.round(n*100), estMatch:()=>null, tname:t=>t.name || t.owner,
+  crest:t=>"<img alt='"+t.id+"'>", portrait:p=>"<i>"+p.player+"</i>", canonName:String,
+  playerTeamInfo:n=>({name:D.stats.find(s=>s.player===n)?.proTeam}),
+  proSlug:n=>n.toLowerCase().replaceAll(" ","-"), roleOf:()=>null, roleBadge:()=>"<i>role</i>",
+  roleCls:()=>"", pstate:()=>({k:"pre"}), pscoreHtml:()=> "—", pscoreNum:p=>p.score,
+  oppName:c=>({HOU:"Houston Empire"})[c], playedOrb:(s,r)=>"<i class='ob "+(r?r.won?"w":"l":"neutral")+"'>"+s.opp+"</i>",
+  eventStats:g=>g.id==="min1.1"?{[player.player.toLowerCase()]:archive}:{},
+  eventSeries:(s,g)=>(s?.series||[]).filter(x=>x.periodId===g.id),
+  archivedMatchup:()=>({teams:Object.fromEntries(sample.lineups.map(l=>[l.teamId,l]))}),
+  eventArchives:new Map([["min1.1",{data:{}}]]), loadEventArchive:()=>{},
+  myTeam:()=>"ar", team:id=>D.teams.find(t=>t.id===id),
+  range:(a,b)=>a+"–"+b, md:s=>s, etTime:s=>s, h2hView:()=>"",seasonView:()=>"",
+  flagTag:()=>"", startSit:()=>"",lineupWarn:()=>"",
+  starBtn:()=>"",formGraph:(s,label)=>"<div>"+label+":"+s.series?.map(x=>x.score).join(",")+"</div>",
+  AVG_NOTE:"",ROUND_NOTE:"",breakdownView:bd=>"Where the points came from · "+bd.modes[0].mode,
+  eventSeriesMaps:()=> "Series and map stats", Date:class extends Date{constructor(...args){super(...(args.length?args:["2026-12-16T19:00:00Z"]))}}
+};
+vm.createContext(context);
+vm.runInContext(fs.readFileSync("js/cdl-events.js","utf8"),context);
+vm.runInContext(app.slice(app.indexOf("  // Matchup navigation uses"),app.indexOf("  // Every team's live roster")),context);
+const list=context.matchupPeriods();
+assert.equal(list.map(x=>x.id).join(","),"min1.1,min1.2,1.1");
+assert.equal(list[0].final,true);
+assert.equal(list[2].future,true);
+const initial=context.matchupSelection("matchup");
+assert.equal(initial.g.id,"min1.2");
+assert.equal(initial.selected.owner,"ar");
+assert.equal(initial.index,0);
+assert.equal(initial.pairings.length,4);
+const unique=initial.pairings.flatMap(p=>[p.owner,p.opp]);
+assert.equal(new Set(unique).size,8);
+let html=context.teamView("matchup");
+assert.match(html,/data-match-swipe/);
+assert.match(html,/Previous period/);
+assert.match(html,/Next period/);
+assert.match(html,/Upcoming/);
+assert.doesNotMatch(html,/999\.00/);
+assert.doesNotMatch(html,/Head-to-head<\/a>/);
+const future=context.matchupSelection("match/1.1/ar");
+assert.equal(context.matchupLineup(future.g,"ar").preview,true);
+html=context.teamView("match/1.1/ar");
+assert.match(html,/Current roster preview/);
+assert.doesNotMatch(html,/999\.00/);
+assert.match(html,/data-match-period="1.1"/);
+const past=context.matchupSelection("match/min1.1/ar");
+assert.equal(context.matchupLineup(past.g,"ar").preview,undefined);
+assert.equal(past.selected.owner,"ar");
+html=context.teamView("match/min1.1/ar");
+assert.match(html,/data-match-period="min1.1"/);
+assert.match(html,/ob [wl]/);
+assert.match(html,/Winner|Loss/);
+const modal=context.matchupPlayerSheet(player.player,past.g,"ar");
+assert.match(modal,/Kickoff Pro-Am score/);
+assert.match(modal,/Selected period:90/);
+assert.match(modal,/Where the points came from/);
+assert.match(modal,/Series and map stats/);
+assert.doesNotMatch(modal,/Minor 1 score/);
+const up=context.matchupPlayerSheet(player.player,future.g,"ar");
+assert.match(up,/Qualifier 1 score/);
+assert.match(up,/has not started/);
+assert.doesNotMatch(up,/Where the points came from/);
+const el={dataset:{next:"match/min1.2/lij",prev:""},isConnected:true};
+for(const fn of listeners.touchstart) fn({target:{closest:()=>el},touches:[{clientX:300,clientY:100}]});
+for(const fn of listeners.touchend) fn({changedTouches:[{clientX:100,clientY:105}]});
+assert.equal(loc.hash,el.dataset.next);
+loc.hash="initial";
+for(const fn of listeners.touchstart) fn({target:{closest:()=>el},touches:[{clientX:300,clientY:100}]});
+for(const fn of listeners.touchend) fn({changedTouches:[{clientX:275,clientY:300}]});
+assert.equal(loc.hash,"initial");
+console.log("PASS matchup schedule, own team, unique pairings, period changes, no future scores, archived detail, swipe and vertical-scroll guard");
