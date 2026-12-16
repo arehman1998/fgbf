@@ -313,6 +313,19 @@
     return [open, ...list.filter(g => g.final).reverse()].filter(Boolean);
   }
 
+  function allMatchups(group, me) {
+    const seen = new Set(), games = [];
+    for (const row of group.rows) {
+      if (!team(row.owner) || !team(row.opp)) continue;
+      const key = [row.owner,row.opp].sort().join("|");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (row.owner === me || row.opp === me) games.unshift(group.rows.find(r => r.owner === me && r.opp === row.owner) || row);
+      else games.push(row);
+    }
+    return games.map(row => matchupBoard(group,row,true)).join("");
+  }
+
   function scoresView(key) {
     const weeks = scoreWeeks(), me = myTeam();
     const link = g => g === weeks[0] ? "scores" : "scores/" + encodeURIComponent(g.id);
@@ -339,8 +352,7 @@
     }).join("");
     return `<section aria-labelledby="weekly-heading"><div class="mhead"><h2 id="weekly-heading">${esc(periodName(selected.id))}</h2><span class="sub">${label(selected)}</span></div>
       ${body ? `<table class="weekly-board" aria-label="All team scores"><thead><tr><th>#</th><th>Team</th><th class="num">Points</th><th>Opp.</th><th aria-label="Result">W/L</th></tr></thead><tbody>${body}</tbody></table>` : '<p class="empty">Pairings haven’t been posted yet.</p>'}
-      ${(current || selected.final) && body ? '<p class="fine">Tap a team to see its lineup and matchup.</p>' : ""}
-      ${selected !== weeks[0] ? '<a class="sub" href="#scores">Back to latest week</a>' : ""}</section>`;
+      ${selected !== weeks[0] ? '<a class="sub" href="#scores">Back to latest week</a>' : ""}</section>${allMatchups(selected,me)}`;
   }
 
   const pastRoute = (g, id) => "match/" + encodeURIComponent(g.id) + "/" + id;
@@ -357,21 +369,32 @@
     if (!group) return scoresView("scores");
     const row = group.rows.find(r => pastRoute(group,r.owner) === key);
     if (!row || !team(row.opp)) return scoresView("scores/" + encodeURIComponent(group.id));
-    const a = team(row.owner), b = team(row.opp);
-    const other = group.rows.find(r => r.owner === b.id && r.opp === a.id);
+    const a = team(row.owner);
     const options = group.rows.filter(r => team(r.opp)).map(r =>
       [pastRoute(group,r.owner), tname(team(r.owner)) + " vs " + tname(team(r.opp))]);
     $("#picker").innerHTML = matchupTabs(key,false,"scores/" + encodeURIComponent(group.id)) +
       matchupWeeks(a.id,key) + routeMenu("Matchup",options,key);
-    const snapshot = D.grades?.weeks?.find(w => w.periodId === group.id)?.matchup;
-    const left = snapshot?.teams?.[a.id], right = snapshot?.teams?.[b.id];
+    return matchupBoard(group,row,false);
+  }
+
+  function matchupBoard(group,row,compact) {
+    const a = team(row.owner), b = team(row.opp);
+    const other = group.rows.find(r => r.owner === b.id && r.opp === a.id);
+    const current = group.id === D.period.id;
+    const upcoming = !group.final && (!current || preEvent());
+    const snapshot = group.final && D.grades?.weeks?.find(w => w.periodId === group.id)?.matchup;
+    const live = id => current && D.lineups?.find(l => l.periodId === group.id && l.teamId === id);
+    const useLive = current && !snapshot;
+    const title = compact ? tname(a) + " vs " + tname(b) : esc(periodName(group.id)) + " matchup";
+    const left = useLive ? live(a.id) : snapshot?.teams?.[a.id], right = useLive ? live(b.id) : snapshot?.teams?.[b.id];
     const half = (t,score,result,side) => `<div class="mh ${side}">
       <div class="mhtop">${crest(t)}<span class="lead">${result === "W" ? "Winner" : result === "T" ? "Tie" : ""}</span></div>
       <div class="wbar" aria-hidden="true"><span style="width:${result === "W" ? 100 : 0}%"></span></div>
-      <span class="mtot">${pts(score)}</span><span class="tn">${tname(t)}</span>
+      <span class="mtot">${upcoming ? "—" : pts(score)}</span><span class="tn">${tname(t)}</span>
       <span class="rec">${esc(t.ownerName || t.owner || "")}</span></div>`;
     const cards = part => {
       const l = left?.[part] || [], r = right?.[part] || [];
+      if (useLive) return l.length || r.length ? `<div class="pgrid">${pairs(l,r,part === "bench")}</div>` : '<p class="empty">Lineup unavailable.</p>';
       const cell = (p,side) => {
         if (!p) return `<div class="pc empty ${side}">Unavailable</div>`;
         const name = canonName(p.player), role = roleOf(name);
@@ -383,13 +406,14 @@
       return '<div class="pgrid">' + Array.from({length:Math.max(l.length,r.length)},(_,i) =>
         `<div class="prow">${cell(l[i],"l")}${cell(r[i],"r")}</div>`).join("") + '</div>';
     };
-    return `<section class="board sl" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(periodName(group.id))} matchup</h2>${phaseBadge("final")}</div>
-      <div class="mhs">${half(a,row.points,row.result,"l")}<span class="vs">VS</span>${half(b,other?.points ?? row.against,other?.result,"r")}</div></section>
-      ${h2hView(a,b)}
-      <section><div class="mhead"><h2>Starters</h2><span class="sub">Final event averages</span></div>${cards("starters")}
+    const board = `<section class="board sl"><div class="mhead"><h2>${title}</h2>${phaseBadge(group.final ? "final" : "provisional", upcoming ? "up" : undefined)}</div>
+      <div class="mhs">${half(a,row.points,group.final && row.result,"l")}<span class="vs">VS</span>${half(b,other?.points ?? row.against,group.final && other?.result,"r")}</div></section>`;
+    if (!current && !group.final) return board;
+    return board + (compact ? "" : h2hView(a,b)) + `
+      <section><div class="mhead"><h2>Starters</h2>${group.final ? '<span class="sub">Final event averages</span>' : ""}</div>${cards("starters")}
       <h3 class="bhd">Bench <span class="sub">doesn’t count toward the total</span></h3>${cards("bench")}
-      <p class="fine">${snapshot ? "Final averages come from this event. Roles and logos reflect current player profiles." : "The final player scores haven’t reached the feed yet."}
-      ${snapshot?.rebuilt ? "Bench assignments reconstructed from transaction history." : ""}</p></section>`;
+      ${useLive ? "" : `<p class="fine">${snapshot ? "Final averages come from this event. Roles and logos reflect current player profiles." : "The final player scores haven’t reached the feed yet."}
+      ${snapshot?.rebuilt ? "Bench assignments reconstructed from transaction history." : ""}</p>`}</section>`;
   }
 
   function teamView(id) {
