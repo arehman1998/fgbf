@@ -377,12 +377,44 @@
     return matchupBoard(group,row,false);
   }
 
+  // FGBF 2027 min1.1 predates the archive. R1:Z12 holds the final four
+  // starters. The last two are the Kickoff bench, scored from B2:L23.
+  const kickoff2027 = {
+    tan: [["Shotzzy",63.56212121212121],["Cellium",82.28912280701753],["CleanX",85.86217391304348],["Snoopy",59.614393939393935],["Nejra",74.31025641025641],["Craze",81.58166666666666]],
+    lij: [["Decieves",85.25882352941176],["O4",89.64183006535947],["Super",74.81287878787879],["Sib",64.88912280701754],["Teej",67.58568306010929],["Flames",63.56]],
+    roho: [["Mercules",80.90454545454546],["Abezy",79.0990909090909],["Drazah",73.75895424836601],["Envoy",74.31227272727273],["Owake",50.32564102564102],["Gwinn",80.41000000000001]],
+    ar: [["Simp",85.54761904761905],["Ethan",83.19434782608695],["Kremp",63.63859649122807],["Reeal",78.96060606060607],["Iconz",85.67471264367816],["Skyz",57.13974358974359]],
+    shah: [["Renkor",80.18231884057971],["Kips",63.014347826086954],["Alluka",73.84666666666666],["Estreal",72.15701754385965],["Nastie",67.79210526315791],["Swooty",55.71458333333334]],
+    chin: [["Hydra",97.51333333333334],["Lurqxx",96.52843137254902],["Huke",75.18636363636364],["Abe",63.59009107468123],["Cammy",77.50882352941177],["KB",42.175]],
+    ilya: [["Scrap",92.00904761904762],["Dashy",76.02575757575757],["Pred",62.502941176470586],["DK",66.83977272727273],["Manny",33.1],["Nemi",67.326875]],
+    huq: [["Abuzah",79.12967320261437],["Ghosty",74.75590909090909],["Kismet",89.35824561403508],["Neptune",86.7921052631579],["Mince",63.98708333333333],["Vik",57.223124999999996]],
+  };
+  function archivedMatchup(group) {
+    const live = D.grades?.weeks?.find(w => w.periodId === group.id)?.matchup;
+    if (D.season !== 2027 || group.id !== "min1.1") return live;
+    const teams = {...live?.teams};
+    for (const r of group.rows) {
+      const values = kickoff2027[r.owner];
+      if (!Array.isArray(values)) continue;
+      const players = values.map(([player,score]) => ({player,score}));
+      const starters = players.slice(0,4);
+      if (pts(starters.reduce((n,p) => n+p.score,0)) !== pts(r.points)) continue;
+      const saved = teams[r.owner];
+      teams[r.owner] = {
+        starters: saved?.starters?.length === 4 ? saved.starters : starters,
+        bench: saved?.bench?.length === 2 ? saved.bench : players.slice(4),
+        draftBench: r.owner === "chin" && !saved?.bench?.length
+      };
+    }
+    return {...live, teams};
+  }
+
   function matchupBoard(group,row,compact) {
     const a = team(row.owner), b = team(row.opp);
     const other = group.rows.find(r => r.owner === b.id && r.opp === a.id);
     const current = group.id === D.period.id;
     const upcoming = !group.final && (!current || preEvent());
-    const snapshot = group.final && D.grades?.weeks?.find(w => w.periodId === group.id)?.matchup;
+    const snapshot = group.final && archivedMatchup(group);
     const live = id => current && D.lineups?.find(l => l.periodId === group.id && l.teamId === id);
     const useLive = current && !snapshot;
     const title = compact ? tname(a) + " vs " + tname(b) : esc(periodName(group.id)) + " matchup";
@@ -413,6 +445,7 @@
       <section><div class="mhead"><h2>Starters</h2>${group.final ? '<span class="sub">Final event averages</span>' : ""}</div>${cards("starters")}
       <h3 class="bhd">Bench <span class="sub">doesn’t count toward the total</span></h3>${cards("bench")}
       ${useLive ? "" : `<p class="fine">${snapshot ? "Final averages come from this event. Roles and logos reflect current player profiles." : "The final player scores haven’t reached the feed yet."}
+      ${left?.draftBench || right?.draftBench ? "Chin’s sixth pick was KB per the draft. Kickoff bench spot unconfirmed." : ""}
       ${snapshot?.rebuilt ? "Bench assignments reconstructed from transaction history." : ""}</p>`}</section>`;
   }
 
