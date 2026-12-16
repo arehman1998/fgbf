@@ -129,7 +129,13 @@ window.FGBF_ADAPTER = (() => {
       bpFromFeed = !!(feed?.raw?.bp?.length && Array.isArray(feed.raw.bp));
       const bpRaw = feed && feed.raw && Array.isArray(feed.raw.bp) && feed.raw.bp.length ? feed.raw.bp : (st.bp || []);
       const evp = st.eventPeriods || {};
-      if (d) d.bp = bpRaw.map(m => ({ ...m, periodId: (sp.length ? periodFor(sp, m.ev, m.start) : evp[String(m.ev)]) || null }));
+      if (d) {
+        const withPeriod = m => ({ ...m, periodId: (sp.length ? periodFor(sp, m.ev, m.start) : evp[String(m.ev)]) || null });
+        d.bp = bpRaw.map(withPeriod);
+        // Retain finished archive matches when they age out of the feed's recent results window.
+        d.eventResults = [...new Map([...(st.bp || []).map(withPeriod), ...d.bp].filter(m => m.w)
+          .map(m => [String(m.id), { ...m, periodId: m.periodId || evp[String(m.ev)] || null }])).values()];
+      }
       if (d) d.periodNames = Object.fromEntries(sp.filter(p => p.name).map(p => [p.id, p.name]));
       // Pro roster news: Breaking Point transfers (feed, else the copy in static.json) + the optional Player Status tab.
       if (d) { d.transfers = feed && feed.raw && Array.isArray(feed.raw.transfers) ? feed.raw.transfers : (st.transfers || []);
@@ -152,6 +158,7 @@ window.FGBF_ADAPTER = (() => {
       matchups: d.matchups || [], lineups: d.lineups || [],
       periodNames: d.periodNames || {}, proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || [], transactions: d.transactions || null,
       draft: d.draft || null, trades: d.trades || null, tradeInbox: d.tradeInbox || {}, lineupSaved: d.lineupSaved || null, amPlayers: d.amPlayers || null, waivers: d.waivers || null, periods, transfers: d.transfers || [], playerStatus: d.playerStatus || [],
+      eventResults: d.eventResults || d.bp || [],
       estimates: d.estimates && d.estimates.v ? d.estimates : null,
       grades: d.grades && d.grades.v ? d.grades : null,
       allPlay: d.allPlay && d.allPlay.v ? d.allPlay : null

@@ -1295,7 +1295,11 @@ a.event-game:hover{border-color:var(--event-accent)}
 .event-table .event-team-heading{background:var(--event-tint);color:var(--event-accent);text-align:left;font-weight:700}
 .event-team-heading>span{display:flex;align-items:center;gap:8px}
 .event-team-heading .pro{width:21px;height:21px}
-.event-table .event-count,.event-no-results{color:var(--mute)}
+.event-team-heading small{margin-inline-start:auto;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.event-table .event-orbs{border:0;margin:1px 0 4px;padding:0 2px 0 36px;gap:7px}
+.event-table .event-orbs .ob{width:17px;height:17px}
+.event-table .event-orbs .ob img{width:13px;height:13px}
+.event-no-results{color:var(--mute)}
 .event-no-results{margin:0;padding:14px;font-size:.875rem}
 .event-series{padding:8px 0;border-bottom:1px solid var(--line)}
 .event-series summary{cursor:pointer;min-height:34px}
@@ -1331,5 +1335,6 @@ a.event-game:hover{border-color:var(--event-accent)}
   .event-table{font-size:.8rem}.event-table th,.event-table td{padding-inline:5px}
   .event-table th{font-size:.65rem}.event-table .event-player-link{gap:4px;overflow-wrap:anywhere}
   .event-table .miniFace{width:22px;height:22px;flex-shrink:0}.event-table .playerCrest{display:none}
+  .event-table .event-orbs{padding-inline-start:2px;gap:6px}
   .event-points .point-value[data-point-band]{padding-inline:4px}
 }
