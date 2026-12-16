@@ -281,9 +281,71 @@
   }
   document.addEventListener("click", e => { const b = e.target.closest("[data-share]"); if (b) shareCard(b.dataset.share); });
 
+  function matchupTabs(id, all) {
+    return `<nav class="subtabs" aria-label="Matchup views">
+      <a href="#${esc(id)}" ${all ? "" : 'aria-current="page"'}>Head-to-head</a>
+      <a href="#scores" ${all ? 'aria-current="page"' : ""}>All scores</a></nav>`;
+  }
+
+  // The sheet controls publication, including tiebreaks. Show one unfinished period.
+  function scoreWeeks() {
+    const groups = new Map();
+    for (const w of D.weeks || []) {
+      if (!w.periodId || !team(w.owner)) continue;
+      if (!groups.has(w.periodId)) groups.set(w.periodId, {id:w.periodId, week:w.week, rows:[]});
+      groups.get(w.periodId).rows.push(w);
+    }
+    const current = D.period.id;
+    if (!groups.has(current)) {
+      const rows = [];
+      for (const m of D.matchups.filter(m => m.periodId === current)) {
+        for (const [a,b] of [[m.home,m.away],[m.away,m.home]]) {
+          rows.push({owner:a.teamId, opp:b.teamId, points:a.total, against:b.total, status:m.status,
+            result:m.tie ? "T" : m.winnerTeamId ? (m.winnerTeamId === a.teamId ? "W" : "L") : null});
+        }
+      }
+      groups.set(current, {id:current, rows});
+    }
+    const list = [...groups.values()].sort((a,b) => a.week - b.week);
+    for (const g of list) g.final = g.rows.length ? g.rows.every(r => r.status === "final") : D.period.status === "final";
+    const active = groups.get(current);
+    const open = active.final ? list.slice(list.indexOf(active)+1).find(g => !g.final) : active;
+    return [open, ...list.filter(g => g.final).reverse()].filter(Boolean);
+  }
+
+  function scoresView(key) {
+    const weeks = scoreWeeks(), me = myTeam();
+    const link = g => g === weeks[0] ? "scores" : "scores/" + encodeURIComponent(g.id);
+    const selected = weeks.find(g => link(g) === key) || weeks[0];
+    const current = selected.id === D.period.id;
+    const upcoming = !selected.final && (!current || preEvent());
+    const label = g => g.final ? "Final" : g.id !== D.period.id || preEvent() ? "Upcoming" : "In progress";
+    const options = weeks.map(g => [link(g), esc(`${g.week != null ? "W" + g.week + " · " : ""}${periodName(g.id)} · ${label(g)}`)]);
+    $("#picker").innerHTML = matchupTabs(me || D.teams[0].id, true) + routeMenu("Week", options, link(selected));
+    const rows = selected.rows.slice();
+    if (!upcoming) rows.sort((a,b) => (b.points ?? -Infinity) - (a.points ?? -Infinity));
+    const body = rows.map(r => {
+      const t = team(r.owner), opp = team(r.opp);
+      if (!t) return "";
+      const rank = upcoming || r.points == null ? "" : rows.findIndex(x => x.points === r.points)+1;
+      const result = selected.final && ["W","L","T"].includes(r.result) ? r.result : "";
+      const name = `${crest(t)}<span>${tname(t)}</span>`;
+      return `<tr class="${r.owner === me ? "mine" : ""}">
+        <td>${rank}</td><td>${current ? `<a class="tcell" href="#${esc(t.id)}">${name}</a>` : `<span class="tcell">${name}</span>`}</td>
+        <td class="num"><b>${upcoming ? "—" : pts(r.points)}</b></td>
+        <td>${opp ? tname(opp) : "TBD"}<small>${upcoming ? "" : pts(r.against)}</small></td>
+        <td data-result="${result}">${result || "—"}</td></tr>`;
+    }).join("");
+    return `<section aria-labelledby="weekly-heading"><div class="mhead"><h2 id="weekly-heading">${esc(periodName(selected.id))}</h2><span class="sub">${label(selected)}</span></div>
+      ${body ? `<table class="weekly-board" aria-label="All team scores"><thead><tr><th>#</th><th>Team</th><th class="num">Points</th><th>Opp.</th><th aria-label="Result">W/L</th></tr></thead><tbody>${body}</tbody></table>` : '<p class="empty">Pairings haven’t been posted yet.</p>'}
+      ${current && body ? '<p class="fine">Tap a team to see its lineup and matchup.</p>' : ""}
+      ${selected !== weeks[0] ? '<a class="sub" href="#scores">Back to latest week</a>' : ""}</section>`;
+  }
+
   function teamView(id) {
+    if (id === "scores" || id.startsWith("scores/")) return scoresView(id);
     const t = team(id) || D.teams[0];
-    $("#picker").innerHTML = routeMenu("Matchup", D.teams.map(x => {
+    $("#picker").innerHTML = matchupTabs(t.id, false) + routeMenu("Matchup", D.teams.map(x => {
       const game = matchOf(x.id);
       const opponent = game && team(game.home.teamId === x.id ? game.away.teamId : game.home.teamId);
       return [x.id, tname(x) + (opponent ? " vs " + tname(opponent) : "")];
@@ -2217,7 +2279,7 @@
       return `<a class="hgame${a.id === me || b.id === me ? " mine" : ""}" href="#${esc(a.id)}"><span class="ht${lead(a.id)}">${crest(a)}<span>${tname(a)}</span><b>${totalTxt(x, x.home)}</b></span><span class="ht${lead(b.id)}">${crest(b)}<span>${tname(b)}</span><b>${totalTxt(x, x.away)}</b></span></a>`; };
     const st = D.teams.map((x, i) => `${i === 4 ? `<span class="hcut" aria-hidden="true"><span>Playoff line · top 4</span></span>` : ""}<a class="hst${x.id === me ? " mine" : ""}${i < 4 ? " in" : ""}" href="#${esc(x.id)}"><span class="hrk">${esc(x.standing)}${x.move ? moveTag(x.move) : ""}</span>${crest(x)}<span class="hn">${tname(x)}${titleBadge(x)}</span><span class="wl">${record(x.record)}</span></a>`).join("");
     const links = [["#rosters", "Rosters"], ["#league", "Standings"], ["#recap", "Weekly recap"], ["#stats", "Player stats"], ["#compare", "Compare players"], ["#schedule", "Pro schedule"], ["#lineup", "Set lineup"], ["#trades", "Trades"]].concat(C.movesOn ? [["#moves", "Waivers & pickups"]] : []);
-    return `<section aria-labelledby="hgm"><div class="mhead"><h2 id="hgm">This week</h2><span class="sub">${esc(D.period.label)}</span></div><div class="hgames">${ms.map(row).join("")}</div>
+    return `<section aria-labelledby="hgm"><div class="mhead"><h2 id="hgm">This week</h2><span class="sub">${esc(D.period.label)}</span><a class="sub" href="#scores">All scores ›</a></div><div class="hgames">${ms.map(row).join("")}</div>
         <p class="fine">${preEvent() ? `${esc(D.period.label)} starts ${D.period.start ? esc(md(D.period.start)) : "soon"}. Team totals show once its first pro match begins.` : `Live totals; the highlighted side is the ${ms.some(x => x.status === "final") ? "winner" : "provisional leader"}.`}</p>${ROUND_NOTE}</section>
       <section aria-labelledby="htx"><div class="mhead"><h2 id="htx">Recent moves</h2><a class="sub" href="#league">All ›</a></div>${txList(3, me)}</section>
       <section aria-labelledby="hstn"><div class="mhead"><h2 id="hstn">Standings</h2><a class="sub" href="#league">Full table ›</a></div><div class="hsts">${st}</div></section>
