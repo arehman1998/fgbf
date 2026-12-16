@@ -1,6 +1,6 @@
 # FGBF 2027: technical handoff for ChatGPT
 
-Last updated: **December 15, 2026** (transaction reliability). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
+Last updated: **December 16, 2026** (shared owner login). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
 
 This file is the single starting point for an assistant (ChatGPT or another AI) that helps the commissioner with
 FGBF 2027, the eight-owner Call of Duty League fantasy league. Read it fully before you touch the workbook, the
@@ -101,7 +101,7 @@ Script before assuming there are none.
 | Type | Web app, Execute as **Me**, Who has access **Anyone** (`ANYONE_ANONYMOUS`) |
 | URL (`/exec`) | `https://script.google.com/macros/s/AKfycbyY0WFZWy4GlxCSs80XdxJ9luSMgNGgwfz2Lj9YdvX22mrANVcBR8lFtKKfOU32JhRtlw/exec` |
 | Used by | `js/config.js` → `feedUrl` (GET feed) and `lineupUrl` (POST forms). Same URL. |
-| Current version number | Version 36 live per commissioner on Dec 15, 2026. |
+| Current version number | Version 37 verified active Dec 16, 2026. |
 
 Redeploying always keeps the same URL: **Deploy → Manage deployments → pencil (Edit) → Version: New version → Deploy.**
 Never create a *new* deployment: that makes a new URL and the site would stop getting data.
@@ -578,11 +578,17 @@ python3 -m http.server 8000      # then open http://localhost:8000/
 
 ---
 
-### Transaction reliability update · pending deployment
+### Transaction reliability · Version 37
 
-Deploy Lineups.gs, Trades.gs and Moves.gs together on the existing web app deployment. Lineups.gs defines ownerLock_ for all three. No trigger, scoring, property or URL changes. Compare owner lock waits with doPost duration in Executions. A 1.5 second lock timeout rejects before writing. It does not bound total latency.
+Lineups.gs, Trades.gs and Moves.gs were deployed together on the existing web app deployment. Lineups.gs defines ownerLock_ for all three. No trigger, scoring, property or URL changes. Compare owner lock waits with doPost duration in Executions. A 1.5 second lock timeout rejects before writing. It does not bound total latency.
 
 Moves opens batch the claims, standings, rosters and player pool. Warm trade opens batch live offers and rosters. Vote totals refresh every five seconds during visible reviews. The browser waits for a receipt and never retries an ambiguous write automatically. Existing pickup receipts and scheduled Discord retries remain in use. Run all tests/*.cjs with Node. Production timing, trigger runs and Discord delivery need live verification.
+
+### Shared owner login · December 16
+
+Website and installed app only. Keep Apps Script Version 37. Sign in from any owner screen. The first successful response unlocks that screen and starts two parallel read-only requests. The PIN stays in page memory and each request still uses the existing server checks. Sign out before sharing a device. Reloading the page clears the session. After 30 minutes the session expires once any active write finishes. Returning to a screen after 45 seconds rechecks its data unless a draft or error needs attention. Use Refresh to retry a failed preload.
+
+Check the browser console for FGBF open timings by screen. The first open can still take several seconds. Verify on desktop and mobile after deployment. No new scripts, triggers or URLs.
 
 ## 15. Keeping this handoff current
 

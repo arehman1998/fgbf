@@ -111,7 +111,7 @@ async function browser(mode) {
   let posts=0, lookups=0;
   const timers=[];
   const b={performance,crypto:require('node:crypto').webcrypto,AbortController,console:{info(){}},
-    MV:{team:'ar',pin:'test',view:{roster:['Skyz'],available:[{name:'Spart'}]}},C:{lineupUrl:'mock'},route(){},pull(){},
+    owner:{ready:true,pin:'test',revision:0},MV:{team:'ar',view:{roster:['Skyz'],available:[{name:'Spart'}]}},C:{lineupUrl:'mock'},route(){},pull(){},
     setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},
     fetch:async(_,opts)=>{
       const body=JSON.parse(opts.body);
