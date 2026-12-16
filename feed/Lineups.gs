@@ -55,18 +55,29 @@ function doPost(e) {
     out = act.indexOf('trade') === 0 ? handleTrade(req) : act.indexOf('moves') === 0 ? handleMoves(req) : handleLineup(req);   // trades: Trades.gs, moves: Moves.gs
   }
   catch (err) { out = { ok: false, error: 'Request unconfirmed. Reload and check before retrying.' }; console.error(err); }
-  if (out && out.ok && act !== 'load' && !/_load$/.test(act)) out.confirmedAt = Date.now();
+  if (out && out.ok && act !== 'owner_auth' && act !== 'load' && !/_load$/.test(act)) out.confirmedAt = Date.now();
   console.log('doPost ' + (act || '?') + ' ' + (Date.now() - t0) + ' ms');   // Executions log: where the time goes
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
 // Ownership is always read from Rosters 2.0. Private files supply selections only.
 function currentLineup_(team, sh) {
-  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
-  var names = (readRosters_(ss, 'Rosters 2.0')[team] || []).map(function(x){return x.name;});
+  var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  // Only the read path uses the lightweight Values API. Saves read under lock.
+  var rows = sh ? readRosters_(SpreadsheetApp.openById(id), 'Rosters 2.0') :
+    ownerStep_('lineup roster', function() {
+      return rosterRows_(Sheets.Spreadsheets.Values.get(id, "'Rosters 2.0'!A1:P30").values || []);
+    });
+  var names = (rows[team] || []).map(function(x){return x.name;});
   var keys = names.map(function(n){return key_(n);});
   if (keys.length !== 6 || new Set(keys).size !== 6 || keys.some(function(k){return !k;})) throw Error('Roster incomplete');
-  var v = readLineup(sh || SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup'));
+  var v = sh ? readLineup(sh) : ownerStep_('private picks', function() {
+    var data = Sheets.Spreadsheets.Values.get(LINEUP_FILES[team], "'Lineup'!A5:D12").values;
+    if (!data || data.length < 6) throw Error('Incomplete lineup');
+    return parseLineupBlock_(Array.from({length:8}, function(_,i) {
+      return (data[i] || []).concat(['','','','']);
+    }));
+  });
   function owned(n){return n && names[keys.indexOf(key_(n))] || '';}
   v.eligible = names;
   v.defaults = v.defaults.map(owned);
@@ -74,13 +85,20 @@ function currentLineup_(team, sh) {
   return v;
 }
 
+function ownerStep_(label, read) {
+  var start = Date.now();
+  try { return read(); }
+  finally { console.log(label + ' ms ' + (Date.now()-start)); }
+}
+
 function handleLineup(req) {
   var team = String(req.team || '').toLowerCase();
-  var bad = checkPin_(team, req.pin);
+  var bad = ownerStep_('PIN verification', function(){ return checkPin_(team, req.pin); });
   if (bad) return { ok: false, error: bad };
 
+  if (req.action === 'owner_auth') return {ok:true, verified:true};
   // Read current ownership and private selections on every open.
-  if (req.action !== 'save') return { ok: true, lineup: currentLineup_(team), lock: lockState(new Date(), true) };
+  if (req.action !== 'save') return { ok: true, lineup: currentLineup_(team), lock: ownerStep_('lineup lock', function(){ return lockState(new Date(), true); }) };
   var sh = SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup');
   if (req.action === 'save') {
 
@@ -121,7 +139,7 @@ function checkPin_(team, given) {
     cache.put(triesKey, String(tries + 1), TRY_WINDOW);
     return 'Wrong PIN.';
   }
-  cache.remove(triesKey);
+  if (tries) cache.remove(triesKey);
   return null;
 }
 
@@ -138,7 +156,10 @@ function copyToSubmissions(team, picks, when) {
 
 // The owner's file: B7:B10 default starters, C7:C10 their change, D7:D12 eligible roster.
 function readLineup(sh) {
-  var block = sh.getRange('A5:D12').getDisplayValues(), v = block.slice(2);
+  return parseLineupBlock_(sh.getRange('A5:D12').getDisplayValues());
+}
+function parseLineupBlock_(block) {
+  var v = block.slice(2);
   return {
     defaults: v.slice(0, 4).map(function (r) { return r[1]; }),
     changes: v.slice(0, 4).map(function (r) { return r[2]; }),

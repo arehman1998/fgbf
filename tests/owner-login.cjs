@@ -41,24 +41,25 @@ function setup(tab) {
     const ready=ctx.signInOwner(tab,"ar","test-secret");
     ctx.signInOwner(tab,"ar","test-secret");
     assert.equal(requests.length,1);
-    assert.equal(requests[0].body.action,actions[tab]);
-    reply(0);await ready;
-    assert.equal(requests.length,3);
-    assert.deepEqual(requests.map(x=>x.body.action).sort(),Object.values(actions).sort());
+    assert.equal(requests[0].body.action,"owner_auth");
+    reply(0,{ok:true,verified:true});await ready;
+    assert.equal(requests[1].body.action,actions[tab]);
+    assert.equal(requests.length,4);
+    assert.deepEqual(requests.slice(1).map(x=>x.body.action).sort(),Object.values(actions).sort());
     assert.equal(ctx.session().ready,true);
-    assert.ok([ctx.TR.view,ctx.LU.data,ctx.MV.view].filter(Boolean).length===1);
-    reply(2);reply(1);await tick();
+    assert.ok([ctx.TR.view,ctx.LU.data,ctx.MV.view].filter(Boolean).length===0);
+    reply(3);reply(2);reply(1);await tick();
     assert.equal(ctx.LU.picks.join(""),"EBCD");
     for(const k of Object.keys(actions)){
       ctx.location.hash="#"+k;events.hashchange();
       assert.match(ctx[k+"View"](),/Sign out/);
       assert.doesNotMatch(ctx.ownerBar(k),/test-secret|type="password"/);
     }
-    assert.equal(requests.length,3);
+    assert.equal(requests.length,4);
     advance(46000);ctx.location.hash="#lineup";ctx.LU.dirty=true;
-    events.hashchange();assert.equal(requests.length,3);
-    ctx.LU.dirty=false;events.hashchange();assert.equal(requests.length,4);
-    reply(3);await tick();advance(1800000);events.pageshow();
+    events.hashchange();assert.equal(requests.length,4);
+    ctx.LU.dirty=false;events.hashchange();assert.equal(requests.length,5);
+    reply(4);await tick();advance(1800000);events.pageshow();
     assert.equal(ctx.session(),null);
     assert.ok(!ctx.LU.data && !ctx.TR.view && !ctx.MV.view);
     console.log("PASS first screen, background loads, warm navigation, draft, expiry",tab);
@@ -70,11 +71,32 @@ function setup(tab) {
   assert.match(ctx.ownerBar("moves"),/Wrong PIN/);
   ready=ctx.signInOwner("moves","ar","x");reply(1);await ready;
   ctx.clearOwner();
-  ready=ctx.signInOwner("trades","huq","y");reply(4);await ready;
-  reply(2);reply(3);await tick();
+  ready=ctx.signInOwner("trades","huq","y");reply(5);await ready;reply(6);
+  reply(2);reply(3);reply(4);await tick();
   assert.equal(ctx.TR.view.roster[0],"huq");assert.equal(ctx.LU.data,null);
-  reply(5,{ok:false,error:"Service unavailable"});reply(6);await tick();
+  reply(7,{ok:false,error:"Service unavailable"});reply(8);await tick();
   assert.equal(ctx.LU.err,true);assert.equal(ctx.MV.view.roster[0],"huq");
   assert.equal(ctx.session().team,"huq");
   console.log("PASS one failed attempt, logout, cross-team isolation and partial failure");
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// No spreadsheet services in this context. Authentication must work without them.
+{
+  const server = {console};
+  vm.runInNewContext(fs.readFileSync("feed/Lineups.gs","utf8"),server);
+  server.checkPin_ = (team,pin) => team==="ar" && pin==="mock" ? null : "Wrong PIN.";
+  const auth = pin => server.handleLineup({action:"owner_auth",team:"ar",pin});
+  assert.deepEqual({...auth("mock")},{ok:true,verified:true});
+  assert.equal(auth("bad").ok,false);
+  server.PropertiesService={getScriptProperties:()=>({getProperty:()=>"league"})};
+  const names=["A","B","C","D","E","F"];
+  server.rosterRows_=()=>({ar:names.map(name=>({name}))});
+  server.key_=String;
+  server.Sheets={Spreadsheets:{Values:{get:id=>({values:id==="league"?[]:
+    [["saved"],[],["","A","F"],["","B","former"],["","C"],["","D"]]})}}};
+  const lineup=server.currentLineup_("ar");
+  assert.equal(lineup.defaults.join(""),"ABCD");
+  assert.equal(lineup.changes.join(""),"F");
+  assert.equal(lineup.eligible.join(""),"ABCDEF");
+  console.log("PASS PIN without Sheets, sparse private rows and former player filtering");
+}

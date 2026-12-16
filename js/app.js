@@ -1451,7 +1451,7 @@
       }
       if (r.ok !== true) throw Error("Missing acknowledgement");
       if (loading) {
-        if (!(body.action === "load" ? r.lineup : r.view)) throw Error("Missing view");
+        if (body.action === "owner_auth" ? !(r.verified === true || r.lineup) : !(body.action === "load" ? r.lineup : r.view)) throw Error("Missing view");
       } else {
         const valid = body.action === "save" ? r.saved === true && r.lineup :
           body.action === "trade_veto" ? r.vote?.id === body.id && r.vote?.vetoes > 0 :
@@ -1742,7 +1742,7 @@
   }
   function ownerBar(tab) {
     const s = ownerTabs[tab];
-    if (owner && !owner.ready) return '<div class="ownerbar"><span role="status">Checking PIN and opening your team…</span><button type="button" data-owner-out>Cancel</button></div>';
+    if (owner && !owner.ready) return '<div class="ownerbar"><span role="status">Checking PIN…</span><button type="button" data-owner-out>Cancel</button></div>';
     if (owner) {
       const loaded = s === LU ? LU.data : s.view;
       return `<div class="ownerbar"><strong>${tname(team(owner.team) || {name:owner.team})}</strong>
@@ -1759,15 +1759,14 @@
       ${loginError ? `<p class="lumsg err" role="alert">${esc(loginError)}</p>` : ""}
     </form>`;
   }
-  async function loadOwnerTab(tab, session) {
+  async function loadOwnerTab(tab, session, initial) {
     const s = ownerTabs[tab];
     if (!session || session !== owner || !s || s.busy) return;
-    const first = !session.ready;
     s.busy = s.reading = true; s.err = false; s.msg = "";
-    if (first || location.hash === "#" + tab) route();
+    if (location.hash === "#" + tab) route();
     const start = performance.now(), revision = session.revision;
     try {
-      const r = await ownerPost({action:openActions[tab], team:session.team, pin:session.pin}, true);
+      const r = initial || await ownerPost({action:openActions[tab], team:session.team, pin:session.pin}, true);
       if (owner !== session) return;
       console.info("FGBF open", tab, Math.round(performance.now()-start), "ms");
       if (!r.ok) throw Error(r.error || "Could not open this tab.");
@@ -1786,19 +1785,11 @@
         } else { MV.add=""; MV.drop=""; }
       }
       s.loaded = Date.now();
-      if (first) {
-        session.ready = true;
-        for (const state of Object.values(ownerTabs)) {
-          state.team = session.team;
-        }
-        expireOwner();
-        for (const key of Object.keys(ownerTabs)) if (key !== tab) loadOwnerTab(key, session);
-      }
     } catch (err) {
       if (session !== owner) return;
       const auth = /PIN|Unknown team|set up/i.test(err.message);
-      if (first || (auth && !ownerWriting())) {
-        return clearOwner(auth ? err.message : "Could not open your team. Please sign in again.");
+      if (auth && !ownerWriting()) {
+        return clearOwner(err.message);
       }
       s.err = true; s.msg = "Could not refresh. Check your connection and try again.";
       if (s === LU) { LU.data = null; LU.dirty = false; LU.picks = []; }
@@ -1806,15 +1797,32 @@
     } finally {
       if (session === owner) {
         s.busy = s.reading = false;
-        if (first || location.hash === "#" + tab || location.hash === "#alerts") route();
+        if (location.hash === "#" + tab || location.hash === "#alerts") route();
       }
     }
   }
-  function signInOwner(tab, id, pin) {
+  async function signInOwner(tab, id, pin) {
     if (owner || !id || !pin || !ownerTabs[tab]) return;
     pendingPin = ""; selectedOwner = id; loginError = "";
     owner = {team:id, pin, ready:false, revision:0, until:Date.now()+1800000};
-    return loadOwnerTab(tab, owner);
+    const session = owner, start = performance.now();
+    route();
+    try {
+      const r = await ownerPost({action:"owner_auth", team:id, pin}, true);
+      if (owner !== session) return;
+      console.info("FGBF PIN round trip", Math.round(performance.now()-start), "ms");
+      if (!r.ok) return clearOwner(r.error || "Sign-in failed.");
+      session.ready = true;
+      for (const state of Object.values(ownerTabs)) state.team = id;
+      expireOwner();
+      // Older deployments return the full lineup for unknown read actions.
+      for (const key of [tab, ...Object.keys(ownerTabs).filter(k => k !== tab)]) {
+        loadOwnerTab(key, session, key === "lineup" && r.lineup ? r : null);
+      }
+      route();
+    } catch {
+      if (owner === session) clearOwner("Could not verify your team. Please try again.");
+    }
   }
   function hasDraft(s) {
     if (s === LU) return LU.dirty;
