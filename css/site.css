@@ -1156,3 +1156,19 @@ header.top{padding:4px 0 10px}
 @keyframes scorePulse{0%,30%{color:#85ffde;text-shadow:0 0 14px #56efc6;transform:scale(1.08)}100%{transform:scale(1)}}
 
 .portrait .face:not(.ready){opacity:0}
+
+/* Reserve space before remote player images load. */
+.pc>.portrait{grid-area:lg}
+.portrait{flex:none;overflow:hidden;max-width:100%;aspect-ratio:1}
+.portrait>.pro{max-width:100%;max-height:100%;box-sizing:border-box}
+.portrait>.initials{font:700 11px/1 Inter,sans-serif;color:#e4edf8}
+.miniFace{display:inline-block;width:23px;height:23px;vertical-align:middle;margin-inline-end:5px}
+.miniFace>.portrait{display:inline-grid;width:100%;height:100%;vertical-align:top}
+.miniFace .initials{font-size:9px}
+.plink>.portrait,.lg>.portrait{width:28px;height:28px}
+.lg>.portrait{margin:auto}
+@media(max-width:560px){
+ .pc>.portrait{width:32px;height:32px}
+ .miniFace{width:19px;height:19px;margin-inline-end:3px}
+ .plink>.portrait,.lg>.portrait{width:24px;height:24px}
+}
