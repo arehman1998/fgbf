@@ -1202,3 +1202,23 @@ table.dt .playerRole>.tag,.rt .playerRole>.tag{margin:0}
   .pc.r.flagged{grid-template-areas:"sc nm lg" "tg tg lg" "pj pj pj" "fl fl fl" "os os os"}
   .pc>.proj:empty{display:none}
 }
+
+/* Matchup · weekly scoreboard */
+#picker .route-menu select{min-width:0}
+.weekly-board{width:100%;table-layout:fixed;margin-top:12px}
+.weekly-board :is(th,td){padding:10px 3px;overflow-wrap:anywhere}
+.weekly-board :is(th,td):first-child{width:7%;color:var(--mute)}
+.weekly-board :is(th,td):nth-child(2){width:36%}
+.weekly-board :is(th,td):nth-child(3){width:23%;padding-right:8px;font-variant-numeric:tabular-nums}
+.weekly-board :is(th,td):last-child{width:11%;text-align:center;font-weight:700}
+.weekly-board .tcell span{min-width:0;white-space:normal}
+.weekly-board small{display:block;color:var(--mute);font-variant-numeric:tabular-nums}
+.weekly-board [data-result=W]{color:light-dark(#087044,#58e6a6)}
+.weekly-board [data-result=L]{color:light-dark(#b32339,#ff8394)}
+@media(max-width:480px){
+  .weekly-board{font-size:13px}
+  .weekly-board th{font-size:11px}
+  .weekly-board .tcell{gap:5px}
+  .weekly-board .crest{width:22px;height:22px;font-size:9px;flex:none}
+  .weekly-board :is(th,td):nth-child(3){padding-right:4px}
+}
