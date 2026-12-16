@@ -281,10 +281,10 @@
   }
   document.addEventListener("click", e => { const b = e.target.closest("[data-share]"); if (b) shareCard(b.dataset.share); });
 
-  function matchupTabs(id, all) {
+  function matchupTabs(id, all, scores = "scores") {
     return `<nav class="subtabs" aria-label="Matchup views">
       <a href="#${esc(id)}" ${all ? "" : 'aria-current="page"'}>Head-to-head</a>
-      <a href="#scores" ${all ? 'aria-current="page"' : ""}>All scores</a></nav>`;
+      <a href="#${esc(scores)}" ${all ? 'aria-current="page"' : ""}>All scores</a></nav>`;
   }
 
   // The sheet controls publication, including tiebreaks. Show one unfinished period.
@@ -320,8 +320,9 @@
     const current = selected.id === D.period.id;
     const upcoming = !selected.final && (!current || preEvent());
     const label = g => g.final ? "Final" : g.id !== D.period.id || preEvent() ? "Upcoming" : "In progress";
+    const rowsOwner = selected.rows.find(r => r.owner === me)?.owner || selected.rows[0]?.owner;
     const options = weeks.map(g => [link(g), esc(`${g.week != null ? "W" + g.week + " · " : ""}${periodName(g.id)} · ${label(g)}`)]);
-    $("#picker").innerHTML = matchupTabs(me || D.teams[0].id, true) + routeMenu("Week", options, link(selected));
+    $("#picker").innerHTML = matchupTabs(!current && selected.final ? pastRoute(selected, rowsOwner) : me || D.teams[0].id, true, link(selected)) + routeMenu("Week", options, link(selected));
     const rows = selected.rows.slice();
     if (!upcoming) rows.sort((a,b) => (b.points ?? -Infinity) - (a.points ?? -Infinity));
     const body = rows.map(r => {
@@ -331,21 +332,71 @@
       const result = selected.final && ["W","L","T"].includes(r.result) ? r.result : "";
       const name = `${crest(t)}<span>${tname(t)}</span>`;
       return `<tr class="${r.owner === me ? "mine" : ""}">
-        <td>${rank}</td><td>${current ? `<a class="tcell" href="#${esc(t.id)}">${name}</a>` : `<span class="tcell">${name}</span>`}</td>
+        <td>${rank}</td><td>${current || selected.final ? `<a class="tcell" href="#${esc(current ? t.id : pastRoute(selected,t.id))}">${name}</a>` : `<span class="tcell">${name}</span>`}</td>
         <td class="num"><b>${upcoming ? "—" : pts(r.points)}</b></td>
         <td>${opp ? tname(opp) : "TBD"}<small>${upcoming ? "" : pts(r.against)}</small></td>
         <td data-result="${result}">${result || "—"}</td></tr>`;
     }).join("");
     return `<section aria-labelledby="weekly-heading"><div class="mhead"><h2 id="weekly-heading">${esc(periodName(selected.id))}</h2><span class="sub">${label(selected)}</span></div>
       ${body ? `<table class="weekly-board" aria-label="All team scores"><thead><tr><th>#</th><th>Team</th><th class="num">Points</th><th>Opp.</th><th aria-label="Result">W/L</th></tr></thead><tbody>${body}</tbody></table>` : '<p class="empty">Pairings haven’t been posted yet.</p>'}
-      ${current && body ? '<p class="fine">Tap a team to see its lineup and matchup.</p>' : ""}
+      ${(current || selected.final) && body ? '<p class="fine">Tap a team to see its lineup and matchup.</p>' : ""}
       ${selected !== weeks[0] ? '<a class="sub" href="#scores">Back to latest week</a>' : ""}</section>`;
   }
 
+  const pastRoute = (g, id) => "match/" + encodeURIComponent(g.id) + "/" + id;
+  function matchupWeeks(id, selected) {
+    const choices = scoreWeeks().filter(g => g.final || g.id === D.period.id).map(g => {
+      const target = g.id === D.period.id ? id : pastRoute(g, g.rows.some(r => r.owner === id) ? id : g.rows[0]?.owner);
+      return [target, esc(`${g.week != null ? "W" + g.week + " · " : ""}${periodName(g.id)} · ${g.final ? "Final" : preEvent() ? "Upcoming" : "Current"}`)];
+    });
+    return routeMenu("Week", choices, selected);
+  }
+
+  function pastMatchup(key) {
+    const group = scoreWeeks().find(g => g.final && key.startsWith(pastRoute(g,"")));
+    if (!group) return scoresView("scores");
+    const row = group.rows.find(r => pastRoute(group,r.owner) === key);
+    if (!row || !team(row.opp)) return scoresView("scores/" + encodeURIComponent(group.id));
+    const a = team(row.owner), b = team(row.opp);
+    const other = group.rows.find(r => r.owner === b.id && r.opp === a.id);
+    const options = group.rows.filter(r => team(r.opp)).map(r =>
+      [pastRoute(group,r.owner), tname(team(r.owner)) + " vs " + tname(team(r.opp))]);
+    $("#picker").innerHTML = matchupTabs(key,false,"scores/" + encodeURIComponent(group.id)) +
+      matchupWeeks(a.id,key) + routeMenu("Matchup",options,key);
+    const snapshot = D.grades?.weeks?.find(w => w.periodId === group.id)?.matchup;
+    const left = snapshot?.teams?.[a.id], right = snapshot?.teams?.[b.id];
+    const half = (t,score,result,side) => `<div class="mh ${side}">
+      <div class="mhtop">${crest(t)}<span class="lead">${result === "W" ? "Winner" : result === "T" ? "Tie" : ""}</span></div>
+      <div class="wbar" aria-hidden="true"><span style="width:${result === "W" ? 100 : 0}%"></span></div>
+      <span class="mtot">${pts(score)}</span><span class="tn">${tname(t)}</span>
+      <span class="rec">${esc(t.ownerName || t.owner || "")}</span></div>`;
+    const cards = part => {
+      const l = left?.[part] || [], r = right?.[part] || [];
+      const cell = (p,side) => {
+        if (!p) return `<div class="pc empty ${side}">Unavailable</div>`;
+        const name = canonName(p.player), role = roleOf(name);
+        return `<div class="pc ${side}${part === "bench" ? " bench" : ""}" style="cursor:default">${portrait({player:name})}
+          <span class="nm ${roleCls(role)}${name.length >= 9 ? " long xl" : name.length >= 7 ? " long" : ""}">${esc(name)}</span>
+          <span class="sc">${pts(p.score)}</span>${roleBadge(name,role || "—")}<span class="proj">Final</span></div>`;
+      };
+      if (!l.length && !r.length) return '<p class="empty">Historical lineup unavailable.</p>';
+      return '<div class="pgrid">' + Array.from({length:Math.max(l.length,r.length)},(_,i) =>
+        `<div class="prow">${cell(l[i],"l")}${cell(r[i],"r")}</div>`).join("") + '</div>';
+    };
+    return `<section class="board sl" aria-labelledby="mh"><div class="mhead"><h2 id="mh">${esc(periodName(group.id))} matchup</h2>${phaseBadge("final")}</div>
+      <div class="mhs">${half(a,row.points,row.result,"l")}<span class="vs">VS</span>${half(b,other?.points ?? row.against,other?.result,"r")}</div></section>
+      ${h2hView(a,b)}
+      <section><div class="mhead"><h2>Starters</h2><span class="sub">Final event averages</span></div>${cards("starters")}
+      <h3 class="bhd">Bench <span class="sub">doesn’t count toward the total</span></h3>${cards("bench")}
+      <p class="fine">${snapshot ? "Final averages come from this event. Roles and logos reflect current player profiles." : "The final player scores haven’t reached the feed yet."}
+      ${snapshot?.rebuilt ? "Bench assignments reconstructed from transaction history." : ""}</p></section>`;
+  }
+
   function teamView(id) {
+    if (id.startsWith("match/")) return pastMatchup(id);
     if (id === "scores" || id.startsWith("scores/")) return scoresView(id);
     const t = team(id) || D.teams[0];
-    $("#picker").innerHTML = matchupTabs(t.id, false) + routeMenu("Matchup", D.teams.map(x => {
+    $("#picker").innerHTML = matchupTabs(t.id, false) + matchupWeeks(t.id,t.id) + routeMenu("Matchup", D.teams.map(x => {
       const game = matchOf(x.id);
       const opponent = game && team(game.home.teamId === x.id ? game.away.teamId : game.home.teamId);
       return [x.id, tname(x) + (opponent ? " vs " + tname(opponent) : "")];
