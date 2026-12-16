@@ -26,9 +26,8 @@ const picker={innerHTML:""}, listeners={}, loc={hash:"#matchup"};
 const context={
   window:{},D, C:{timeZone:"America/New_York",proCodes:{HOU:"Houston Empire"}},
   $:()=>picker, document:{addEventListener:(type,fn)=>{(listeners[type]??=[]).push(fn)}},
-  location:loc, esc:String, pts:n=>Number.isFinite(n)?n.toFixed(2):"—",
+  location:loc, esc:String,
   periodName:id=>({ "min1.1":"Kickoff Pro-Am", "min1.2":"Minor 1","1.1":"Qualifier 1" })[id],
-  pointValue:n=>Number.isFinite(n)?n.toFixed(2):"—",
   phaseBadge:(_,phase)=>phase, periodPhase:()=>"up", record:r=>r.w+"–"+r.l,
   pct0:n=>Math.round(n*100), estMatch:()=>null, tname:t=>t.name || t.owner,
   crest:t=>"<img alt='"+t.id+"'>", portrait:p=>"<i>"+p.player+"</i>", canonName:String,
@@ -48,6 +47,10 @@ const context={
   eventSeriesMaps:()=> "Series and map stats", Date:class extends Date{constructor(...args){super(...(args.length?args:["2026-12-16T19:00:00Z"]))}}
 };
 vm.createContext(context);
+vm.runInContext(app.slice(app.indexOf("  const pts ="),app.indexOf("  const etTime =")),context);
+assert.equal(vm.runInContext("ownerPoints(332.82)",context),'<span class="owner-points">332.82</span>');
+assert.match(vm.runInContext("pointValue(97.51)",context),/data-point-band="95"/);
+assert.equal(vm.runInContext("ownerPoints(null)",context),"—");
 vm.runInContext(fs.readFileSync("js/cdl-events.js","utf8"),context);
 vm.runInContext(app.slice(app.indexOf("  // Matchup navigation uses"),app.indexOf("  // Every team's live roster")),context);
 const list=context.matchupPeriods();
@@ -81,6 +84,10 @@ html=context.teamView("match/min1.1/ar");
 assert.match(html,/data-match-period="min1.1"/);
 assert.match(html,/ob [wl]/);
 assert.match(html,/Winner|Loss/);
+assert.match(html,/<b class="mtot"><span class="owner-points">[\d.]+<\/span><\/b>/);
+assert.match(html,/<strong class="sc"><span class="point-value" data-point-band=/);
+assert.match(html,/class="mp-dot-crests"/);
+assert.match(html,/class="mp-roster-labels"/);
 const modal=context.matchupPlayerSheet(player.player,past.g,"ar");
 assert.match(modal,/Kickoff Pro-Am score/);
 assert.match(modal,/Selected period:90/);
@@ -90,6 +97,11 @@ assert.doesNotMatch(modal,/Minor 1 score/);
 const up=context.matchupPlayerSheet(player.player,future.g,"ar");
 assert.match(up,/Qualifier 1 score/);
 assert.match(up,/has not started/);
+const css=fs.readFileSync("css/site.css","utf8");
+assert.match(css,/\.owner-points\{color:light-dark\(#18212c,#fff\)/);
+assert.match(css,/body\.xmas\{\s*--match-accent:/);
+assert.match(css,/--match-score-accent:#6ce5bc/);
+assert.match(css,/--match-score-accent:#edcb83/);
 assert.doesNotMatch(up,/Where the points came from/);
 const el={dataset:{next:"match/min1.2/lij",prev:""},isConnected:true};
 for(const fn of listeners.touchstart) fn({target:{closest:()=>el},touches:[{clientX:300,clientY:100}]});
