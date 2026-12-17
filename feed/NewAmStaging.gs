@@ -164,3 +164,59 @@ function previewNewAmAutomaticStaging() {
   }
   console.log(JSON.stringify(report));return report;
 }
+
+// Native synthetic fixture regression: dedicated copied workbook only.
+// This does not assert real January qualification and can never run from a
+// scheduler or against another workbook. No Discord or push dispatch.
+function newAmSyntheticStagingReport_() {
+  var ss=newAmStagingWorkbook_();
+  if(ss.getId()!=='1th4uDT-qUMvc6ZItjTUFwukXyX7lw69UhJHC_1cT9HQ'||
+      ss.getName().indexOf('Issue 146 STAGING (synthetic players; not live)')<0)
+    throw Error('Dedicated synthetic staging workbook only');
+  var roster=[];
+  for(var t=1;t<=4;t++)for(var p=1;p<=4;p++)roster.push({
+    player:'STAGE'+t+'P'+p,playerId:String(990000+t*10+p),team:'STAGE ONLY '+t,period:'min1.2',
+    classification:'AM',qualificationVerified:true,activeRosterVerified:true,seasonHistoryComplete:true,
+    priorAppearances:0,source:'SYNTHETIC STAGING FIXTURE (not actual qualification)'
+  });
+  return {ss:ss,report:{period:'min1.2',roster:roster,candidates:roster}};
+}
+function previewNewAmSyntheticStaging() {
+  var x=newAmSyntheticStagingReport_(),checks=x.report.roster.map(function(e){
+    return {player:e.player,error:newAmLayoutProof_({ss:x.ss},e)};
+  });
+  var result={status:checks.every(function(c){return !c.error;})?'SYNTHETIC_LAYOUT_VERIFIED':'SYNTHETIC_LAYOUT_BLOCKED',players:checks};
+  console.log(JSON.stringify(result));return result;
+}
+function runNewAmSyntheticStaging() {
+  var x=newAmSyntheticStagingReport_(),ss=x.ss,props=PropertiesService.getScriptProperties();
+  var user=LockService.getUserLock(),script=LockService.getScriptLock();
+  user.waitLock(10000);
+  try{
+    script.waitLock(10000);
+    try{
+      var pre=previewNewAmSyntheticStaging();
+      if(pre.status!=='SYNTHETIC_LAYOUT_VERIFIED')return pre;
+      function snapshot(){
+        var ranges=[ss.getSheetByName('min1.1').getRange('A1:ET420'),ss.getSheetByName('average2.0').getRange('A1:CG148')];
+        return ranges.map(function(r){
+          return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([r.getFormulas(),r.getValues()])));
+        });
+      }
+      var before=snapshot(),flag=props.getProperty('NEW_AM_STAGING_STRUCTURE_ENABLED'),result;
+      try{
+        props.setProperty('NEW_AM_STAGING_STRUCTURE_ENABLED','true');
+        result=newAmRegisterStagingReport_(ss,x.report);
+      }finally{
+        if(flag===null)props.deleteProperty('NEW_AM_STAGING_STRUCTURE_ENABLED');
+        else props.setProperty('NEW_AM_STAGING_STRUCTURE_ENABLED',flag);
+      }
+      SpreadsheetApp.flush();
+      var after=snapshot(),ctx=movesCtx_(new Date(),false),registered=newAmRecords_(ctx.rows).filter(function(r){return /^STAGE[1-4]P[1-4]$/.test(r.add);});
+      var summary={status:result.status,registrations:result.results,ledgerCount:registered.length,
+        historicalScoreFormulaParity:before[0]===after[0],historicalAverageFormulaParity:before[1]===after[1],
+        phase:ctx.phase.kind,fixtureOnly:true};
+      console.log(JSON.stringify(summary));return summary;
+    }finally{script.releaseLock();}
+  }finally{user.releaseLock();}
+}
