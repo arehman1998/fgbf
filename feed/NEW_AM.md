@@ -271,3 +271,8 @@ logo formula. The native write succeeded; logo rendering, whole-workbook
 formula parity, actual Apps Script invocation and waiver ledger registration
 have not passed release verification. This test is not actual January intake,
 real player IDs or live notifications. Do not deploy/merge based on it.
+
+
+### Staging permission readback
+
+Commissioner enabled external URL access on the staging workbook. Native Sheets CellData re-read of Season Setup B45:B48 and average2.0 B150/B158/B166/B174 shows all eight expected formulas and no effective error value; previous #REF permission errors are cleared. Actual image pixels have not been visually inspected, and the remaining mixed-roster, source and notification/PWA release gates are unchanged. Production remains untouched.
