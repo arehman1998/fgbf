@@ -1,11 +1,11 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const c=vm.createContext({console,statsKey_:s=>String(s||'').toLowerCase()});
 for(const f of ['NewAm','NewAmDiscovery','NewAmStaging'])vm.runInContext(fs.readFileSync('feed/'+f+'.gs','utf8'),c);
-let next=90000;
+
 const states={}, matches=Array.from(c.AM_KICKOFF_MATCHES,(f,i)=>{
   const team=800+i;
   const m={id:Number(f.id),event_id:1245,team_1_id:team,team_2_id:26,team1:{name:f.team},team2:{name:'Pro'},team_1_score:0,team_2_score:3};
-  const players=Object.entries(f.players).map(([name,id])=>({player_tag:name==='Prodahh'?'Prodah':name,player_id:Number(id||next++),team_id:team,kills:5,deaths:5}));
+  const players=Object.entries(f.players).map(([name,id])=>({player_tag:name==='Prodahh'?'Prodah':name,player_id:Number(id),team_id:team,kills:5,deaths:5}));
   const pro=Array.from({length:4},(_,j)=>({player_tag:'Pro'+j,player_id:10000+j,team_id:26,kills:5,deaths:5}));
   states[m.id]={id:m.id,team_1_id:team,team_2_id:26,games:[1,2,3].map(n=>({game_num:n,winner_id:26,player_stats:players.concat(pro)}))};
   return m;
@@ -24,7 +24,7 @@ c.PropertiesService={getScriptProperties:()=>({getProperty:()=>id})};
 c.SpreadsheetApp={openById:()=>({})};
 assert.throws(()=>c.newAmStagingWorkbook_(),/production ID is forbidden/);
 id='copied-workbook';assert.ok(c.newAmStagingWorkbook_());
-console.log('PASS real Kickoff match IDs and known player IDs, alias, tampered/incomplete evidence, production staging guard (remaining IDs simulated)');
+console.log('PASS real Kickoff match IDs and known player IDs, alias, tampered/incomplete evidence, production staging guard (all 16 profile IDs verified; match payloads simulated)');
 // Test-only delivery plan: no live provider or actual secrets.
 vm.runInContext(fs.readFileSync('feed/Push.gs','utf8'),c);
 c.fmtEt_=d=>d.toISOString();
