@@ -482,3 +482,9 @@ sender or real owner-registry enrollment. No league owner was targeted.
 Discord web client remained on its connection-problem screen after sign-in
 and one refresh; separate Discord test channel/webhook and native staging
 Apps Script scheduler/formula checks still require execution. Do not merge.
+
+### Native staging Apps Script synchronization — Dec 17, 2026
+
+In the explicitly isolated staging project, synchronized all 12 changed .gs files from commit 20cd628 (AverageFill, Code, Discord, Moves, Push and all seven NewAm modules). Each final editor paste was independently copied back and compared byte-for-byte to the GitHub source; saved changes and reloaded the editor, confirming all seven new files persisted and previewNewAmKickoffIdentities was selectable. No deployment or production change.
+
+Attempted the first read-only native historical box-score audit. Google required fresh OAuth consent for the copied project and displayed its unverified-app warning naming the commissioner as developer. No execution result yet; user must authorize the isolated project before native audit, automatic discovery, scheduler, structural/formula parity and registration tests can run. Do not count the attempt as a pass. The January qualification outcome remains unknown until the qualifier completes. Installed iPhone OneSignal transport remains previously verified; isolated Discord webhook and Apps Script REST sender remain pending. No provider notifications sent in this continuation.
