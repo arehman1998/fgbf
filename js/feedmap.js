@@ -278,6 +278,7 @@ function toFeed(s) {
     // All-play records and schedule luck, worked out by the feed script (AllPlay.gs) from Final weeks. Not official.
     allPlay: s.allPlay || null,
     // Rosters col U (commissioner's Waivers list); null when the feed script doesn't send it yet.
+    newAm: (Array.isArray(s.newAm) ? s.newAm : []).filter(function(x){return x && x.name && ['claim','locked','due'].indexOf(x.phase)>=0;}).map(function(x){return {name:canon(x.name),phase:x.phase,deadline:x.deadline||null,reason:x.reason||null};}),
     waivers: s.waivers == null ? null : s.waivers.map(function (n) { return canon(String(n || '').trim()); }).filter(String),
     // Lineup Submissions: owner → last save time as the sheet shows it ("Sat Dec 12, 3:10 PM ET"). No picks. null = script not updated yet.
     lineupSaved: s.lineupSaved == null ? null : s.lineupSaved.reduce(function (o, r) { if (r[0] && r[1]) o[teamId(r[0])] = String(r[1]).trim(); return o; }, {}),

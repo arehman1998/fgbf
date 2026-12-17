@@ -132,6 +132,8 @@ function newAmNotice_(record, rows, kind) {
   var won=rows.filter(function(c){return c.period===record.id && c.status==='Won';})[0];
   return 'New AM waivers processed: **'+record.add+'**'+(won ? ' awarded to '+OWNER_NAMES[won.team] : ' — no claim awarded')+'.';
 }
+// Channel acknowledgments are independent. Discord has no idempotency key:
+ // mark ambiguous delivery for manual reconciliation instead of broadcasting twice.
 function newAmNotify_(ctx) {
   var records=newAmRecords_(ctx.rows);
   if(!records.length) return;
@@ -140,31 +142,31 @@ function newAmNotify_(ctx) {
     ['start','clear'].forEach(function(kind){
       if(kind==='start' && r.status==='AM cleared' || kind==='clear' && r.status!=='AM cleared') return;
       var k='newAm:notice:'+r.id+':'+kind;
-      if(props.getProperty(k)==='sent') return;
-      if(typeof pushQueue_==='function') pushQueue_(kind==='start'?'newAmStart':'newAmClear',r.id,null);
+      if(!props.getProperty(k+':push') && typeof pushQueue_==='function' && pushQueue_(kind==='start'?'newAmStart':'newAmClear',r.id,null))
+        props.setProperty(k+':push','queued');
+      if(props.getProperty(k)==='sent' || props.getProperty(k)==='uncertain') return;
+      if(!props.getProperty('DISCORD_WEBHOOK')) return;
+      props.setProperty(k,'uncertain');
       try {
         post_(newAmNotice_(r,ctx.rows,kind),true);
         props.setProperty(k,'sent');
-      } catch(e) { console.error('New AM Discord delivery unconfirmed: '+r.id); }
+      } catch(e) {
+        if (/^Discord said 429:/.test(String(e.message))) props.deleteProperty(k);
+        console.error('New AM Discord delivery unconfirmed: '+r.id);
+      }
     });
   });
 }
-
-// Read-only discovery diagnostic. fetchBp's schedule deliberately does not
-// carry roster IDs, classification, or full season appearance history.
-// Never turn this report into registration evidence.
-function previewNewAmDiscovery() {
-  var periods=seasonPeriods_(), now=new Date(), bp=fetchBp();
-  if(!Array.isArray(bp) || !bp.length) return {status:'BLOCKED',reason:'Breaking Point schedule unavailable'};
-  var windows=periodWindows_(periods,bp).filter(function(w){return w.to>now;});
-  var w=windows[0];
-  if(!w) return {status:'BLOCKED',reason:'No current or upcoming period'};
-  var teams={};
-  bp.forEach(function(m){
-    if(periodForMatch_(periods,m.ev,m.start)!==w.periodId) return;
-    [m.t1,m.t2].forEach(function(t){if(t) teams[t]=true;});
-  });
-  var report={status:'BLOCKED',period:w.periodId,firstMatch:w.firstKnown?w.from.toISOString():null,
-    scheduledTeams:Object.keys(teams),reason:'Verified Breaking Point roster, AM classification and complete appearance history source required; no registration performed'};
-  console.log(JSON.stringify(report));return report;
+// No private ledger rows, owner details or claims in the public payload.
+function newAmPublish_(ctx) {
+  var props=PropertiesService.getScriptProperties(), k='newAm:public', val=JSON.stringify(newAmPublic_(ctx));
+  if ((props.getProperty(k)||'[]') !== val) {
+    if (val.length>8500) throw Error('New AM public snapshot exceeds property capacity');
+    props.setProperty(k,val);
+    CacheService.getScriptCache().remove('raw:n');
+  }
+}
+function readNewAmPublic_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('newAm:public')||'[]'); }
+  catch(e) { return []; }
 }

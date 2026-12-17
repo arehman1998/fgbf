@@ -157,6 +157,7 @@ function buildRaw() {
       // Waivers list (Rosters 2.0 col U, maintained by Moves): players on waivers right now. Names only.
       // Draft board (Draft tab rows 26–32: owner header row + one row per round, names only). History page draft recap.
       draft: read('Draft', 26, 1, 7, 20),
+      newAm: typeof readNewAmPublic_ === 'function' ? readNewAmPublic_() : [],
       waivers: read('Rosters 2.0', 2, 21, 199, 1).map(function (r) { return r[0]; }).filter(String),
       updatedAt: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"),
       // When this copy was read from the sheet (the site uses it to decide whether to ask for a fresher one).

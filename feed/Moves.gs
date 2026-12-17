@@ -82,6 +82,7 @@ function movesTick_() {
   var now = new Date(), ctx = movesCtx_(now, true);   // the tick just refreshed the lock check
   settleMoves_(ctx, true);
   movesSnapPut_(ctx, now);   // what the Moves tab opens from
+  if (typeof newAmPublish_ === 'function') newAmPublish_(ctx);
   if (typeof newAmNotify_ === 'function') newAmNotify_(ctx);
 }
 
@@ -93,6 +94,7 @@ function movesSnapPut_(ctx, now) {
   if (k === 'unknown') return;   // failed closed: never keep it
   var until = new Date(now.getTime() + (k === 'running' || (k === 'locked' && !p.changeAt) ? 60000 : 330000));
   [p.changeAt, p.claimsFrom, p.claimsTo, p.lockAt].forEach(function (d) { d = d && new Date(d); if (d && d > now && d < until) until = d; });
+  if (typeof newAmPublic_ === 'function') newAmPublic_(ctx).forEach(function(x){var d=x.deadline && new Date(x.deadline);if(d && d>now && d<until) until=d;});
   snapPut_('moves:v2:snap', { rows: ctx.rows, phase: p, rosters: ctx.rosters, waivers: ctx.waivers,
     pool: k === 'claims' || k === 'fa' ? ctx.pool : [], order: waiverOrder_(ctx.ss) }, until);
 }

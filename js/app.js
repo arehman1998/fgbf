@@ -2466,6 +2466,12 @@
     let h = `<section class="lineup" aria-labelledby="mvh"><div class="mhead"><h2 id="mvh">Waiver claims &amp; pickups</h2></div>`;
     h += waiverCard();
     h += waiverStrip();
+    const newAms = D?.newAm?.length ? D.newAm : (MV.view?.newAm || []);
+    if (newAms.length) h += `<h3 class="pm">New AM waivers</h3><ul class="mvclaims">${newAms.map(x => {
+      const deadline = Date.parse(x.deadline), open = x.phase === "claim" && Number.isFinite(deadline) && deadline > Date.now();
+      return `<li><span><b>${playerLabel(x.name)}</b> · ${open ? "Claims close " + esc(etFull(x.deadline)) + ' · <b data-cd="' + esc(x.deadline) + '">' + esc(cdText(x.deadline)) + '</b>' : x.phase === "due" || x.phase === "claim" ? "Processing · claims closed" : esc(x.reason || "Locked pending waiver window")}</span></li>`;
+    }).join("")}</ul>`;
+
     if (!C.lineupUrl) return h + `<p class="empty">Moves aren't switched on yet.</p>${movesFeed()}</section>`;
     h += `${ownerBar("moves")}`;
     const v = MV.view;
@@ -2477,7 +2483,7 @@
       h += `<h3 class="pm">Your roster</h3>${roster.length ? rosterList : `<p class="empty">Roster not found.</p>`}`;
       const claims = v.claims || [], pend = claims.filter(c => c.status === "Pending"), done = claims.filter(c => c.status !== "Pending");
       const btn = (act, id, label, cls, dis) => `<button type="button" class="trb ${cls || ""}" data-mvact="${act}" data-mvid="${esc(id)}"${MV.busy || dis ? " disabled" : ""}>${label}</button>`;
-      if ((v.newAm || []).length) h += `<h3 class="pm">New AM waivers</h3><ul class="mvclaims">${v.newAm.map(x => `<li><span><b>${playerLabel(x.name)}</b> · ${x.phase === "claim" ? "Claims close " + esc(etFull(x.deadline)) : x.phase === "due" ? "Processing" : esc(x.reason || "Unavailable")}</span></li>`).join("")}</ul>`;
+
       if (p.kind === "claims" || pend.length) {
         h += `<h3 class="pm">Your claims</h3>` + (pend.length ? `<ol class="mvclaims">${pend.map((c, i) => `<li><span><b>Add ${playerLabel(c.add)}</b>, ${c.drop ? `drop ${playerLabel(c.drop)}` : `<b class="needdrop">pick a drop:</b> <select data-mvdrop="${esc(c.id)}"${MV.busy ? " disabled" : ""}><option value="">Who do you drop?</option>${roster.map(n => `<option value="${esc(n)}">${playerLabel(n)}</option>`).join("")}</select>`}</span>
           <span class="trbtns">${btn("up", c.id, "▲", "ghost", c.editable === false || i === 0)}${btn("down", c.id, "▼", "ghost", c.editable === false || i === pend.length - 1)}${btn("moves_cancel", c.id, "Cancel", "ghost", c.editable === false)}</span></li>`).join("")}</ol>
@@ -2487,7 +2493,7 @@
       if (done.length) h += `<h3 class="pm">Claim results</h3><ul class="mvclaims">${done.map(c => `<li><span><b>Add ${playerLabel(c.add)}</b>, drop ${playerLabel(c.drop)}${c.note ? `<br><small class="mvnote">${esc(c.note)}</small>` : ""}</span>${mvStatus(c.status)}</li>`).join("")}</ul>`;
       if (p.kind === "claims" || p.kind === "fa") {
         const fa = p.kind === "fa", sorted = avail.slice().sort((a, b) => (parseFloat(b.avg) || 0) - (parseFloat(a.avg) || 0));
-        const list = sorted.map(x => mvOpt(x, x.individualLocked || (fa && x.onWaivers && !x.individualClaim))).join("");
+        const list = sorted.map(x => mvOpt(x, x.individualLocked || (x.individualClaim && (!x.deadline || Date.parse(x.deadline) <= Date.now())) || (fa && x.onWaivers && !x.individualClaim))).join("");
         const individual = avail.some(x => x.name === MV.add && x.individualClaim);
         h += `<h3 class="pm">${fa ? "Add a free agent" : "Add a claim"}</h3><form id="mvnew" class="lupicks">
           <label class="luform"><span>${miniFace(MV.add)}Add ${playerCrest(MV.view.available?.find(x => x.name === MV.add) || MV.add)}</span> <select name="add" required><option value="">Choose a player</option>${list}</select></label>
@@ -3190,9 +3196,9 @@
       if (LU.data && changed(LU.team) && !LU.busy) {
         LU.data=null; LU.dirty=false; LU.picks=[]; LU.err=false; LU.msg="Roster changed. Open your lineup again.";
       }
-      if (MV.view && !MV.busy && d.teams.some(t=>changed(t.id))) {
+      if (MV.view && !MV.busy && (d.teams.some(t=>changed(t.id)) || JSON.stringify(D.newAm || []) !== JSON.stringify(d.newAm || []))) {
         MV.view=null; MV.add=""; MV.drop=""; MV.err=false;
-        MV.msg="League rosters changed. Open Moves again for current availability.";
+        MV.msg="League availability changed. Open Moves again for current availability.";
       }
     }
     const y = window.scrollY, prior = D?.period?.id===d.period.id ? scoreNodes() : new Map();

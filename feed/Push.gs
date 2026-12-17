@@ -78,12 +78,13 @@ function pushOwners_(names) {
 function pushQueue_(kind, eventId, owners) {
   try {
     var props = PropertiesService.getScriptProperties(), s = pushSettings_(props);
-    if (s.mode !== 'live' || !Object.prototype.hasOwnProperty.call(PUSH_EVENTS,kind) || kind==='test') return;
-    if (owners !== null && (!Array.isArray(owners) || !owners.length || owners.some(function(o){return !Object.prototype.hasOwnProperty.call(OWNER_NAMES,o);}))) return;
+    if (s.mode !== 'live' || !Object.prototype.hasOwnProperty.call(PUSH_EVENTS,kind) || kind==='test') return false;
+    if (owners !== null && (!Array.isArray(owners) || !owners.length || owners.some(function(o){return !Object.prototype.hasOwnProperty.call(OWNER_NAMES,o);}))) return false;
     var key = 'push:event:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,kind+':'+eventId)).replace(/=+$/,'');
-    if (props.getProperty(key)) return;
+    if (props.getProperty(key)) return true;
     props.setProperty(key,JSON.stringify({kind:kind,owners:owners,created:Date.now(),uuid:Utilities.getUuid(),status:'pending'}));
-  } catch (e) { console.error('Push enqueue failed; league state unchanged.'); }
+    return true;
+  } catch (e) { console.error('Push enqueue failed; league state unchanged.'); return false; }
 }
 function pushSend_(settings, event, ids) {
   var info = PUSH_EVENTS[event.kind], ttl = Math.max(1,Math.floor((event.created + info[3]*1000-Date.now())/1000));

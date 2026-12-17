@@ -1,0 +1,32 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const store=new Map(), props={getProperty:k=>store.get(k),setProperty:(k,v)=>store.set(k,v),deleteProperty:k=>store.delete(k)};
+let queue=0, discord=0, invalidations=0, queueOk=false;
+const c={console:{log(){},error(){}},PropertiesService:{getScriptProperties:()=>props},CacheService:{getScriptCache:()=>({remove(){invalidations++;}})},statsKey_:x=>String(x||'').toLowerCase(),
+  fmtEt_:d=>d.toISOString(),OWNER_NAMES:{ar:'AR'},pushQueue_:()=>{queue++;return queueOk;},post_:()=>{discord++;throw Error('transport timeout');},
+  periodEventIds_:ps=>[...new Set(ps.map(x=>x.ev))],periodForMatch_:(ps,ev)=>ps.find(p=>p.ev===String(ev))?.id};
+vm.createContext(c);
+for(const f of ['NewAm','NewAmDiscovery','NewAmRegistration'])vm.runInContext(fs.readFileSync('feed/'+f+'.gs','utf8'),c);
+const t=new Date('2027-01-08T20:00:00Z'), r={id:'N-1',add:'Rookie',entered:t,status:'AM deferred'},ctx={now:t,rows:[r],phase:{kind:'locked'}};
+store.set('DISCORD_WEBHOOK','configured');
+c.newAmNotify_(ctx);assert.equal(queue,1);assert.equal(discord,1);
+queueOk=true;c.newAmNotify_(ctx);assert.equal(queue,2);assert.equal(discord,1);
+c.newAmNotify_(ctx);assert.equal(queue,2);assert.equal(discord,1);
+c.newAmPublish_(ctx);c.newAmPublish_(ctx);assert.equal(invalidations,1);
+assert.equal(c.readNewAmPublic_()[0].name,'Rookie');assert.equal(c.readNewAmPublic_()[0].phase,'locked');assert.equal(c.readNewAmPublic_()[0].id,undefined);
+const req=c.newAmAtomicPlan_({add:'Rookie',period:'min1.2',entered:t,status:'AM deferred',note:'locked'},3,4,7,9,'N-1');
+assert.equal(req.length,3);assert.equal(req[0].updateCells.start.columnIndex,17);assert.equal(req[1].updateCells.start.columnIndex,20);assert.equal(req[2].appendCells.sheetId,4);
+const m={id:1,event_id:1246,datetime:t.toISOString(),team_1_id:26,team_2_id:999,team1:{name:'Pro'},team2:{name:'AM'},team_1_score:3,team_2_score:0};
+const roster=Array.from({length:8},(_,i)=>({player_tag:'P'+i,player_id:100+i,team_id:i<4?26:999,kills:10,deaths:10}));
+const state={id:1,team_1_id:26,team_2_id:999,games:[1,2,3].map(n=>({game_num:n,winner_id:26,player_stats:roster}))};
+assert.equal(c.newAmMatchRosters_(m,state,true).length,3);
+assert.equal(c.newAmMatchRosters_(m,{...state,games:state.games.slice(0,2)},true),null);
+assert.equal(c.newAmMapRoster_(state,{winner_id:26,player_stats:roster.map((x,i)=>i?x:{...x,player_id:null})}),null);
+assert.throws(()=>c.newAmStrictMatches_(['1246'],'completed',(_,__,cursor)=>cursor?null:{data:[m],nextCursor:'more'}),/unavailable/);
+assert.throws(()=>c.newAmStrictMatches_(['1246'],'completed',()=>({data:[m],nextCursor:'more'})),/duplicated/);
+const prior={id:'min1.1',ev:'1245',start:'2026-12-04'},target={id:'min1.2',ev:'1246',start:'2027-01-08'};
+const historical={...m,id:2,event_id:1245,datetime:'2026-12-05T20:00:00Z'};
+const report=c.newAmSourceReport_([prior,target],target,t,(_,status)=>({data:status==='completed'?[historical,m]:[]}),x=>x.id===2?[{'99':[{id:'104',name:'OLD_ALIAS'},{id:'900',name:'P5'}]}]:c.newAmMatchRosters_(m,state,true));
+assert.deepEqual(Array.from(report.candidates,x=>x.player),['P6','P7']);
+assert.throws(()=>c.newAmSourceReport_([prior,target],target,t,(_,status)=>({data:status==='completed'?[m]:[]}),()=>[]),/earlier/);
+assert.equal(c.newAmSourceReport_([prior],prior,t,()=>{},()=>{}).status,'BLOCKED');
+console.log('PASS independent notices, sanitized public snapshot, atomic registration plan, strict pagination, appearance/identity checks and event classification');
