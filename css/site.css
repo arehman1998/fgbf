@@ -1582,3 +1582,12 @@ body.xmas[data-view="team"]::before,body.xmas[data-view="team"]::after{opacity:.
 .stat-series-avg strong .point-value{font:inherit;color:inherit}
 .stat-series-avg strong .point-value[data-point-band]:not([data-point-band=base]){color:light-dark(color-mix(in srgb,var(--sheet-point),#101826 46%),color-mix(in srgb,var(--sheet-point),#f0f6ff 48%))}
 @media(max-width:480px){.stat-period-score{min-width:67px}.stat-period-score b{font-size:22px}.stats-team-heading{padding:7px 8px}}
+
+/* Opt-in push preference card; keep the existing Alerts list below it. */
+#push-settings{padding:14px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+#push-settings .mhead{margin:0 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#push-settings h3{margin:0;font-size:1rem}
+#push-settings .push-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+#push-settings .push-button{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--panel);font:inherit;font-weight:600;cursor:pointer}
+#push-settings .push-button:disabled{opacity:.6;cursor:wait}
+#push-settings [data-push-message]{overflow-wrap:anywhere}

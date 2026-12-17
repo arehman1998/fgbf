@@ -448,6 +448,10 @@ function settleMoves_(ctx) {
     var r = runClaims_(ctx, false);
     if (r.ok) {
       props.setProperty('claimsRun:' + ctx.phase.periodId, iso_(ctx.now));
+      if (typeof pushQueue_ === 'function') {
+        var affected = pushOwners_((r.won || []).concat(r.lost || []).map(function(x){return x.team;}));
+        pushQueue_('waiver',ctx.phase.periodId,affected);
+      }
       notify_(runMessage_(ctx, r), 'users', userIds_(r.won.map(function (w) { return { owner: OWNER_NAMES[w.team] }; })));
       CacheService.getScriptCache().remove('raw:n');
       ctx.phase = movesPhase_(ctx.now);

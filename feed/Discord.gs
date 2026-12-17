@@ -95,6 +95,7 @@ function discordTick() {
         lines.push('', '🚨 Starters benched, dropped or moved by their pro team:');
         news.forEach(function (n) { lines.push('• ' + n.owner + ': ' + n.player + ' (' + n.flag.label + ')'); });
       }
+      if (typeof pushQueue_ === 'function') pushQueue_('lock',sentKey,null);
       post_(lines.join('\n'), true, userIds_(news));
       props.setProperty(sentKey, now.toISOString());
     });
@@ -145,11 +146,16 @@ function discordTick() {
           nl.push('Starters on this list may not play. Swap them before ' + (nx ? 'the next lock (' + nx + ')' : 'the next lock') + ': ' + SITE_URL + '#lineup');
           nl.push('Already locked? If they play no maps, the auto-sub rule covers it.');
         }
+        if (typeof pushQueue_ === 'function') newNews.forEach(function(n){
+          pushQueue_('roster',n.flag.id+':'+n.owner+':'+n.player,pushOwners_([n.owner]));
+        });
         post_(nl.join('\n'), true, userIds_(newNews));
         newNews.forEach(function (n) { props.setProperty('dc:rn:' + n.flag.id + ':' + n.owner + ':' + n.player, now.toISOString()); });
       }
     }
   } finally { guard.releaseLock(); }
+  // Push failures never block the existing Discord, trades, moves or stats paths.
+  try { if (typeof pushFlush_ === 'function') pushFlush_(); } catch (e) { console.error('Push queue delivery failed.'); }
 }
 
 // ── Data ───────────────────────────────────────────────────────────────────
@@ -339,6 +345,7 @@ function waiverPing_(ctx, props, now) {
   var close = claimsClose_(ps[i - 1].end), key = 'dc:fa:' + s.periodId;
   if (now < close || now.getTime() - close.getTime() > FA_PING_HOURS * 3600000 || props.getProperty(key)) return;
   var nx = nextLock_(ctx);
+  if (typeof pushQueue_ === 'function') pushQueue_('fa',key,null);
   post_('✅ **Waiver claims are closed** and run in waiver order. **Free agency is open' + (nx ? ' until ' + nx : ' until the next lock') +
         '**: add unclaimed players with no waiver spot. Players dropped now sit on waivers 24h. ' + WAIVER_FORM_URL, true);
   props.setProperty(key, now.toISOString());

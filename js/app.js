@@ -2862,11 +2862,11 @@
   function alertsView() {
     $("#picker").innerHTML = "";
     const me = myTeam();
-    if (!me) return `<section aria-labelledby="alh"><h2 id="alh">Alerts</h2><p class="empty">Pick your team in <a href="#myteam">My Team</a> to see your trade offers, waiver status and lineup alerts here.</p></section>`;
+    if (!me) return `<section aria-labelledby="alh"><h2 id="alh">Alerts</h2><div id="push-settings"></div><p class="empty">Pick your team in <a href="#myteam">My Team</a> to see your trade offers, waiver status and lineup alerts here.</p></section>`;
     const items = alertItems(), r = readSet();
     const CATS = [["trade", "Trades"], ["waiver", "Waivers & pickups"], ["lineup", "Lineup"]];
     let h = `<section aria-labelledby="alh"><div class="mhead"><h2 id="alh">Alerts</h2><span class="sub">${tname(team(me))}</span></div>
-      <p class="fine top">Kept on this phone only, from league data and anything you opened with your PIN here. No notifications are sent. Sign in once on Lineup, Trades or Moves to see your offers and claims.</p>`;
+      <div id="push-settings"></div><p class="fine top">Read/unread alerts are kept on this device. Sign in once on Lineup, Trades or Moves to see your offers and claims.</p>`;
     CATS.forEach(([c, label]) => { const xs = items.filter(x => x.cat === c).sort((a, b) => b.urgent - a.urgent);
       h += `<h3 class="pm">${label}</h3>` + (xs.length ? `<ul class="alist">${xs.map(x => `<li class="${x.urgent ? "urg" : ""}${r.includes(x.key) ? "" : " new"}"><a href="${x.href}">${r.includes(x.key) ? "" : `<span class="rdot" aria-label="new"></span>`}<span>${x.html}</span><span class="go" aria-hidden="true">›</span></a></li>`).join("")}</ul>` : `<p class="empty">Nothing right now.</p>`); });
     markRead(items.map(x => x.key));
@@ -2969,6 +2969,8 @@
     sideView();
     bellRender();
     $("#view").innerHTML = tab === "home" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "myteam" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    const pushSettings = document.querySelector("#push-settings");
+    if (pushSettings && window.FGBFPush) window.FGBFPush.mount(pushSettings, () => owner, C.lineupUrl);
     const pinInput = document.querySelector("#owner-login input");
     if (pinInput && pendingPin) pinInput.value = pendingPin;
     if ((tab === "lineup" && LU.busy) || (tab === "trades" && TR.busy) || (tab === "moves" && MV.busy)) {

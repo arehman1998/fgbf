@@ -86,6 +86,7 @@ function proposeTrade_(ctx, team, req) {
   var id = nextTradeId_(ctx), stamp = iso_(ctx.now);
   ctx.tab.appendRow([id, stamp, OWNER_NAMES[team], OWNER_NAMES[to], a.names.join(', '), b.names.join(', '), 'Proposed', '', '', '', '', stamp]);
   ctx.rows.push({ row: ctx.tab.getLastRow(), id: id, proposed: ctx.now, from: team, to: to, give: a.names, get: b.names, status: 'Proposed', accepted: '', ends: null, vetoes: 0, note: '' });
+  if (typeof pushQueue_ === 'function') pushQueue_('tradeOffer',id,[to]);
   console.log('Trade ' + id + ' proposed: ' + team + ' → ' + to);
   return { ok: true, msg: 'Offer ' + id + ' sent to ' + OWNER_NAMES[to] + '. Only the two of you can see it until they accept.' };
 }
@@ -193,6 +194,14 @@ function tradePost_(t, event, message, ping) {
   var props = PropertiesService.getScriptProperties(), key = 'tradePost:' + t.id + ':' + event;
   try {
     if (props.getProperty(key) === 'sent') return true;
+    // A public review/result only, after the existing trade state update. No private offer text.
+    if (typeof pushQueue_ === 'function') {
+      var kind = {review:'tradeReview',Processed:'tradeProcessed',Vetoed:'tradeVeto',Cancelled:'tradeCancelled'}[event];
+      var at = Date.now(), end = t.ends && new Date(t.ends).getTime(), accepted = new Date(t.accepted).getTime();
+      // A veto can occur immediately after acceptance, up to 24 hours before the scheduled end.
+      if (kind && end && (event==='review' ? at>=accepted && at-accepted<12*3600000 : at>=end-24*3600000 && at<end+12*3600000))
+        pushQueue_(kind,t.id,null);
+    }
     post_(message, ping);
     props.setProperty(key, 'sent');
     return true;

@@ -31,6 +31,9 @@ var KEEP_SECONDS = 21600; // How long a built copy is kept (CacheService maximum
 var CHUNK = 90000;        // Cache entries are capped at 100 KB, so the body is stored in pieces.
 
 function doGet(e) {
+  if (e && e.parameter && e.parameter.pushConfig === '1') {
+    return json_(JSON.stringify(typeof pushConfig_ === 'function' ? pushConfig_() : {ok:true,available:false}));
+  }
   if (e && e.parameter && e.parameter.scoringPeriod) {
     try { return json_(JSON.stringify(finalScoringPeriod_(String(e.parameter.scoringPeriod)))); }
     catch (err) { console.error('Scoring archive: ' + err); return json_('{"ok":false}'); }
