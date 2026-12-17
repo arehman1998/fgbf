@@ -284,12 +284,32 @@ function statsFillTab_(pid, lay, states, logoRows, out, labels) {
 // down arrow / BO7 map marker and the opponent logo. Never touch player rows,
 // formulas, numeric values, or different existing text.
 function statsMapName_(g) {
-  var map = g.map;
-  var names = [g.map_name, g.mapName, typeof map === 'string' ? map : map && map.name,
-    map && typeof map === 'object' ? map.display_name : null]
-    .filter(function (n) { return typeof n === 'string' && n.trim(); })
+  // BP embeds its joined map record as "maps" (plural), with map_id
+  // on the game. Retain the older singular shapes for compatibility.
+  var names = [g.map_name, g.mapName], bad = false;
+  function addMap_(m) {
+    if (m == null) return;
+    if (typeof m === 'string') { names.push(m); return; }
+    if (Array.isArray(m)) {
+      var matches = m.filter(function (v) {
+        return v && typeof v === 'object' && g.map_id != null &&
+          String(v.id != null ? v.id : v.map_id) === String(g.map_id);
+      });
+      if (matches.length === 1) addMap_(matches[0]);
+      else if (!matches.length && m.length === 1) addMap_(m[0]);
+      else if (m.length) bad = true;
+      return;
+    }
+    if (typeof m !== 'object') return;
+    var id = m.id != null ? m.id : m.map_id;
+    if (id != null && g.map_id != null && String(id) !== String(g.map_id)) { bad = true; return; }
+    names.push(m.name, m.map_name, m.mapName, m.display_name, m.title);
+  }
+  addMap_(g.map);
+  addMap_(g.maps);
+  names = names.filter(function (n) { return typeof n === 'string' && n.trim(); })
     .map(function (n) { return n.trim(); });
-  if (!names.length || names.some(function (n) { return n.toLowerCase() !== names[0].toLowerCase(); })) return '';
+  if (bad || !names.length || names.some(function (n) { return n.toLowerCase() !== names[0].toLowerCase(); })) return '';
   var name = names[0];
   return /^[A-Za-z][A-Za-z0-9 .’'&()-]{1,59}$/.test(name) && !/^(unknown|tbd|n\/a|map)$/i.test(name) ? name : '';
 }
@@ -299,7 +319,7 @@ function statsMapLabel_(pid, lay, row, pts, g, why, plan) {
   var old = lay.vals[r][c], form = lay.forms[r][c], name = statsMapName_(g);
   var where = pid + '!' + a1_(row, c + 1) + ' (' + why + ')';
   if (!name) {
-    plan.issues.push(where + ': no unambiguous map name from BP; game fields: ' + Object.keys(g).join(','));
+    plan.issues.push(where + ': no unambiguous map name from BP; game fields: ' + Object.keys(g).join(',') + '; map_id=' + String(g.map_id) + '; maps=' + String(JSON.stringify(g.maps)).slice(0, 350));
     return;
   }
   if (String(old).trim() === name && !form) return;
