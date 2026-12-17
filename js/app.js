@@ -966,7 +966,7 @@
           <b class="${typeof avg === "number" ? (x.score >= avg ? "hi" : "lo") : ""}">${pointValue(x.score)}</b>`;
         return mp.length ? `<li><details><summary class="glr">${line}<span class="car" aria-hidden="true">▾</span></summary>
           <table class="maps"><thead><tr><th>Mode</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead><tbody>${mp.map(r =>
-            `<tr><td>${esc(modeName(r[0]))}</td><td class="num">${n(r[2])}</td><td class="num">${n(r[3])}</td><td class="num">${n(r[4])}</td><td class="num">${pointValue(r[5])}</td></tr>`).join("")}</tbody></table></details></li>`
+            `<tr><td>${esc(modeName(r[0]))}${r[9] ? `<span class="event-map-name">${esc(r[9])}</span>` : ""}</td><td class="num">${n(r[2])}</td><td class="num">${n(r[3])}</td><td class="num">${n(r[4])}</td><td class="num">${pointValue(r[5])}</td></tr>`).join("")}</tbody></table></details></li>`
           : `<li><div class="glr">${line}<span class="car"></span></div></li>`;
       }).join("");
       return `<h4 class="gev">${esc(periodName(g.id))}<span class="sub">${pi && pi.start ? esc(range(pi.start, pi.end)) + " · " : ""}${g.rows.length} series${g.id === D.period.id ? " · " + (D.period.status === "final" ? "Final" : "Provisional") : ""}</span></h4><ul class="glog">${rows}</ul>`;
@@ -1057,7 +1057,7 @@
       const calc = calcText(r, K, Dd, O, m.n, per === "round" ? "team round" : "team map");
       const snd = per === "round";
       const mapRows = m.maps.map(x => { const c = calcText(r, x[1], x[2], x[3], snd ? x[5] : 1, snd ? "round" : "map");
-        return `<tr><td>${oppFull(x[0])}</td><td class="num">${nv(x[1])}</td><td class="num">${nv(x[2])}</td><td class="num">${nv(x[3])}</td>${snd ? `<td class="num">${nv(x[5])}</td>` : ""}<td class="num"><b>${pointValue(x[4])}</b></td></tr>
+        return `<tr><td>${oppFull(x[0])}${x[8] ? `<span class="event-map-name">${esc(x[8])}</span>` : ""}</td><td class="num">${nv(x[1])}</td><td class="num">${nv(x[2])}</td><td class="num">${nv(x[3])}</td>${snd ? `<td class="num">${nv(x[5])}</td>` : ""}<td class="num"><b>${pointValue(x[4])}</b></td></tr>
           ${c ? `<tr class="clc"><td colspan="${snd ? 6 : 5}"><code>${esc(c)} = ${pointValue(x[4])}</code></td></tr>` : ""}`; }).join("");
       return `<details class="bdx"><summary><span class="bdn"><span>${esc(name)}</span><span class="sub">${m.maps.length} map${m.maps.length === 1 ? "" : "s"} played${m.n != null ? ` · team ${m.n} ${per}${m.n === 1 ? "" : "s"}` : ""}</span></span><b>${pointValue(m.avg)}</b><span class="car" aria-hidden="true">▾</span></summary>
         <div class="bdin"><div class="kvs"><span class="kv"><span>Kills</span><b>${nv(K)}</b></span><span class="kv"><span>Deaths</span><b>${nv(Dd)}</b></span><span class="kv"><span>${esc(r ? r.obj : "Objective")}</span><b>${nv(O)}</b></span>${m.n != null ? `<span class="kv"><span>Team ${per}s</span><b>${m.n}</b></span>` : ""}</div>
@@ -2836,8 +2836,8 @@
     return [...slots.keys()].sort(sort).map((key,i) => {
       const maps = slots.get(key);
       const order = {HP:[1,4], SND:[2,5], HJ:[3,6], CTRL:[3,6], CTL:[3,6]};
-      const mapNumber = ({mode,map}) => order[mode.toUpperCase()]?.[map[7]];
-      if (key !== "Final") maps.sort((a,b) => (mapNumber(a) ?? 99) - (mapNumber(b) ?? 99));
+      const mapNumber = ({mode,map}) => key === "Final" ? map[9] : order[mode.toUpperCase()]?.[map[7]];
+      maps.sort((a,b) => (mapNumber(a) ?? 99) - (mapNumber(b) ?? 99));
       const opponent = maps.find(x => x.map[0])?.map[0];
       const name = opponentName(opponent);
       const saved = series[i];
@@ -2845,7 +2845,7 @@
       const logo = saved && name.toLowerCase() === opponentName(saved.opp).toLowerCase() ? saved.oppLogo : null;
       return `<details class="event-series"><summary><span class="event-series-label">${key === "Final" ? "Final" : "Series " + key}${opponent ? ' · vs ' + opponentLabel(opponent,logo) : ""}</span><b>${pointValue(points)}</b></summary>
         <table class="maps"><thead><tr><th>Mode</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Rnds</th><th class="num">Pts</th></tr></thead>
-        <tbody>${maps.map(({mode,map}) => `<tr><td>${key !== "Final" && mapNumber({mode,map}) ? mapNumber({mode,map}) + " · " : ""}${esc(modeName(mode))}</td><td class="num">${nv(map[1])}</td><td class="num">${nv(map[2])}</td><td class="num">${nv(map[3])}</td><td class="num">${ruleOf(mode)?.per === "round" ? nv(map[5]) : "—"}</td><td class="num">${pointValue(map[4])}</td></tr>`).join("")}</tbody></table></details>`;
+        <tbody>${maps.map(({mode,map}) => `<tr><td>${mapNumber({mode,map}) ? mapNumber({mode,map}) + " · " : ""}${esc(modeName(mode))}${map[8] ? `<span class="event-map-name">${esc(map[8])}</span>` : ""}</td><td class="num">${nv(map[1])}</td><td class="num">${nv(map[2])}</td><td class="num">${nv(map[3])}</td><td class="num">${ruleOf(mode)?.per === "round" ? nv(map[5]) : "—"}</td><td class="num">${pointValue(map[4])}</td></tr>`).join("")}</tbody></table></details>`;
     }).join("") + (series.length ? `<details class="event-series"><summary><span class="event-series-label">Official series points</span></summary><ol>${series.map(s => `<li><span class="event-official-line"><span>vs ${opponentLabel(s.opp,s.oppLogo)}</span><b>${pointValue(s.score)}</b></span></li>`).join("")}</ol></details>` : "");
   }
 
