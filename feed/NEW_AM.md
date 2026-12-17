@@ -55,3 +55,78 @@ https://breakingpoint.gg/events/1246 (Kickoff: /events/1245).
 Local fixtures: `node tests/new-am-waivers.cjs`, `node tests/new-am-integration.cjs`
 and `node tests/push-notifications.cjs`. 15 of 16 suites pass; pre-existing
 `stats-period-team.cjs` fails route extraction on main 7a68e28 (SyntaxError).
+
+## FACEIT intake continuation — Dec 17
+
+Added `NewAmFaceit.gs`, a **read-only** monitor on the existing Discord tick,
+disabled by default. It uses the official FACEIT Data API (not private endpoints),
+discovers the Activision organizer and CoD game IDs from the official NA Cup 4
+Day 2 championship, and classifies recent published Cup, Minor qualifier, Elite
+and Open championships. It selects a unique, unsplit NA Minor I qualifier
+matching the officially announced Jan 5–6 dates (otherwise it requires the
+specific championship ID to be reviewed). For a finished linked qualifier, it
+reads final top-four result bounds and subscriptions, returning four unique
+teams with four unique FACEIT roster IDs each. A ranking tie crossing 4th/5th,
+missing data, unsupported pages or roster ambiguity blocks the report. Cup/Elite/
+Open results are **monitoring only**, not automatic CDL berths.
+
+Sources:
+- https://docs.faceit.com/api/data/ (championships, organizer championships,
+  results, subscriptions)
+- https://docs.faceit.com/docs/data-api/ (server key authentication)
+- https://www.faceit.com/en/championship/628a5c1e-9af4-4499-918a-2c0e5e6abb0e
+- https://callofdutyleague.com/en-us/news/2027-call-of-duty-challengers-season-announcement
+- https://www.callofduty.com/content/dam/atvi/callofduty/esports-new/2027-cdl-programs/CDL_Challengers_2027_Season_Official_Rules.pdf
+
+### Required staging setup (not production)
+1. Create a server-side Data API key at https://developers.faceit.com/ (App Studio).
+2. In a **separate copied Apps Script project**, with a copied workbook and no
+   production triggers, Discord webhook or OneSignal credentials, set Script
+   Property `FACEIT_API_KEY`. Never commit or paste the secret into chat/site JS.
+3. Add the draft's `NewAmFaceit.gs` and run `previewNewAmFaceit`. It performs
+   read-only API calls and returns a source report; no owner notification.
+4. If official Minor I is split into multiple championships, verify which
+   championship establishes the final four, then set
+   `NEW_AM_FACEIT_QUALIFIERS` to a JSON object mapping the Season Setup period ID
+   to that verified championship ID. Other Minor qualifiers need verified
+   event-to-championship routing before they can be treated as qualification.
+5. Only for staging polling set `NEW_AM_FACEIT_MONITOR_ENABLED=true`. No new
+   trigger; 30-minute throttle and cached organizer identity. Up to 16 requests
+   per poll, 100 most recent published championships; a full inventory page is
+   reported as truncated, never assumed complete. Leave
+   `NEW_AM_DISCOVERY_ENABLED` unset. A missing/invalid key fails closed.
+
+### Verified workbook observations (read-only)
+- List2.0 K:S is the unsorted helper table: K=team, L=name formula,
+  M:S=average formulas; B2 is an array sort filtering out nonnumeric averages.
+  Corrected the prepared-layout proof from K/L to L/M. New players with no
+  appearances cannot be forced into B:J by copying an old average: use the
+  explicit roster pool and separate current-team mapping.
+- Matchup Center currently has 80 rows; J:K contains 64 player/team pairs
+  through row 65. Four entirely new AM teams would need 16 more pairs, so
+  capacity and all dependent references must be extended without erasing old
+  mappings.
+- min1.2 contains Kickoff AM blocks through row 375. The public scoring feed
+  reads only 420 rows, so blindly appending four 22-row blocks would hide some
+  players. Some copied template formulas also reference an adjacent player's
+  row. Do not replicate them automatically.
+- average2.0 team headers reference Season Setup logo cells; existing player
+  name formulas refer to min1.1. Never replace those names to repurpose a
+  historical block. List2.0 team-logo SWITCH currently contains named teams
+  only; new logo mappings and web/PWA assets need verification.
+
+### Release gates still open
+- Actual authenticated FACEIT payloads, full cross-source CDL/BP current active
+  roster and stable identity mapping (FACEIT nickname is not automatically a
+  canonical BP player tag), actual complete current-season appearance coverage.
+  The new monitor does NOT pass FACEIT-only players to the registration writer.
+- Structural allocation for new or returning AMs with correct formulas, logos,
+  and mapping; copied-workbook integration including transactional failure recovery.
+- Actual desktop/PWA rendering and staging Discord/OneSignal delivery.
+- No merge, deployment, production property/trigger changes or live registration.
+
+Tests: `node tests/new-am-faceit.cjs` covers official inventory, qualifying
+placement bounds, subscription roster IDs, ambiguity, auth, and pagination.
+All 17 local suites now pass; the existing stats route test was selecting a
+different occurrence of the hash declaration rather than the route function.
+The test selector was corrected, not the stats/scoring implementation.

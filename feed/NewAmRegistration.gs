@@ -28,7 +28,7 @@ function newAmLayoutProof_(ctx,e) {
   var lr=list.getRange(2,11,164,14), lv=lr.getDisplayValues(), lf=lr.getFormulas();
   var cls=lv.filter(function(r){return newAmKey_(r[10])===k;});
   if(cls.length!==1 || !/^AM$/i.test(String(cls[0][13]).trim())) return 'Missing or ambiguous List2.0 AM classification';
-  if(lv.filter(function(r,i){return newAmKey_(r[0])===k && !!lf[i][0] && !!lf[i][1];}).length!==1)
+  if(lv.filter(function(r,i){return newAmKey_(r[1])===k && !!lf[i][1] && !!lf[i][2];}).length!==1)
     return 'Missing List2.0 formula-backed player';
   return null;
 }
