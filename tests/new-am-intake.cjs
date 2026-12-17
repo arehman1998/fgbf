@@ -29,3 +29,26 @@ assert.deepEqual(Array.from(real.players,p=>p.bpPlayerId).sort(),['250','656','7
 assert.match(real.logoUrl,/Team%20Logos\/Open\/Huntsmenlogo_square\.webp$/);
 assert.equal(c.newAmDirectLogo_('https://wsrv.nl/?url=https%3A%2F%2Fevil.test%2Flogo.png'),null);
 console.log('PASS captured live Huntsmen visible roster links and direct logo extraction');
+// Existing scheduler orchestration, not a live trigger or native write.
+const state=new Map(),lock={tryLock:()=>true,releaseLock(){}};
+const fakeSheet={getId:()=> 'isolated-copy'},roster=Array.from({length:16},(_,i)=>({player:'P'+i,period:target.id}));
+let sourceCalls=0,installs=0,registrations=0,publishes=0,layoutReady=false,rows=[];
+c.PropertiesService={getScriptProperties:()=>({getProperty:k=>state.get(k),setProperty:(k,v)=>state.set(k,v)})};
+c.Utilities={formatDate:()=> '2027-03-15'};c.PERIOD_TZ='America/New_York';
+c.seasonPeriods_=()=>[target];c.LockService={getUserLock:()=>lock,getScriptLock:()=>lock};
+c.SpreadsheetApp={openById:()=>fakeSheet};
+c.newAmAutomaticQualification_=()=>{sourceCalls++;return {period:target.id,roster,candidates:[roster[0]],teams:[]};};
+c.movesCtx_=()=>({ss:fakeSheet,rows,phase:{kind:'fa',firstKnown:true,lockAt:new Date('2027-04-01T19:00:00Z')}});
+c.newAmLayoutProof_=()=>layoutReady?null:'missing';
+c.newAmInstallStructure_=()=>{installs++;layoutReady=true;return {status:'STAGING_LAYOUT_INSTALLED'};};
+c.newAmRegisterPrepared_=(_,e)=>{registrations++;rows=[{id:'N-1',add:e.player,status:'AM open'}];return {ok:true};};
+c.newAmPublish_=()=>publishes++;
+state.set('NEW_AM_EVENT_ROUTES',JSON.stringify(routes));state.set('SHEET_ID','isolated-copy');
+c.newAmDiscoveryTick_();assert.equal(sourceCalls,0);
+state.set('NEW_AM_DISCOVERY_ENABLED','true');assert.throws(()=>c.newAmDiscoveryTick_(),/structural installation disabled/);assert.equal(installs,0);
+state.delete('newAm:lastDiscovery:'+target.id);state.set('NEW_AM_STRUCTURE_ENABLED','true');
+c.newAmDiscoveryTick_();assert.equal(installs,1);assert.equal(registrations,1);assert.equal(publishes,1);
+state.delete('newAm:lastDiscovery:'+target.id);c.newAmDiscoveryTick_();assert.equal(installs,1);assert.equal(registrations,1);
+state.delete('newAm:lastDiscovery:'+target.id);state.set('newAm:structureUnconfirmed:isolated-copy:'+target.id,'true');
+assert.throws(()=>c.newAmDiscoveryTick_(),/reconciliation/);assert.equal(registrations,1);
+console.log('PASS scheduler opt-in, pre-event structural install, registration, idempotent retry and unreconciled-write guard');
