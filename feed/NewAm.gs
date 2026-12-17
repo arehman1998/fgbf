@@ -11,7 +11,8 @@
  */
 var AM_NEW_HOURS = 48, AM_CAP_HOURS = 6;
 function newAmKey_(name) {
-  return typeof statsKey_ === 'function' ? statsKey_(name) : key_(name);
+  var k=typeof statsKey_ === 'function' ? statsKey_(name) : key_(name);
+  return k==='prodah'?'prodahh':k; // BP Kickoff tag vs the FGBF sheet spelling
 }
 function newAmRecords_(rows) {
   return (rows || []).filter(function(r){return /^N-/.test(r.id) && /^AM (open|deferred|cleared)$/.test(r.status);});
