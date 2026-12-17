@@ -40,3 +40,37 @@ assert.match(env.opponentLabel("Another AM","https://example.test/another.png"),
 assert.doesNotMatch(env.opponentLabel("<unknown>"), /<unknown>/);
 assert.match(env.breakdownView(bd,89.41), /gentle-green\.png/);
 console.log("PASS event series, official points, mode breakdown, all 16 team assets, unknown and new AM logos");
+// The read-only feed must keep map names distinct from opponent names.
+vm.runInNewContext(fs.readFileSync("js/feedmap.js","utf8"),env);
+const grid = Array.from({length:40},()=>Array(150).fill(""));
+grid[24][94] = "BEST OF 7 · GRAND FINAL";
+const hp=grid[26], player=grid[27];
+hp[3]="HP"; player[1]="Example";
+function block(header,row,pts,marker,opp,mapName,k=18) {
+  if(opp)header[pts-5]=opp;
+  header[pts-4]=marker; header[pts-3]=mapName; header[pts-1]=1;
+  row[pts-4]=k; row[pts-3]=10; row[pts-2]=35; row[pts-1]=30;
+}
+block(hp,player,13,"↓","M8G","Sentry");
+block(hp,player,18,"↓",null,"Raid");
+block(hp,player,23,"↓","LAT","a");
+block(hp,player,98,"HP · Map 1","TOR","Raid");
+block(hp,player,103,"HP · Map 4",null,"Sentry");
+const hj=grid[30], hjPlayer=grid[31];
+hj[3]="HJ"; hjPlayer[1]="Example";
+block(hj,hjPlayer,13,"↓","M8G","Raid");
+block(hj,hjPlayer,23,"","LAT","Sentry");
+const decoded=env.window.FGBF_SCORING_PLAYERS(grid).example;
+const hpMaps=decoded.modes[0].maps;
+assert.deepEqual(Array.from(hpMaps,m=>[m[0],m[6],m[8],m[9]]),[
+  ["M8G",1,"Sentry",null],["M8G",1,"Raid",null],["LAT",2,null,null],
+  ["TOR","Final","Raid",1],["TOR","Final","Sentry",4]
+]);
+assert.deepEqual(Array.from(decoded.modes[1].maps,m=>[m[0],m[8]]),[["M8G","Raid"],["LAT","Sentry"]]);
+const rendered=env.eventSeriesMaps(decoded,[]);
+assert.match(rendered,/1 · Hardpoint<span class="event-map-name">Sentry<\/span>/);
+assert.match(rendered,/Final · vs .*toronto-koi\.png/);
+assert.match(rendered,/4 · Hardpoint<span class="event-map-name">Sentry<\/span>/);
+assert.doesNotMatch(rendered,/vs .*title="Sentry"/);
+assert.match(env.breakdownView(decoded,90),/event-map-name">Raid/);
+console.log("PASS map names, missing markers, placeholders, opponent separation and BO7 map order");
