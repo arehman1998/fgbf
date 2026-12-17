@@ -1591,3 +1591,13 @@ body.xmas[data-view="team"]::before,body.xmas[data-view="team"]::after{opacity:.
 #push-settings .push-button{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--panel);font:inherit;font-weight:600;cursor:pointer}
 #push-settings .push-button:disabled{opacity:.6;cursor:wait}
 #push-settings [data-push-message]{overflow-wrap:anywhere}
+
+/* Account entry: keep existing matchup and event layouts unchanged. */
+.owner-account{max-width:440px;margin:24px auto}
+.owner-account .luform{display:grid;gap:12px}
+.remember-owner{display:flex!important;align-items:center;gap:10px}
+.remember-owner input{width:20px!important;height:20px!important;min-height:20px!important;padding:0!important;flex:none}
+.owner-notice{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.owner-notice span{flex:1 1 170px}
+.owner-notice button,#owner-account-link{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--panel);font:inherit;font-weight:600;cursor:pointer}
+#owner-account-link{display:inline-flex;align-items:center;white-space:nowrap;text-decoration:none;font-size:13px;min-height:36px;padding:6px 10px}

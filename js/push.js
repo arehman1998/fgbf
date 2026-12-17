@@ -24,7 +24,7 @@
     if(ios()&&!standalone()) {note.textContent='On iPhone or iPad (iOS 16.4+), add FGBF to your Home Screen from Safari, then open the installed app and enable notifications there.';return;}
     if(denied) {note.textContent='Notifications are blocked. Use your browser or device notification settings to allow FGBF again.';}
     else if(active) {note.textContent='Device enrolled for '+String(prior.team).toUpperCase()+'. Turn notifications off before sharing the device.';}
-    else if(!o) {note.textContent='Sign in with your league PIN first to connect this device to your team.';const a=document.createElement('a');a.href='#lineup';a.textContent='Sign in';actions.append(a);}
+    else if(!o) {note.textContent='Sign in with your league PIN first to connect this device to your team.';const a=document.createElement('a');a.href='#signin';a.textContent='Sign in';actions.append(a);}
     else {note.textContent=testOnly?'Commissioner test mode (AR only).':'Enabling links this device to '+o.team.toUpperCase()+'. You can turn alerts off any time.';}
     if(!sdk && (o||prior)) button('Set up / manage notifications',prepare);
     if(sdk && o && !denied && (!active || prior.team!==o.team)) button('Enable notifications',enable);
@@ -75,7 +75,7 @@
   }
   async function enroll(o,id,action) {
     const result=await request(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({action,team:o.team,pin:o.pin,subscriptionId:id})});
+      body:JSON.stringify({action,team:o.team,session:o.token,subscriptionId:id})});
     if(!result.ok || result.registered!==(action==='push_register'))throw Error(result.error||'Device registration was not confirmed.');
   }
   async function enable() {
@@ -101,5 +101,5 @@
       if(o&&prior?.team===o.team&&id){try{await enroll(o,id,'push_unregister');}catch(_){message+=' Device opt-out is confirmed; server cleanup can be retried later.';}}
     }catch(e){message=e.message||'Could not confirm notification opt-out.';}finally{loading=false;render();}
   }
-  window.FGBFPush={mount(el,getOwner,url){mounted=el;auth=getOwner;endpoint=url;render();}};
+  window.FGBFPush={enrolledFor(team){const prior=local();return prior?.team===team && permission()==='granted';},mount(el,getOwner,url){mounted=el;auth=getOwner;endpoint=url;render();}};
 })();
