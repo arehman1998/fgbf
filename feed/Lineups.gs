@@ -52,7 +52,7 @@ function doPost(e) {
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     act = String(req.action || '');
-    out = act.indexOf('trade') === 0 ? handleTrade(req) : act.indexOf('moves') === 0 ? handleMoves(req) : handleLineup(req);   // trades: Trades.gs, moves: Moves.gs
+    out = /^owner_session_(login|resume|logout)$/.test(act) ? ownerSessionAction_(req) : act.indexOf('trade') === 0 ? handleTrade(req) : act.indexOf('moves') === 0 ? handleMoves(req) : handleLineup(req);   // trades: Trades.gs, moves: Moves.gs
   }
   catch (err) { out = { ok: false, error: 'Request unconfirmed. Reload and check before retrying.' }; console.error(err); }
   if (out && out.ok && act !== 'owner_auth' && act !== 'load' && !/_load$/.test(act)) out.confirmedAt = Date.now();
@@ -93,7 +93,7 @@ function ownerStep_(label, read) {
 
 function handleLineup(req) {
   var team = String(req.team || '').toLowerCase();
-  var bad = ownerStep_('PIN verification', function(){ return checkPin_(team, req.pin); });
+  var bad = ownerStep_('PIN verification', function(){ return checkOwnerCredential_(team, req); });
   if (bad) return { ok: false, error: bad };
 
   if (req.action === 'owner_auth') return {ok:true, verified:true};
@@ -266,4 +266,63 @@ function makePins() {
     props.setProperty('PIN_' + t.toUpperCase(), pin);
     console.log(t.toUpperCase() + ': ' + pin);
   });
+}
+
+ 
+// Persistent owner sessions. The browser supplies Web Crypto entropy, the server adds
+// its own UUID. Only a PIN-bound digest is stored; every action rechecks owner/expiry.
+function ownerSessionDigest_(team, token, pin) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+    team + ':' + token + ':' + pin, Utilities.Charset.UTF_8));
+}
+function ownerSessionRows_(props, team) {
+  return JSON.parse(props.getProperty('owner:sessions:' + team) || '[]').filter(function(row) {
+    return row.until > Date.now();
+  });
+}
+function checkOwnerCredential_(team, req) {
+  if (!Object.prototype.hasOwnProperty.call(OWNER_NAMES, team)) return 'Unknown team.';
+  if (!Object.prototype.hasOwnProperty.call(req, 'session')) return checkPin_(team, req.pin);
+  var token = String(req.session || '');
+  if (!/^[a-f0-9]{96}$/.test(token)) return 'Session expired. Sign in again.';
+  var props = PropertiesService.getScriptProperties(), pin = props.getProperty('PIN_' + team.toUpperCase());
+  if (!pin) return 'Session expired. Sign in again.';
+  var digest = ownerSessionDigest_(team, token, pin);
+  return ownerSessionRows_(props, team).some(function(row){return sameText(row.digest, digest);})
+    ? null : 'Session expired. Sign in again.';
+}
+function ownerSessionAction_(req) {
+  var team = String(req.team || '').toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(OWNER_NAMES, team)) return {ok:false,error:'Unknown team.'};
+  var props = PropertiesService.getScriptProperties(), key = 'owner:sessions:' + team;
+  if (req.action === 'owner_session_resume') {
+    var bad = checkOwnerCredential_(team, {session:req.session});
+    if (bad) return {ok:false,error:bad};
+    var digest = ownerSessionDigest_(team, req.session, props.getProperty('PIN_' + team.toUpperCase()));
+    var row = ownerSessionRows_(props, team).find(function(r){return sameText(r.digest,digest);});
+    return row ? {ok:true,verified:true,until:row.until} : {ok:false,error:'Session expired. Sign in again.'};
+  }
+  var guard = LockService.getUserLock();
+  if (!ownerLock_(guard, req.action)) return {ok:false,error:'League busy. Try again shortly.'};
+  try {
+    var rows = ownerSessionRows_(props, team);
+    if (req.action === 'owner_session_logout') {
+      if (!/^[a-f0-9]{96}$/.test(String(req.session || ''))) return {ok:false,error:'Invalid session.'};
+      var pin = props.getProperty('PIN_' + team.toUpperCase());
+      var digest = ownerSessionDigest_(team, req.session, pin);
+      var kept = rows.filter(function(r){return !sameText(r.digest,digest);});
+      if (kept.length !== rows.length) props.setProperty(key, JSON.stringify(kept));
+      return {ok:true,verified:true};
+    }
+    if (req.action !== 'owner_session_login' || !/^[a-f0-9]{64}$/.test(String(req.entropy || '')))
+      return {ok:false,error:'Invalid sign-in request.'};
+    var bad = checkPin_(team, req.pin);
+    if (bad) return {ok:false,error:bad};
+    var token = req.entropy + Utilities.getUuid().replace(/-/g,'').toLowerCase();
+    var until = Date.now() + (req.remember === true ? 14 * 86400000 : 1800000);
+    var digest = ownerSessionDigest_(team, token, props.getProperty('PIN_' + team.toUpperCase()));
+    rows.push({digest:digest,until:until});
+    props.setProperty(key, JSON.stringify(rows.slice(-6)));
+    return {ok:true,verified:true,session:token,until:until};
+  } finally { guard.releaseLock(); }
 }

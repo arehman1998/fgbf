@@ -598,6 +598,12 @@ The shared roleBadge helper places a separate pro team logo before the role. Use
 
 Pending installation, disabled unless PUSH_MODE is test or live and both ONESIGNAL_APP_ID and ONESIGNAL_REST_API_KEY are configured. See [Push setup](feed/PUSH.md). The separate worker scope /fgbf/push/onesignal/ preserves the offline worker. Owners explicitly enroll each device with their normal PIN; only subscription IDs and verified owner IDs are stored in private Script properties. No PIN, offer, claim or player details go to OneSignal. Generic messages are queued from confirmed existing events and drained by discordTick after its existing work and locks. No new triggers or sheet changes. Test mode restricts enrollment and test delivery to AR. Set PUSH_MODE=off to disable sending immediately. Live phone delivery is not verified until the commissioner confirms the test.
 
+### Persistent account sign-in (pending deployment)
+
+Existing PINs remain the owner credential. The website and installed PWA offer a sign-in page, guest access and an Account link; the existing homepage is unchanged. A successful PIN login creates an owner-bound session (30 minutes or 14 days with explicit Remember this device). The browser stores only the remembered token, never the PIN. The server stores up to six token digests per owner in private Script properties; each credential is tied to the current PIN, is checked on every action and expires independently. Logout revokes that token; if offline, local sign-out warns that server revocation could not be confirmed. Guest access is still read-only. Alerts remain explicit opt-in; sign out does not automatically disable device notifications.
+
+Install updated Lineups.gs, Trades.gs and Moves.gs together and deploy a new version on the existing URL BEFORE merging the matching website PR. The backend remains compatible with existing PIN clients, and session routes require the new code. Do not create triggers, modify scores or change PINs. Test with an authorized owner: login, remembered reload, tab navigation, guest, logout and owner isolation, push setup, and expired session handling. Roll back the website first, then the existing backend version; remove session properties only if specifically authorized.
+
 ## 15. Keeping this handoff current
 
 - **Every significant PR must update this file in the same PR**: new or changed script files, triggers, Script

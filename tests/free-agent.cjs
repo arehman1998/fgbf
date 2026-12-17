@@ -26,7 +26,7 @@ function run(mode) {
       return {getSheetByName:()=>({getRange:()=>({getDisplayValues:()=>[]})})};}},
     Sheets:{Spreadsheets:{batchUpdate(p){events.push('batch');requests=p.requests;if(mode==='reject')throw Error();}}},
     post_(msg,ping){events.push(ping?'ping':'silent');if(mode==='discord')throw Error();},
-    snapDrop_(){},CacheService:{getScriptCache:()=>({remove(){}})},checkPin_:()=>null,
+    snapDrop_(){},CacheService:{getScriptCache:()=>({remove(){}})},checkOwnerCredential_:()=>null,
     LockService:{getUserLock:()=>({tryLock(){return true;},waitLock(){},releaseLock(){}})}};
   vm.runInNewContext(source,env);
   env.pickupSnapshot_=()=>ctx;env.movesCtx_=()=>ctx;env.settleMoves_=()=>{};env.movesView_=()=>{if(mode==='view')throw Error();return {};};
@@ -85,7 +85,7 @@ const sheets=[grid('Rosters 2.0',roster,0),grid('List2.0',players,2),
 let writes=0, reads=0, notifications=0;
 const cache=new Map();
 Object.assign(env,{OWNER_NAMES:{ar:'AR'},SUBMISSIONS_TAB:'Lineup Submissions',
-  console:{error(){},log(){}},checkPin_:()=>null,LockService:{getUserLock:()=>({tryLock:()=>true,releaseLock(){}})},
+  console:{error(){},log(){}},checkOwnerCredential_:()=>null,LockService:{getUserLock:()=>({tryLock:()=>true,releaseLock(){}})},
   movesPhase_:()=>({kind:'fa',periodId:'test'}),PropertiesService:{getScriptProperties:()=>({getProperty:()=>1})},
   CacheService:{getScriptCache:()=>({get:k=>cache.get(k),put:(k,v)=>cache.set(k,v),remove(){}})},
   Sheets:{Spreadsheets:{get:()=>{reads++;return {sheets}},batchUpdate:({requests})=>{
@@ -111,7 +111,7 @@ async function browser(mode) {
   let posts=0, lookups=0;
   const timers=[];
   const b={performance,crypto:require('node:crypto').webcrypto,AbortController,console:{info(){}},
-    owner:{ready:true,pin:'test',revision:0},MV:{team:'ar',view:{roster:['Skyz'],available:[{name:'Spart'}]}},C:{lineupUrl:'mock'},route(){},pull(){},
+    owner:{ready:true,token:'test',revision:0},MV:{team:'ar',view:{roster:['Skyz'],available:[{name:'Spart'}]}},C:{lineupUrl:'mock'},route(){},pull(){},
     setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},
     fetch:async(_,opts)=>{
       const body=JSON.parse(opts.body);

@@ -35,7 +35,7 @@ var TRADE_ALIASES = { nemensions: 'Nemi', tjhaly: 'Teej', tjhaley: 'Teej', scrap
 
 function handleTrade(req) {
   var team = String(req.team || '').toLowerCase();
-  var bad = checkPin_(team, req.pin);
+  var bad = checkOwnerCredential_(team, req);
   if (bad) return { ok: false, error: bad };
 
   // Opening the tab only reads: no script lock (the 15-minute stats run and the 5-minute Discord tick hold it for up to a

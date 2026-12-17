@@ -34,7 +34,7 @@ var ROSTER_COLS = [2, 6, 10, 14];   // owner blocks B / F / J / N; the owner's n
 
 function handleMoves(req) {
   var team = String(req.team || '').toLowerCase();
-  var bad = checkPin_(team, req.pin);
+  var bad = checkOwnerCredential_(team, req);
   if (bad) return { ok: false, error: bad };
   if (req.action === 'moves_receipt') return pickupReceipt_(team,req) || {pending:true};
   // Opening the tab only reads: no script lock (the 15-minute stats run and the 5-minute Discord tick hold it for up to a
