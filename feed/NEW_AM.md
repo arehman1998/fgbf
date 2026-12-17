@@ -441,3 +441,26 @@ league webhook/app or deploy production to satisfy the test.
 
 No merge, deploy, production sheet edit, notification, new trigger or switch
 change was performed.
+
+
+### Private staging website — Dec 17, 2026
+
+Commissioner approved isolated preview and test-only Discord/OneSignal
+destinations. Owner-private copy of the frontend at commit 6ed35b7:
+https://fgbf-issue-146-staging.magnificenthouse5.chatgpt.site/#moves .
+It uses the bundled snapshot plus two explicitly synthetic AM records, no
+production feed, lineup endpoint, Discord invite or waiver form URL.
+Staging banner and distinct installed-app name/cache prefix identify it.
+The live browser passed owner access, guest mode, Moves rendering, active
+individual claim deadline (countdown observed decreasing), locked player's
+next regular waiver window and displayed one-AM maximum. These are UI
+fixture results, not native claim execution, live feed verification or
+installed-PWA/service worker certification.
+
+Staging Apps Script project (copied, no live deployment/triggers):
+https://script.google.com/home/projects/1kz6VM-ARqgEzTXrIjisHl7pBkoV-mijZKdMY9KbNO1AbEjsj5d7w7Zqn/edit
+with SHEET_ID and NEW_AM_STAGING_SHEET_ID set to the isolated workbook.
+PR code still needs to be synchronized into that copied project. Discord
+and OneSignal dashboards require account sign-in; no test webhook/app or
+subscription has yet been created, and no provider delivery attempted.
+Production remains untouched; draft PR is not ready to merge.
