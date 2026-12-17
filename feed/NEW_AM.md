@@ -186,13 +186,13 @@ Gentle Green (358243). BP calls FGBF's Prodahh "Prodah"; the AM identity
 comparison now normalizes that alias without changing the scoring engine.
 Source match pages: https://breakingpoint.gg/match/358237,
 https://breakingpoint.gg/match/358239, https://breakingpoint.gg/match/358250,
-https://breakingpoint.gg/match/358243. Public player pages independently
-establish eleven player IDs; the other five are intentionally unresolved in
+https://breakingpoint.gg/match/358243. Prodahh's profile is https://breakingpoint.gg/players/173/Prodahh. Public player pages independently
+establish twelve player IDs; the other four are intentionally unresolved in
 the fixture, not fabricated. The new `previewNewAmKickoffIdentities`
 reads actual completed match states to resolve all 16 IDs and cross-check
 every played map against the expected roster and known IDs. Its historical
 subset is explicitly NOT complete fantasy-season history. Local unit tests
-exercise the parser with simulated match responses (real match IDs and eleven
+exercise the parser with simulated match responses (real match IDs and twelve
 real player IDs). The actual remote response is still a staging gate.
 
 `previewNewAmStagingLayout` runs read-only, requires SHEET_ID to match
