@@ -93,7 +93,7 @@ function logStats_(r) {
 }
 
 function runStats_(dryRun, onlyPeriod) {
-  var out = { writes: [], issues: [], summary: '', states: {}, matches: {}, mapLabels: [], mapLabelIssues: [] };
+  var out = { writes: [], issues: [], summary: '', states: {}, matches: {}, mapLabels: [], mapColors: [], mapLabelIssues: [] };
   var periods;
   try { periods = seasonPeriods_(); } catch (e) { out.summary = 'Season Setup unreadable: ' + e; return out; }
   var list = sndMatches_(periods);
@@ -110,6 +110,16 @@ function runStats_(dryRun, onlyPeriod) {
     var recent = byPeriod[pid].some(function (m) { return now - new Date(m.datetime).getTime() < 10 * 86400000; });
     if (onlyPeriod ? pid !== onlyPeriod : !recent) return;
     var lay = statsLayout_(sh);
+    // One bounded formatting read, not one request per map. A read failure
+    // leaves color comparison unknown; the batch still applies desired colors.
+    var lastHeader = 0;
+    lay.teams.forEach(function (team) {
+      Object.keys(team.sections).forEach(function (mode) {
+        lastHeader = Math.max(lastHeader, team.sections[mode].header);
+      });
+    });
+    if (lastHeader) try { lay.mapBackgrounds = sh.getRange(1, 1, lastHeader, lay.nc).getBackgrounds(); }
+    catch (e) { console.error('map color read: ' + e); }
     var states = [];
     byPeriod[pid].sort(function (a, b) { return new Date(a.datetime) - new Date(b.datetime); }).forEach(function (m) {
       fetched++; var st = sndMatchState_(String(m.id));
@@ -117,24 +127,28 @@ function runStats_(dryRun, onlyPeriod) {
     });
     out.states[pid] = states; out.matches[pid] = byPeriod[pid];
     if (!dryRun) { try { statsDividers_(sh, lay); } catch (e) { console.error('dividers: ' + e); } }
-    var labelPlan = { writes: [], issues: [] };
+    var labelPlan = { writes: [], colors: [], issues: [] };
     statsFillTab_(pid, lay, states, logoRows, out, labelPlan);
     // A missing match page or uncertain block makes subsequent series slots ambiguous.
     if (states.length !== byPeriod[pid].length || labelPlan.issues.some(function (v) { return /ambiguous team-block/.test(v); }) || out.issues.some(function (v) { return v.indexOf(pid + ':') === 0; })) {
       out.mapLabelIssues.push(pid + ': map names skipped due to incomplete match/slot mapping.');
     } else {
       out.mapLabels = out.mapLabels.concat(labelPlan.writes);
+      out.mapColors = out.mapColors.concat(labelPlan.colors);
       out.mapLabelIssues = out.mapLabelIssues.concat(labelPlan.issues);
     }
     statsStrayLogos_(pid, lay, out);
     if (!dryRun) {
       statsApply_(sh, out.writes.filter(function (w) { return w.tab === pid; }));
-      try { statsApply_(sh, out.mapLabels.filter(function (w) { return w.tab === pid; })); }
+      try {
+        statsApply_(sh, out.mapLabels.filter(function (w) { return w.tab === pid; }));
+        statsApplyMapColors_(sh, out.mapColors.filter(function (w) { return w.tab === pid; }));
+      }
       catch (e) { out.mapLabelIssues.push(pid + ': map label write failed: ' + e); }
     }
   });
   out.summary = (dryRun ? 'PREVIEW ' : '') + out.writes.length + ' cells to change · ' + out.issues.length + ' issues · ' +
-    fetched + ' match pages read · ' + out.mapLabels.length + ' map labels · ' + out.mapLabelIssues.length + ' map label issues';
+    fetched + ' match pages read · ' + out.mapLabels.length + ' map labels · ' + out.mapColors.length + ' map colors · ' + out.mapLabelIssues.length + ' map label issues';
   return out;
 }
 
@@ -240,10 +254,10 @@ function statsFillTab_(pid, lay, states, logoRows, out, labels) {
         // Header: map count / rounds, opponent code (first map of the series), opponent logo.
         var rounds = g.mode_id === 2 ? (stats.filter(function (p) { return p.snd_rounds != null; })[0] || {}).snd_rounds : 1;
         statsSet_(pid, lay, sec.header, pts, rounds, why + ' count', out);
-        if (labels && !ambiguousBlock) statsMapLabel_(pid, lay, sec.header, pts, g, why, labels);
         var code = (typeof SND_CODES !== 'undefined' && SND_CODES[opp.name]) || opp.name_short || '';
-        if (j === 0 && code) statsSet_(pid, lay, sec.header, pts - 4, code, why + ' opponent', out, true);
         var lr = logoRows[String(opp.name || '').toLowerCase()];
+        if (labels && !ambiguousBlock) statsMapLabel_(pid, lay, sec.header, pts, g, why, labels, lr, tid, [st.team_1_id, st.team_2_id]);
+        if (j === 0 && code) statsSet_(pid, lay, sec.header, pts - 4, code, why + ' opponent', out, true);
         if (lr) statsSet_(pid, lay, sec.header, pts - 1, "='Season Setup'!$B$" + lr, why + ' logo', out, true, true);
         var seen = {};
         stats.forEach(function (p) {
@@ -313,7 +327,7 @@ function statsMapName_(g) {
   var name = names[0];
   return /^[A-Za-z][A-Za-z0-9 .’'&()-]{1,59}$/.test(name) && !/^(unknown|tbd|n\/a|map)$/i.test(name) ? name : '';
 }
-function statsMapLabel_(pid, lay, row, pts, g, why, plan) {
+function statsMapLabel_(pid, lay, row, pts, g, why, plan, logoRow, teamId, teamIds) {
   var r = row - 1, c = pts - 3; // zero-indexed points minus two
   var marker = String(lay.vals[r][c - 1] || '').trim();
   var old = lay.vals[r][c], form = lay.forms[r][c], name = statsMapName_(g);
@@ -322,13 +336,41 @@ function statsMapLabel_(pid, lay, row, pts, g, why, plan) {
     plan.issues.push(where + ': no unambiguous map name from BP; game fields: ' + Object.keys(g).join(',') + '; map_id=' + String(g.map_id) + '; maps=' + String(JSON.stringify(g.maps)).slice(0, 350));
     return;
   }
-  if (String(old).trim() === name && !form) return;
-  if (!/^(↓|(?:HP|SnD|S&D|HJ|Hijack|Hardpoint|Search and Destroy)\s*[·•-]\s*Map\s*\d+)$/i.test(marker) ||
-      form || (old != null && old !== '' && String(old).trim().toLowerCase() !== 'a')) {
+  var sameName = String(old).trim() === name && !form;
+  // Some played HJ blocks lack the decorative arrow (verified at T129, T173,
+  // T305 in Kickoff). A missing marker is safe only on a recognized HJ header
+  // with a typed opponent code, one played map and an existing formula for
+  // the exact opponent logo independently resolved from the BP team.
+  var missingHjMarker = !marker && !lay.forms[r][c - 1] &&
+    Number(g.mode_id) === 7 && lay.vals[r][3] === 'HJ' &&
+    /^[A-Z0-9]{2,6}$/i.test(String(lay.vals[r][c - 2] || '').trim()) &&
+    Number(lay.vals[r][c + 2]) === 1 && logoRow &&
+    lay.forms[r][c + 1] === "='Season Setup'!$B$" + logoRow;
+  if ((!/^(↓|(?:HP|SnD|S&D|HJ|Hijack|Hardpoint|Search and Destroy)\s*[·•-]\s*Map\s*\d+)$/i.test(marker) && !missingHjMarker) ||
+      form || (!sameName && old != null && old !== '' && String(old).trim().toLowerCase() !== 'a')) {
     plan.issues.push(where + ': destination not a verified empty/placeholder header; left unchanged.');
     return;
   }
-  plan.writes.push({tab: pid, row: row, col: c + 1, old: old, val: name, formula: false, why: why + ' map name'});
+  if (!sameName) plan.writes.push({tab: pid, row: row, col: c + 1, old: old, val: name, formula: false, why: why + ' map name'});
+  if (!plan.colors) return;
+  if (g.winner_id == null || teamId == null || !teamIds ||
+      !teamIds.some(function (id) { return String(id) === String(g.winner_id); }) ||
+      !teamIds.some(function (id) { return String(id) === String(teamId); })) {
+    plan.issues.push(where + ': no verified map winner; color left unchanged.');
+    return;
+  }
+  // Match average2.0's existing light green/red color palette; map result,
+  // not series result. Never touch the surrounding cells.
+  var hex = String(g.winner_id) === String(teamId) ? '#d9ead3' : '#f4cccc';
+  var bg = lay.mapBackgrounds && lay.mapBackgrounds[r] && lay.mapBackgrounds[r][c];
+  if (String(bg || '').toLowerCase() !== hex)
+    plan.colors.push({tab:pid,row:row,col:c+1,old:old,hex:hex});
+}
+function statsApplyMapColors_(sh, colors) {
+  ['#d9ead3','#f4cccc'].forEach(function (hex) {
+    var cells = colors.filter(function (w) { return w.hex === hex; }).map(function (w) { return a1_(w.row,w.col); });
+    if (cells.length) sh.getRangeList(cells).setBackground(hex);
+  });
 }
 
 // Explicit Kickoff presentation-only backfill. Reuses the same source/slot
@@ -349,16 +391,17 @@ function kickoffMapNames_(dryRun) {
         !states.some(function (s) { return String(s.id) === '358270' && s.winner_id != null; }) ||
         r.writes.length || r.issues.length || r.mapLabelIssues.length) throw Error('Kickoff map label verification failed. No labels written; inspect log.');
     r.mapLabels.slice(0, 12).forEach(function (w) { Logger.log(w.tab + '!' + a1_(w.row,w.col) + ': ' + w.val); });
-    Logger.log((dryRun ? 'PREVIEW: ' : 'APPLY: ') + r.mapLabels.length + ' map-name header cells only; no scoring edits.');
+    Logger.log((dryRun ? 'PREVIEW: ' : 'APPLY: ') + r.mapLabels.length + ' map-name headers, ' + r.mapColors.length + ' map-result backgrounds; no scoring edits.');
     if (!dryRun) {
       // Recheck all destination cells before writing any.
       var lay = statsLayout_(sh);
-      r.mapLabels.forEach(function (w) {
+      r.mapLabels.concat(r.mapColors).forEach(function (w) {
         if (lay.forms[w.row-1][w.col-1] || lay.vals[w.row-1][w.col-1] !== w.old) throw Error('Header changed; rerun preview.');
       });
       statsApply_(sh, r.mapLabels);
+      statsApplyMapColors_(sh, r.mapColors);
     }
-    return {period:'min1.1', labels:r.mapLabels.length, preview:dryRun};
+    return {period:'min1.1', labels:r.mapLabels.length, colors:r.mapColors.length, preview:dryRun};
   } finally { lock.releaseLock(); }
 }
 
