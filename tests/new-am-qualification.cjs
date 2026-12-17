@@ -23,3 +23,10 @@ assert.throws(()=>c.newAmReviewedCandidates_(manifest,target,schedule,{...histor
 assert.throws(()=>c.newAmReviewedCandidates_({...manifest,reviewed:false},target,schedule,history),/reviewed/);
 assert.throws(()=>c.newAmReviewedCandidates_({...manifest,qualificationUrl:'https://faceit.com/foo'},target,schedule,history),/reviewed/);
 console.log('PASS sixteen historical AM names, returning-player exclusion, bracket, proof and incomplete-history guards (synthetic identities)');
+const html='<div>Challengers Cup #5 - NA</div><p>Minor I Qualifier (NA only)</p><p>Challengers Elite Qualifier #1 - EU</p><p>Challengers Open #1</p><script>Challengers Cup #999</script>';
+assert.deepEqual(Array.from(c.newAmCdlScheduleLeads_(html),x=>x.type),['cup','minor-qualifier','elite','open']);
+assert.throws(()=>c.newAmCdlScheduleLeads_('<html>Access denied</html>'),/No recognizable/);
+let requests=0;
+const report=c.newAmPrimarySourceReport_(()=>{requests++;return {getResponseCode:()=>requests===2?503:200,getContentText:()=>html};});
+assert.equal(requests,3);assert.equal(report.status,'REVIEW_LEADS');assert.equal(report.sources[1].status,'UNAVAILABLE');assert.equal(report.qualificationVerified,false);
+console.log('PASS CDL public schedule discovery, four competition categories, bounded sources, partial outage and no schedule-based qualifications');

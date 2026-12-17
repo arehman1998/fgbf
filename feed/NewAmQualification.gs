@@ -83,3 +83,49 @@ function previewNewAmQualification() {
   var result={status:'REVIEWED_CANDIDATES_LAYOUT_PENDING',period:target.id,candidates:candidates,faceitOptional:true};
   console.log(JSON.stringify(result));return result;
 }
+
+// Public CDL schedule monitoring. These are discovery leads, not results.
+var AM_CDL_HOME_URL='https://callofdutyleague.com/en-us/';
+function newAmCdlScheduleLeads_(html) {
+  if(typeof html!=='string' || html.length>4000000) throw Error('Invalid official schedule response');
+  var plain=html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,' ')
+    .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ')
+    .replace(/&amp;/gi,'&').replace(/&#35;/gi,'#').replace(/\s+/g,' ');
+  var re=/(?:Challengers\s+Cup\s*#?\s*\d+(?:\s*-\s*(?:NA|EU|APAC|MENA|LATAM))?|(?:Challengers\s+)?Elite\s+(?:Season\s+\d+\s+)?Qualifier(?:\s*#?\s*\d+)?(?:\s*-\s*(?:NA|EU|APAC|MENA|LATAM))?|Minor\s+(?:[IVX]+|\d+)\s+Qualifier(?:\s*\(NA only\))?|Challengers\s+Open(?:\s*#?\s*\d+)?)/gi;
+  var seen={},out=[],m;
+  while((m=re.exec(plain))!==null && out.length<80) {
+    var name=m[0],k=name.toLowerCase();
+    if(seen[k]) continue;
+    seen[k]=true;
+    out.push({name:name,type:/minor/i.test(name)?'minor-qualifier':/elite/i.test(name)?'elite':/open/i.test(name)?'open':'cup'});
+  }
+  if(!out.length) throw Error('No recognizable CDL schedule records; review page/schema');
+  return out;
+}
+function newAmPrimarySourceReport_(fetcher) {
+  var urls=[AM_CDL_SCHEDULE_URL,AM_CDL_HOME_URL,AM_CDL_ELITE_URL],sources=[];
+  urls.forEach(function(url){
+    try {
+      var res=fetcher(url);
+      if(res.getResponseCode()!==200) throw Error('HTTP '+res.getResponseCode());
+      sources.push({url:url,status:'LEADS',competitions:newAmCdlScheduleLeads_(res.getContentText())});
+    } catch(e) { sources.push({url:url,status:'UNAVAILABLE',reason:String(e.message)}); }
+  });
+  return {status:sources.some(function(s){return s.status==='LEADS';})?'REVIEW_LEADS':'UNAVAILABLE',
+    sources:sources,faceitOptional:true,qualificationVerified:false};
+}
+function previewNewAmPrimarySources() {
+  var report=newAmPrimarySourceReport_(function(url){return UrlFetchApp.fetch(url,{muteHttpExceptions:true});});
+  console.log(JSON.stringify(report));return report;
+}
+// Existing scheduler only. Three public CDL requests per six hours (even on
+// failure); keep opt-in disabled until verified in an isolated project.
+function newAmPrimaryMonitorTick_() {
+  var props=PropertiesService.getScriptProperties(),k='newAm:primaryLast',now=Date.now();
+  if(props.getProperty('NEW_AM_PRIMARY_MONITOR_ENABLED')!=='true' ||
+      now-Number(props.getProperty(k)||0)<6*3600000) return;
+  props.setProperty(k,String(now));
+  var report=previewNewAmPrimarySources();
+  // Never treat the schedule as qualification or write to the scoring workbook.
+  return report;
+}

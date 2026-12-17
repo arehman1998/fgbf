@@ -156,6 +156,7 @@ function discordTick() {
   } finally { guard.releaseLock(); }
   // Push failures never block the existing Discord, trades, moves or stats paths.
   try { if (typeof pushFlush_ === 'function') pushFlush_(); } catch (e) { console.error('Push queue delivery failed.'); }
+  try { if (typeof newAmPrimaryMonitorTick_ === 'function') newAmPrimaryMonitorTick_(); } catch(e) { console.error('CDL qualification monitor paused: '+e.message); }
   try { if (typeof newAmFaceitMonitorTick_ === 'function') newAmFaceitMonitorTick_(); } catch(e) { console.error('FACEIT monitor paused: '+e.message); }
   try { if (typeof newAmDiscoveryTick_ === 'function') newAmDiscoveryTick_(); } catch(e) { console.error('New AM discovery paused: '+e.message); }
 }

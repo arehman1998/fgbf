@@ -167,3 +167,13 @@ roster feeds across Cups/Minor/Elite/Opens, structural allocation including
 all dependent formulas/logos, actual copied-workbook end-to-end registration
 and claim recovery, live staging push/Discord and desktop/installed PWA.
 Keep all opt-in properties unset in production. Do not merge or deploy.
+
+Primary-source inventory preview `previewNewAmPrimarySources` reads the
+official CDL announcement, upcoming competition listing and Elite page. It
+extracts conservative Cup/Minor qualifier/Elite/Open name leads and reports
+unavailable/schema-changed sources separately. This is not a qualification
+results or roster parser. Optional `NEW_AM_PRIMARY_MONITOR_ENABLED=true`
+runs on the existing Discord scheduler at most once per six hours (three
+public requests, no FACEIT key or new trigger). It logs review leads only;
+keep disabled until real responses have been tested in staging. BP target
+bracket and history are cross-checked separately in the reviewed preview.
