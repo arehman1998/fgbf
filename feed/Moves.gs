@@ -80,8 +80,9 @@ function movesTick_() {
   var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
   if (!ss.getSheetByName(CLAIMS_TAB)) return;
   var now = new Date(), ctx = movesCtx_(now, true);   // the tick just refreshed the lock check
-  settleMoves_(ctx);
+  settleMoves_(ctx, true);
   movesSnapPut_(ctx, now);   // what the Moves tab opens from
+  if (typeof newAmNotify_ === 'function') newAmNotify_(ctx);
 }
 
 // Opening the Moves tab: phase, rosters, waivers, claims, player list and waiver order from a copy (rebuilt after any
@@ -145,7 +146,7 @@ function movesPhase_(now, cached) {
     if (done && new Date(done).getTime() - prev.to.getTime() > 3600000) from = new Date(done);
     var to = new Date(from.getTime() + CLAIM_HOURS * 3600000);
     if (lockAt && lockAt < to) to = lockAt;
-    var base = { periodId: prev.periodId, name: prev.name || prev.periodId, claimsFrom: from, claimsTo: to, lockAt: lockAt };
+    var base = { periodId: prev.periodId, name: prev.name || prev.periodId, claimsFrom: from, claimsTo: to, lockAt: lockAt, firstKnown: !!(next && next.firstKnown) };
     if (from < MOVES_SINCE) {   // the commissioner processes the form's claims, then runs formClaimsDone()
       if (now < to) return merge_(base, { kind: 'form', form: true, reason: 'Claims for this window go on the waiver form. Free agency opens here once the commissioner has processed them (after ' + fmtEt_(to) + ').' });
       if (!props.getProperty('claimsRun:' + prev.periodId)) return merge_(base, { kind: 'running', form: true, reason: 'Waiting for the commissioner to process the waiver form claims. Free agency opens right after.' });
@@ -163,20 +164,22 @@ function movesPhase_(now, cached) {
 // ── Actions ───────────────────────────────────────────────────────────────
 
 function enterClaim_(ctx, team, req) {
-  if (ctx.phase.kind !== 'claims') return { ok: false, error: phaseError_(ctx.phase, 'claims') };
   var add = String(req.add || '').trim(), drop = String(req.drop || '').trim();
+  var special = typeof newAmAvailable_ === 'function' && newAmAvailable_(ctx,add);
+  if (special ? special.phase !== 'claim' || ['claims','fa'].indexOf(ctx.phase.kind)<0 : ctx.phase.kind !== 'claims')
+    return {ok:false,error:special ? 'This new AM is not accepting claims right now.' : phaseError_(ctx.phase,'claims')};
   var chk = moveCheck_(ctx, team, add, drop, false); if (chk.error) return { ok: false, error: chk.error };
   var mine = pendingFor_(ctx, team);
   if (mine.length >= MAX_CLAIMS) return { ok: false, error: 'You already have ' + MAX_CLAIMS + ' claims. Cancel one first.' };
   if (mine.some(function (c) { return key_(c.add) === key_(chk.add) && key_(c.drop) === key_(chk.drop); }))
     return { ok: false, error: 'You already have that claim.' };
   var id = nextId_(ctx, 'W'), rank = mine.length + 1;
-  logClaim_(ctx, team, { id: id, rank: rank, add: chk.add, drop: chk.drop, status: 'Pending', note: '' });
-  return { ok: true, msg: 'Claim ' + rank + ' saved: add ' + chk.add + ', drop ' + chk.drop + '. Only you can see it. Claims run ' + fmtEt_(ctx.phase.claimsTo) + '.' };
+  logClaim_(ctx, team, { id: id, rank: rank, add: chk.add, drop: chk.drop, status: 'Pending', note: '', period: special ? newAmRecord_(ctx,add).id : ctx.phase.periodId });
+  return { ok: true, msg: 'Claim ' + rank + ' saved: add ' + chk.add + ', drop ' + chk.drop + '. Only you can see it. Claims run ' + fmtEt_(special ? special.deadline : ctx.phase.claimsTo) + '.' };
 }
 
 function cancelClaim_(ctx, team, id) {
-  if (ctx.phase.kind !== 'claims') return { ok: false, error: phaseError_(ctx.phase, 'claims') };
+  if (['claims','fa'].indexOf(ctx.phase.kind) < 0) return { ok: false, error: phaseError_(ctx.phase, 'claims') };
   var c = pendingFor_(ctx, team).filter(function (x) { return x.id === String(id || '').trim(); })[0];
   if (!c) return { ok: false, error: 'That claim is no longer pending.' };
   setClaim_(ctx, c, { status: 'Cancelled' });
@@ -186,7 +189,7 @@ function cancelClaim_(ctx, team, id) {
 
 // A claim copied from the old waiver form has no drop yet: the owner picks one before the run.
 function setDrop_(ctx, team, id, drop) {
-  if (ctx.phase.kind !== 'claims') return { ok: false, error: phaseError_(ctx.phase, 'claims') };
+  if (['claims','fa'].indexOf(ctx.phase.kind) < 0) return { ok: false, error: phaseError_(ctx.phase, 'claims') };
   var c = pendingFor_(ctx, team).filter(function (x) { return x.id === String(id || '').trim(); })[0];
   if (!c) return { ok: false, error: 'That claim is no longer pending.' };
   var chk = moveCheck_(ctx, team, c.add, String(drop || '').trim(), false); if (chk.error) return { ok: false, error: chk.error };
@@ -195,7 +198,7 @@ function setDrop_(ctx, team, id, drop) {
 }
 
 function reorderClaims_(ctx, team, ids) {
-  if (ctx.phase.kind !== 'claims') return { ok: false, error: phaseError_(ctx.phase, 'claims') };
+  if (['claims','fa'].indexOf(ctx.phase.kind) < 0) return { ok: false, error: phaseError_(ctx.phase, 'claims') };
   var mine = pendingFor_(ctx, team), want = (Array.isArray(ids) ? ids : []).map(function (x) { return String(x).trim(); });
   if (want.length !== mine.length || mine.some(function (c) { return want.indexOf(c.id) < 0; }))
     return { ok: false, error: 'Your claims changed. Reload and try again.' };
@@ -442,11 +445,14 @@ function previewFreeAgentSetup() {
 // ── Claim run ─────────────────────────────────────────────────────────────
 
 // Caller holds the script lock. Runs the claims when the window has closed, then clears expired waivers.
-function settleMoves_(ctx) {
+function settleMoves_(ctx, scheduled) {
   var props = PropertiesService.getScriptProperties();
   if (ctx.phase.kind === 'running' && !ctx.phase.form) {
-    var r = runClaims_(ctx, false);
+    var due = typeof newAmDue_ === 'function' ? newAmDue_(ctx,!!scheduled) : [];
+    if (due.length && !scheduled) return; // settle simultaneously on the existing transaction tick
+    var r = runClaims_(ctx, false, [ctx.phase.periodId].concat(due));
     if (r.ok) {
+      if (due.length) clearNewAm_(ctx,due);
       props.setProperty('claimsRun:' + ctx.phase.periodId, iso_(ctx.now));
       if (typeof pushQueue_ === 'function') {
         var affected = pushOwners_((r.won || []).concat(r.lost || []).map(function(x){return x.team;}));
@@ -458,19 +464,21 @@ function settleMoves_(ctx) {
     }
   }
   if (ctx.phase.kind === 'fa') clearExpiredWaivers_(ctx);
+  if (scheduled && typeof settleNewAm_ === 'function') settleNewAm_(ctx);
 }
 
 function simulateRun_(ctx) { return runClaims_(ctx, true); }
 
 // Rolling waiver order: the highest team in the current order with a valid pending claim gets its best one, then
 // moves down to just above this run's earlier winners. Repeats until nobody has a valid claim left.
-function runClaims_(ctx, dryRun) {
+function runClaims_(ctx, dryRun, dueIds) {
   var pid = ctx.phase.periodId, order = waiverOrder_(ctx.ss);
   if (order.length !== Object.keys(OWNER_NAMES).length) {
     console.error('Waiver order incomplete: ' + order.join(','));
     return { ok: false, error: 'Waiver order is incomplete in Standings 2.0.' };
   }
-  var pending = ctx.rows.filter(function (c) { return c.status === 'Pending' && c.period === pid; });
+  var pending = ctx.rows.filter(function (c) { return c.status === 'Pending' && (dueIds ? dueIds.indexOf(c.period) >= 0 : c.period === pid); });
+  if(dueIds && dueIds.some(function(id){return /^N-/.test(id);}) && Object.keys(OWNER_NAMES).some(function(t){return !ctx.rosters[t] || ctx.rosters[t].length!==6;})) return {ok:false,error:'Incomplete roster; no claims processed.'};
   var byTeam = {}; pending.forEach(function (c) { (byTeam[c.team] = byTeam[c.team] || []).push(c); });
   Object.keys(byTeam).forEach(function (t) { byTeam[t].sort(function (a, b) { return a.rank - b.rank; }); });
   var winners = [], won = [], lost = [], until = new Date(ctx.now.getTime() + WAIVER_HOURS * 3600000);
@@ -548,7 +556,7 @@ function clearExpiredWaivers_(ctx) {
   ctx.rows.forEach(function (c) { if ((c.status === 'Won' || c.status === 'Done') && c.until && c.until <= ctx.now) expired[key_(c.drop)] = 1; });
   var fresh = {};
   ctx.rows.forEach(function (c) { if ((c.status === 'Won' || c.status === 'Done') && c.until && c.until > ctx.now) fresh[key_(c.drop)] = 1; });
-  var list = ctx.waivers.filter(function (n) { return !(expired[key_(n)] && !fresh[key_(n)]); });
+  var list = ctx.waivers.filter(function (n) { return !(expired[key_(n)] && !fresh[key_(n)] && !(typeof newAmRecord_ === 'function' && newAmRecord_(ctx,n))); });
   if (list.length !== ctx.waivers.length) { writeList_(ctx.ss, 21, list); ctx.waivers = list; CacheService.getScriptCache().remove('raw:n'); }
 }
 
@@ -566,6 +574,11 @@ function moveCheck_(ctx, team, add, drop, freeAgent) {
   if (owner) return { error: add + ' is on ' + OWNER_NAMES[owner] + "'s roster." };
   var p = ctx.pool.filter(function (x) { return key_(x.name) === key_(add); })[0];
   if (!p) return { error: add + " isn't on the available players list." };
+  if (typeof newAmAvailable_ === 'function') {
+    var special = newAmAvailable_(ctx,add);
+    if (special && (freeAgent || (special.phase !== 'claim' && special.phase !== 'due')))
+      return {error:add+' is on an individual new-AM waiver window.'};
+  }
   if (freeAgent && (onWaivers_(ctx, add) || /waiver/i.test(p.status))) return { error: add + ' is on waivers, so they can only be claimed in the next claims window.' };
   var am = ctx.am || amPlayers_();
   if (!am) return { error: "Can't read the Pro/AM column in List2.0 right now, so moves are paused. Try again shortly." };
@@ -723,7 +736,8 @@ function writeList_(ss, col, list) {
 }
 
 function pendingFor_(ctx, team) {
-  return ctx.rows.filter(function (c) { return c.team === team && c.status === 'Pending' && c.period === ctx.phase.periodId; })
+  return ctx.rows.filter(function (c) { return c.team === team && c.status === 'Pending' && (ctx.phase.kind === 'claims' && c.period === ctx.phase.periodId ||
+    (typeof newAmRecord_ === 'function' && (function(){var r=newAmRecord_(ctx,c.add);return r && r.id===c.period && newAmState_(r,ctx.now,ctx.phase).phase==='claim';})())); })
     .sort(function (a, b) { return a.rank - b.rank; });
 }
 
@@ -746,8 +760,8 @@ function nextId_(ctx, prefix) {
 // Adds a row to the claims tab and to the in-memory copy, so the response doesn't need to read the tab again.
 function logClaim_(ctx, team, c) {
   var proc = c.processed ? iso_(c.processed) : '', until = c.until ? iso_(c.until) : '';
-  ctx.tab.appendRow([c.id, iso_(ctx.now), OWNER_NAMES[team], ctx.phase.periodId, c.rank || '', c.add, c.drop, c.status, c.note || '', proc, until]);
-  ctx.rows.push({ row: ctx.tab.getLastRow(), id: c.id, entered: ctx.now, team: team, period: ctx.phase.periodId, rank: c.rank || 0,
+  ctx.tab.appendRow([c.id, iso_(ctx.now), OWNER_NAMES[team], c.period || ctx.phase.periodId, c.rank || '', c.add, c.drop, c.status, c.note || '', proc, until]);
+  ctx.rows.push({ row: ctx.tab.getLastRow(), id: c.id, entered: ctx.now, team: team, period: c.period || ctx.phase.periodId, rank: c.rank || 0,
     add: c.add, drop: c.drop, status: c.status, note: c.note || '', processed: c.processed || null, until: c.until || null });
 }
 
@@ -778,18 +792,21 @@ function movesSwaps_(ss, owner) {
 function movesView_(ctx, team) {
   var p = ctx.phase, ts = function (d) { return d ? iso_(d) : null; };
   var order = ctx.order || waiverOrder_(ctx.ss);
-  var mine = ctx.rows.filter(function (c) { return c.team === team && c.period === p.periodId && c.id.charAt(0) === 'W' && c.status !== 'Cancelled'; })
+  var mine = ctx.rows.filter(function (c) { return c.team === team && (c.period === p.periodId || /^N-/.test(c.period)) && c.id.charAt(0) === 'W' && c.status !== 'Cancelled'; })
     .sort(function (a, b) { return (a.status === 'Pending' ? 0 : 1) - (b.status === 'Pending' ? 0 : 1) || a.rank - b.rank; })
-    .map(function (c) { return { id: c.id, rank: c.rank, add: c.add, drop: c.drop, status: c.status, note: c.note || null }; });
+    .map(function (c) { return { id: c.id, rank: c.rank, add: c.add, drop: c.drop, status: c.status, note: c.note || null, editable: c.status === 'Pending' && pendingFor_(ctx,team).some(function(x){return x.id===c.id;}) }; });
   return {
     phase: { kind: p.kind, reason: p.reason || null, periodId: p.periodId || null, name: p.name || null,
              claimsFrom: ts(p.claimsFrom), claimsTo: ts(p.claimsTo), lockAt: ts(p.lockAt) },
     roster: (ctx.rosters[team] || []).map(function (x) { return x.name; }),
     claims: mine,
+    newAm: typeof newAmPublic_ === 'function' ? newAmPublic_(ctx) : [],
     waiverSpot: order.indexOf(team) + 1 || null,
     waiverOrder: order.map(function (t) { return OWNER_NAMES[t]; }),
     available: (p.kind === 'claims' || p.kind === 'fa' ? ctx.pool : []).filter(function (x) { return !rosteredBy_(ctx, x.name); }).map(function (x) {
-      return { name: x.name, pro: x.pro, role: x.role, avg: x.avg, onWaivers: p.kind !== 'fa' || onWaivers_(ctx, x.name) || /waiver/i.test(x.status) };
+      var special = typeof newAmAvailable_ === 'function' && newAmAvailable_(ctx,x.name);
+      return { name: x.name, pro: x.pro, role: x.role, avg: x.avg, onWaivers: !!special || p.kind !== 'fa' || onWaivers_(ctx, x.name) || /waiver/i.test(x.status),
+        individualClaim: !!(special && special.phase==='claim'), individualLocked: !!(special && special.phase!=='claim'), deadline: special && special.deadline ? special.deadline.toISOString() : null };
     })
   };
 }

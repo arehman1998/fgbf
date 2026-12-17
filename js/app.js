@@ -2423,7 +2423,7 @@
   // Check expiry again after a suspended browser restores this page.
   window.addEventListener("pageshow", revisitOwner);
 
-  const mvOpt = (x, dis) => `<option value="${esc(x.name)}"${x.name === MV.add ? " selected" : ""}${dis ? " disabled" : ""}>${esc(x.name)}${x.role ? " · " + esc(x.role) : ""}${x.avg ? " · " + esc(x.avg) : ""}${x.pro ? " · " + esc(x.pro) : ""}${dis ? " (on waivers)" : ""}</option>`;
+  const mvOpt = (x, dis) => `<option value="${esc(x.name)}"${x.name === MV.add ? " selected" : ""}${dis ? " disabled" : ""}>${esc(x.name)}${x.role ? " · " + esc(x.role) : ""}${x.avg ? " · " + esc(x.avg) : ""}${x.pro ? " · " + esc(x.pro) : ""}${x.individualClaim ? " (claim by " + esc(etFull(x.deadline)) + ")" : dis ? " (on waivers)" : ""}</option>`;
   const mvStatus = s => `<span class="trs ${s === "Won" ? "approved" : s === "Lost" ? "vetoed" : ""}">${esc(s)}</span>`;
   // Summary card at the top of Moves (2026-12-14 review): state, when claims clear, my waiver spot, the roster rules, two
   // buttons. The long explanation sits behind "View full rules". The script's phase wins once the owner has opened with a PIN.
@@ -2433,7 +2433,7 @@
       <li>Claims run at the end of the window in waiver order. A team that wins a claim drops to the back of the order.</li>
       <li>After that it's <b>free agency</b> until the next lock: first come, first served, added right away.</li>
       <li>Rosters are 6 players (4 starters, 2 bench), so every add needs a drop. A dropped player sits on waivers for 24 hours.</li>
-      <li>One AM (Pro-Am) player per roster.</li>
+      <li>One AM (Pro-Am) player per roster. Newly registered AMs have an individual claim window.</li>
       <li>Nothing changes while rosters are locked.</li></ul>`;
   function waiverCard() {
     const sp = MV.view && MV.view.phase, w = waiverPhase() || {}, kind = sp ? sp.kind : w.kind;
@@ -2477,21 +2477,23 @@
       h += `<h3 class="pm">Your roster</h3>${roster.length ? rosterList : `<p class="empty">Roster not found.</p>`}`;
       const claims = v.claims || [], pend = claims.filter(c => c.status === "Pending"), done = claims.filter(c => c.status !== "Pending");
       const btn = (act, id, label, cls, dis) => `<button type="button" class="trb ${cls || ""}" data-mvact="${act}" data-mvid="${esc(id)}"${MV.busy || dis ? " disabled" : ""}>${label}</button>`;
+      if ((v.newAm || []).length) h += `<h3 class="pm">New AM waivers</h3><ul class="mvclaims">${v.newAm.map(x => `<li><span><b>${playerLabel(x.name)}</b> · ${x.phase === "claim" ? "Claims close " + esc(etFull(x.deadline)) : x.phase === "due" ? "Processing" : esc(x.reason || "Unavailable")}</span></li>`).join("")}</ul>`;
       if (p.kind === "claims" || pend.length) {
         h += `<h3 class="pm">Your claims</h3>` + (pend.length ? `<ol class="mvclaims">${pend.map((c, i) => `<li><span><b>Add ${playerLabel(c.add)}</b>, ${c.drop ? `drop ${playerLabel(c.drop)}` : `<b class="needdrop">pick a drop:</b> <select data-mvdrop="${esc(c.id)}"${MV.busy ? " disabled" : ""}><option value="">Who do you drop?</option>${roster.map(n => `<option value="${esc(n)}">${playerLabel(n)}</option>`).join("")}</select>`}</span>
-          <span class="trbtns">${btn("up", c.id, "▲", "ghost", i === 0)}${btn("down", c.id, "▼", "ghost", i === pend.length - 1)}${btn("moves_cancel", c.id, "Cancel", "ghost")}</span></li>`).join("")}</ol>
+          <span class="trbtns">${btn("up", c.id, "▲", "ghost", c.editable === false || i === 0)}${btn("down", c.id, "▼", "ghost", c.editable === false || i === pend.length - 1)}${btn("moves_cancel", c.id, "Cancel", "ghost", c.editable === false)}</span></li>`).join("")}</ol>
           ${pend.some(c => !c.drop) ? `<p class="lumsg err">A claim from the old waiver form needs a drop. Pick one before ${etFull(p.claimsTo)} or it's skipped.</p>` : ""}
           <p class="fine">Claim 1 is tried first. If you win one, your next claim waits until every team above you in the new order has had its turn.</p>` : `<p class="empty">No claims yet.</p>`);
       }
       if (done.length) h += `<h3 class="pm">Claim results</h3><ul class="mvclaims">${done.map(c => `<li><span><b>Add ${playerLabel(c.add)}</b>, drop ${playerLabel(c.drop)}${c.note ? `<br><small class="mvnote">${esc(c.note)}</small>` : ""}</span>${mvStatus(c.status)}</li>`).join("")}</ul>`;
       if (p.kind === "claims" || p.kind === "fa") {
         const fa = p.kind === "fa", sorted = avail.slice().sort((a, b) => (parseFloat(b.avg) || 0) - (parseFloat(a.avg) || 0));
-        const list = fa ? sorted.filter(x => !x.onWaivers).map(x => mvOpt(x)).join("") + sorted.filter(x => x.onWaivers).map(x => mvOpt(x, true)).join("") : sorted.map(x => mvOpt(x)).join("");
+        const list = sorted.map(x => mvOpt(x, x.individualLocked || (fa && x.onWaivers && !x.individualClaim))).join("");
+        const individual = avail.some(x => x.name === MV.add && x.individualClaim);
         h += `<h3 class="pm">${fa ? "Add a free agent" : "Add a claim"}</h3><form id="mvnew" class="lupicks">
           <label class="luform"><span>${miniFace(MV.add)}Add ${playerCrest(MV.view.available?.find(x => x.name === MV.add) || MV.add)}</span> <select name="add" required><option value="">Choose a player</option>${list}</select></label>
           <label class="luform"><span>${miniFace(MV.drop)}Drop ${playerCrest(MV.drop)}</span> <select name="drop" required><option value="">Choose who to drop</option>${roster.map(n => `<option value="${esc(n)}"${n === MV.drop ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
-          ${fa && MV.add && MV.drop ? `<p class="fine">This adds <b>${playerLabel(MV.add)}</b> to your roster now and puts <b>${playerLabel(MV.drop)}</b> on waivers for 24 hours. It can't be undone here.</p>` : ""}
-          <button type="submit"${!MV.add || !MV.drop || MV.busy ? " disabled" : ""}>${fa ? "Add now" : "Save claim"}</button></form>`;
+          ${fa && !individual && MV.add && MV.drop ? `<p class="fine">This adds <b>${playerLabel(MV.add)}</b> to your roster now and puts <b>${playerLabel(MV.drop)}</b> on waivers for 24 hours. It can't be undone here.</p>` : ""}
+          <button type="submit"${!MV.add || !MV.drop || MV.busy ? " disabled" : ""}>${fa && !individual ? "Add now" : "Save claim"}</button></form>`;
       }
     }
     if (MV.msg) h += `<p class="lumsg ${MV.busy ? "wait" : MV.err ? "err" : "ok"}" role="status">${esc(MV.msg)}</p>`;
@@ -2597,14 +2599,14 @@
   }
   document.addEventListener("submit", e => {
     if (e.target.id === "mvnew") { e.preventDefault(); if (!MV.view) return;
-      if (MV.view.phase.kind === "fa") movesCall({ action: "moves_add", add: MV.add, drop: MV.drop });
+      if (MV.view.phase.kind === "fa" && !MV.view.available.some(x => x.name === MV.add && x.individualClaim)) movesCall({ action: "moves_add", add: MV.add, drop: MV.drop });
       else movesCall({ action: "moves_claim", add: MV.add, drop: MV.drop }); }
   });
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-mvact]"); if (!b || MV.busy || !MV.view || b.dataset.mvid === "…") return;
     const act = b.dataset.mvact, id = b.dataset.mvid;
     if (act === "up" || act === "down") {
-      const ids = (MV.view.claims || []).filter(c => c.status === "Pending").map(c => c.id); if (ids.includes("…")) return;
+      const ids = (MV.view.claims || []).filter(c => c.status === "Pending" && c.editable !== false).map(c => c.id); if (ids.includes("…")) return;
       const i = ids.indexOf(id), j = act === "up" ? i - 1 : i + 1;
       if (i < 0 || j < 0 || j >= ids.length) return;
       [ids[i], ids[j]] = [ids[j], ids[i]];
