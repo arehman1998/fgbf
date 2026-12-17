@@ -137,6 +137,7 @@ function newAmFaceitReport_(get,seed,periods,now,approved) {
 }
 function newAmReadFaceit_(now,periods,useCache) {
   var props=PropertiesService.getScriptProperties(), key=props.getProperty('FACEIT_API_KEY');
+  if(!key) return {status:'OPTIONAL_FACEIT_NOT_CONFIGURED',competitions:[],qualified:[]};
   var get=newAmFaceitClient_(key,function(url,opts){return UrlFetchApp.fetch(url,opts);});
   var cache=CacheService.getScriptCache(), hit=useCache&&cache.get('newAm:faceitSeed');
   var seed=hit?JSON.parse(hit):newAmFaceitSeed_(get);

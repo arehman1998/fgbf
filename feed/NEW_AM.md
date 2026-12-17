@@ -130,3 +130,40 @@ placement bounds, subscription roster IDs, ambiguity, auth, and pagination.
 All 17 local suites now pass; the existing stats route test was selecting a
 different occurrence of the hash declaration rather than the route function.
 The test selector was corrected, not the stats/scoring implementation.
+
+## CDL/BP-first continuation (Dec 17)
+
+FACEIT is optional: without a key the preview returns
+`OPTIONAL_FACEIT_NOT_CONFIGURED`; the prior FACEIT fixtures still pass.
+The official CDL early-season announcement is the competition schedule
+reference (Cup, Minor qualifier, Elite; dates subject to change). BP event
+1246 is the Minor I bracket; Jan 5–6 is the qualifier and Jan 8–10 is the
+Pro-Am. Cup/Elite/Open participation alone never establishes a Minor berth.
+
+Added read-only `previewNewAmQualification` for a commissioner-reviewed,
+four-team intake if a reliable automated roster endpoint is unavailable. In
+an isolated Apps Script project, set `NEW_AM_REVIEWED_QUALIFICATION` to
+JSON with period, eventId, reviewed=true, reviewer, official CDL result URL
+(qualificationUrl), and four teams each with team, bpTeamId, rosterUrl and
+four players (player, bpPlayerId, identityUrl). The commissioner must review
+the specific qualification results and current active roster/identities;
+a generic schedule link does not itself establish either. The preview
+cross-checks IDs and names in the actual target BP bracket, rejects known
+pros and duplicate identities, inspects paginated earlier-period completed
+box scores and filters returning players by canonical tag and stable ID.
+This is a reviewed fallback, NOT automated live roster validation; no
+registration writes are made by this preview. BP coverage and source schema
+still require live staging validation. Unverified teams, missing roster
+evidence and incomplete history block candidate selection.
+
+`tests/new-am-qualification.cjs` uses the 16 historical Kickoff AM display
+names from the published bracket/rosters with synthetic team/player IDs.
+It proves all 16 are selectable on a fresh history and none are eligible for
+a second new-AM waiver after appearing in the prior season history fixture.
+It does not prove actual ID mapping or copied-workbook registration.
+
+Release gates remain: machine-readable official qualification and active
+roster feeds across Cups/Minor/Elite/Opens, structural allocation including
+all dependent formulas/logos, actual copied-workbook end-to-end registration
+and claim recovery, live staging push/Discord and desktop/installed PWA.
+Keep all opt-in properties unset in production. Do not merge or deploy.

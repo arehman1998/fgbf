@@ -34,9 +34,20 @@ function scoringPlayers(sc) {
     var hdr = sc[hr] || [], mode = String(hdr[3] || '').trim();
     if (!mode || String(hdr[1] || '').trim() || !hdr.some(function (v) { return v === '↓'; })) continue;
     var blocks = [], opp = null, seriesOpp = {};
+    // Map names are written in the header cell immediately after the map marker.
+    // Do not let that text become the next block's opponent (e.g. "Sentry").
+    var mapLabel = function (v) {
+      var t = String(v || '').trim();
+      return /^[A-Za-z][A-Za-z0-9 .’'&()-]{1,59}$/.test(t) && !/^(unknown|tbd|n\/a|map)$/i.test(t) ? t : null;
+    };
     for (var c3 = 8; c3 < hdr.length; c3++) {
       var hv = String(hdr[c3] || '').trim();
-      if (hv === '↓' || /^(HP|S&D|Hijack)\s*·\s*Map\s+\d+$/i.test(hv)) {
+      var marker = hv === '↓' || /^(HP|S&D|Hijack)\s*·\s*Map\s+\d+$/i.test(hv);
+      // Some HJ header cells have no decorative arrow: require the same
+      // typed opponent, played count and map-name structure as the sheet backfill.
+      var missingHjMarker = !hv && mode === 'HJ' && /^[A-Z0-9]{2,6}$/.test(String(hdr[c3 - 1] || '').trim()) &&
+        num(hdr[c3 + 3]) === 1 && mapLabel(hdr[c3 + 1]);
+      if (marker || missingHjMarker) {
         var pc = c3 + 4, series = null, slot = null;
         var block = pc >= 110 ? 15 + (pc - 110) / 5 : (pc - 13) / 5;
         if (finalPts.indexOf(pc) >= 0) {
@@ -46,9 +57,12 @@ function scoringPlayers(sc) {
           series = 1 + Math.floor(block / 2);
           slot = block % 2;
         }
-        if (series === null) continue; // unused map template
-        if (slot === 0 || !seriesOpp[series]) seriesOpp[series] = opp;
-        blocks.push({ col: c3, opp: seriesOpp[series], series: series, slot: slot });
+        if (series !== null) {
+          if (slot === 0 || !seriesOpp[series]) seriesOpp[series] = opp;
+          var number = hv.match(/Map\s+(\d+)$/i);
+          blocks.push({ col: c3, opp: seriesOpp[series], series: series, slot: slot, mapName: mapLabel(hdr[c3 + 1]), mapNumber: number ? Number(number[1]) : null });
+          c3 += 3; // skip name, logo and count; the next opponent is beyond these
+        }
       }
       else if (hv && hv.indexOf("·") < 0 && !/^[\d.]+$/.test(hv)) opp = hv;  // opponent code, e.g. M8G
     }
@@ -61,7 +75,7 @@ function scoringPlayers(sc) {
         var k = num(prow[b.col]), dth = num(prow[b.col + 1]), pts = num(prow[b.col + 3]);
         if (k === null && dth === null) return;
         // [opp code, kills, deaths, objective, points, map count or rounds from the header]
-        maps.push([b.opp, k, dth, num(prow[b.col + 2]), pts, num(hdr[b.col + 3]), b.series, b.slot]);
+        maps.push([b.opp, k, dth, num(prow[b.col + 2]), pts, num(hdr[b.col + 3]), b.series, b.slot, b.mapName, b.mapNumber]);
       });
       var entry = breakdown[key(pname)] || (breakdown[key(pname)] = { player: canon(pname), score: points[key(pname)] ?? null, modes: [] });
       entry.modes.push({ mode: mode, k: num(prow[3]), d: num(prow[4]), obj: num(prow[5]), avg: num(prow[6]), n: teamN, maps: maps });

@@ -1,6 +1,6 @@
 # FGBF 2027: technical handoff for ChatGPT
 
-Last updated: **December 16, 2026** (manual period readiness preflight; installation pending). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
+Last updated: **December 17, 2026** (player performance dashboard; manual period readiness installation pending). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
 
 This file is the single starting point for an assistant (ChatGPT or another AI) that helps the commissioner with
 FGBF 2027, the eight-owner Call of Duty League fantasy league. Read it fully before you touch the workbook, the
@@ -607,6 +607,10 @@ Install updated Lineups.gs, Trades.gs and Moves.gs together and deploy a new ver
 ### Manual period readiness preflight · December 16
 
 Added `feed/Readiness.gs` and `tests/period-readiness.cjs`. Run `previewMinor1Readiness()` for min1.2 or `previewNextPeriodReadiness()` for the next active/ready period. Reports missing/inconsistent player rows, duplicate blocks, List2.0/average2.0 coverage, scheduled team mappings/logo names, and current scoring/average series capacity. Uses existing schedule and Matchup Center mappings, so incomplete brackets and unverified future rosters are explicitly preliminary, not a readiness pass. No writes, notifications, triggers, score logic changes, or automatic template expansion. Current workbook read: Minor 1 has 16 prebuilt blocks (48 mode headers); average2.0 is capped at M:CG (73 series columns). Live Apps Script preview remains to be run after commissioner installs the new standalone file. No web-app redeployment needed. Ten mocked readiness cases and syntax checks passed locally. Any structural roster/formula/column change requires separate commissioner approval and a verified bracket.
+
+### Player performance dashboard · December 17
+
+Player clicks from Stats, Event and Matchup share period score, series/map history, weighted season K/D, official season series average, event/season rank, recent form and per-mode kills, deaths, objective and rate cards. Stats selection carries the selected period; general player profiles offer a period selector. The new js/player-dashboard.js module aggregates recorded map data; no scoring writes or formula changes. Historical final periods load serially only while a player dashboard is visible through the existing scoringPeriod endpoint and in-memory archive cache. Incomplete coverage is labeled, failed archive loads can be retried, and ranks use scored players/series on record. No Apps Script redeployment, notifications, triggers or backend changes. Run tests/player-dashboard.cjs and the existing frontend suite before merging; confirm desktop/mobile layout after publication.
 
 ## 15. Keeping this handoff current
 
