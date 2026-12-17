@@ -250,3 +250,24 @@ returning/already-played guards; existing targeted suites pass.
 
 Do not merge or deploy. No production Google Sheets edits, triggers or
 notifications were made.
+
+
+### Native staging execution — Dec 17
+
+Created an isolated copy named FGBF 2027 — Issue 146 STAGING (synthetic
+players; not live). Using the exact copied ranges and four explicitly synthetic
+teams, executed one native Sheets batch of 796 requests: **all accepted**.
+Readback: 48 player-mode cells, 16 average player rows, 16 role/helper rows
+(128 formulas), 16 Matchup Center mappings (grid extended to row 81), and
+four Season Setup logo formulas. The previous Gentle Green average block
+A121:CG126 matched the production formula snapshot exactly. No scoring values
+or actual production workbook were edited. New average rows begin at 149,
+after the workbook's existing reserve-name rows.
+
+Four copied-workbook IMAGE cells and their Avg header references show #REF
+because Sheets explicitly requires the user to enable external URL fetches in
+a desktop browser. Registration now fails closed on an errored/missing team
+logo formula. The native write succeeded; logo rendering, whole-workbook
+formula parity, actual Apps Script invocation and waiver ledger registration
+have not passed release verification. This test is not actual January intake,
+real player IDs or live notifications. Do not deploy/merge based on it.
