@@ -102,7 +102,7 @@
     const known = Object.values(C.proCodes || {}).find(n => n.toLowerCase() === name.toLowerCase());
     const label = known || name;
     const same = n => opponentName(n).toLowerCase() === label.toLowerCase();
-    let logo = known ? "logos/pro/" + proSlug(known) + ".png" : suppliedLogo;
+    let logo = known ? "logos/pro/" + proSlug(known) + ".png" : (D?.teamAssets?.[label.toLowerCase()] || suppliedLogo);
     if (!logo && D) {
       const match = (D.proSchedule || []).find(m => (same(m.home) && m.homeLogo) || (same(m.away) && m.awayLogo));
       if (match) logo = same(match.home) ? match.homeLogo : match.awayLogo;
@@ -586,7 +586,7 @@
     const {base,bd,series,phase} = info, cdl = window.FGBF_CDL;
     const key = cdl.teamKey(base.proTeam);
     const played = phase === "up" ? [] : cdl.playerSeries(series,bd,base.proTeam,cdl.resultsFor(D,g.id),oppName);
-    const orbs = played.map(({series,result}) => playedOrb({...series,oppLogo:series.opp ? "logos/pro/" + proSlug(series.opp) + ".png" : null},result));
+    const orbs = played.map(({series,result}) => playedOrb({...series,oppLogo:series.opp ? (D?.teamAssets?.[series.opp.toLowerCase()] || "logos/pro/" + proSlug(series.opp) + ".png") : null},result));
     if (!g.final && key) {
       const bp = (D.bp || []).filter(m => m.periodId === g.id);
       const done = new Set(bp.filter(m => m.w).map(m => String(m.id)));
@@ -1245,12 +1245,14 @@
         (l.bench || []).forEach(add);
       }
     }
-    const p = value.proTeam || value.pro ? value : crestIndex.get(key(value.player || value));
+    const playerKey = key(value.player || value);
+    const mapped = D.playerTeams?.[playerKey];
+    const p = value.proTeam || value.pro ? value : crestIndex.get(playerKey) || (mapped ? {proTeam:mapped} : null);
     if (!p) return null;
     const raw = p.proTeam || p.pro;
     const name = (C.proCodes || {})[String(raw).toUpperCase()] || raw;
     if (!name || /^(?:FA|Free Agent|N\/A|Unknown|TBD|—|-)$/i.test(name)) return null;
-    const logo = name === raw && (p.proTeamLogo || p.logo) || "logos/pro/" + proSlug(name) + ".png";
+    const logo = D.teamAssets?.[key(name)] || (name === raw && (p.proTeamLogo || p.logo)) || "logos/pro/" + proSlug(name) + ".png";
     return {name, logo};
   }
   function playerCrest(value) {
@@ -2861,7 +2863,7 @@
       const name = p.name.toLowerCase();
       const club = cdl.eventTeam(name, playerTeamInfo(p.name)?.name, periodEnd, D.transfers, canonName);
       const played = upcoming ? [] : cdl.playerSeries(p.series, stat[name], club, results, oppName);
-      const orbs = played.map(({series,result}) => playedOrb({ ...series, oppLogo: series.opp ? `logos/pro/${proSlug(series.opp)}.png` : null }, result));
+      const orbs = played.map(({series,result}) => playedOrb({ ...series, oppLogo: series.opp ? (D?.teamAssets?.[series.opp.toLowerCase()] || `logos/pro/${proSlug(series.opp)}.png`) : null }, result));
       return `<tr data-event-name="${esc(name)}"${name.includes(query) ? "" : " hidden"}>
         <td><a class="tcell event-player-link" href="${esc(eventPlayerRoute(g,p.name))}">${playerLabel(p.name)}</a>${orbs.length ? `<span class="ostrip event-orbs" role="group" aria-label="Played opponents">${orbs.join("")}</span>` : ""}</td>
         <td class="num event-points"><b>${pointValue(upcoming ? null : p.score)}</b></td><td class="num">${pointValue(upcoming ? null : avg)}</td></tr>`;

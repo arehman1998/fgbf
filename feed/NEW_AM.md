@@ -214,3 +214,39 @@ Tests run locally for new-AM waiver, integration, FACEIT, qualification,
 historical staging, push, dashboard, matchup and stats-period suites. The
 opponent-logo test cannot be reproduced from the partial local source snapshot
 because bundled logo assets were not materialized; no logo code was modified.
+
+
+## Minor I staging structural installer
+
+Added `NewAmStructure.gs` for **isolated copied workbooks only**. In the
+all-new four-team Minor I case, verify all 16 candidates through the reviewed
+qualification preview; add a reviewed direct BP/CDL `logoUrl` to each team in
+the manifest. The plan replaces only the unused Kickoff AM placeholders in
+min1.2 (the top score summary, all three mode names and own-team logos);
+it refuses any nonempty raw scoring cell/count, unexpected layout, existing
+player/team, duplicate ID, or missing qualification/history proof. It retains
+the archived Kickoff scoring and average rows, allocates four new formula-backed
+average blocks, 16 List2.0 helpers/AM roles, 16 current mappings and four Season
+Setup logo rows, and extends Matchup Center grid capacity if required. Existing
+AverageFill continues filling per-series scores and win/loss when matches play.
+Public feed exposes vetted direct logos and current player mappings to the
+shared site/PWA without requiring a bundled image for future teams.
+
+Staging sequence: a copied project with copied workbook set as SHEET_ID and
+NEW_AM_STAGING_SHEET_ID, with no real credentials/triggers; configure reviewed
+qualification manifest with four direct logo URLs, run previewNewAmStructure;
+then explicitly set NEW_AM_STAGING_STRUCTURE_ENABLED=true and use
+installNewAmStructureStaging. It issues one Sheets batch and verifies layout
+readback. Only after it passes, registerNewAmStaging uses the existing atomic
+pool/ledger registration path with no notification dispatch. It is not called
+by production triggers. The real January qualifiers are not yet known. The
+planner specifically blocks mixed or returning rosters rather than altering
+historical averages, and is not an automatic production installer. Copied
+native workbook execution, actual API payload/identity verification, mixed
+roster support, device notification delivery and installed-PWA staging remain
+required before release. Local fixtures simulate the four-new-team structure,
+capacity, all 16 players, formulas, logo safety, no duplicate addresses, and
+returning/already-played guards; existing targeted suites pass.
+
+Do not merge or deploy. No production Google Sheets edits, triggers or
+notifications were made.

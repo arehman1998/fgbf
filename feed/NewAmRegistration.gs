@@ -16,7 +16,7 @@ function newAmLayoutProof_(ctx,e) {
   var names=header.players.map(function(p){return p.key;}).sort();
   if(!['SnD','HJ'].every(function(mode){return blocks[0].sections[mode].players.map(function(p){return p.key;}).sort().join('|')===names.join('|');}))
     return 'Event roster mismatch across scoring modes';
-  var mapping=mc.getRange(2,10,79,2).getDisplayValues();
+  var mapping=mc.getRange(2,10,Math.min(199,mc.getMaxRows()-1),2).getDisplayValues();
   if(!names.every(function(n){return mapping.filter(function(r){return newAmKey_(r[0])===n && String(r[1]).trim().toLowerCase()===team;}).length===1;}))
     return 'Missing or inconsistent Matchup Center team mapping';
   if(!statsLogoRows_(ss)[team]) return 'Missing Season Setup logo mapping';

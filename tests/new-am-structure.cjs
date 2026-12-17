@@ -1,0 +1,40 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const c=vm.createContext({console,statsKey_:n=>String(n||'').trim().toLowerCase()});
+for(const f of ['NewAm','NewAmStructure'])vm.runInContext(fs.readFileSync('feed/'+f+'.gs','utf8'),c);
+function grid(id,rows,cols){return {id,rows,cols,v:Array.from({length:rows},()=>Array(cols).fill('')),f:Array.from({length:rows},()=>Array(cols).fill(''))}}
+const g={score:grid(1,420,150),avg:grid(2,220,85),list:grid(3,165,24),mapping:grid(4,80,11),logos:grid(5,60,4),blocks:[],points:[13,18,93]};
+function put(t,r,col,v,formula){t[formula?'f':'v'][r-1][col-1]=v}
+const old=['Huntsmen','OMiT Brooklyn','Gentle Pink','Gentle Green'];
+const historical=[['Purj','Mince','Swooty','Tkay'],['Lunarz','Gio','IconZ','Nate'],['Manny','KB','Ruper','Prodahh'],['DiamondCon','Flames','Gwinn','Craze']];
+const logo=r=>"='Season Setup'!$B$"+r;
+old.forEach((name,i)=>{
+ const lr=29+i;put(g.logos,lr,1,name);put(g.logos,lr,2,'=IMAGE("old")',true);
+ const names=historical[i],b={sections:{}};
+ for(const [j,mode] of ['HP','SnD','HJ'].entries()){
+  const header=292+i*22+j*7;put(g.score,header-1,13,logo(lr),true);put(g.score,header,4,mode);
+  b.sections[mode]={header,players:names.map((n,k)=>{put(g.score,header+k+1,2,n);return {key:n.toLowerCase(),row:header+k+1}})};
+ }
+ g.blocks.push(b);let sr=2+i*5;
+ put(g.score,sr-1,11,logo(lr),true);
+ names.forEach((n,k)=>{put(g.score,sr+k,11,n);put(g.score,sr+k,12,'=SUM(G1,G2,G3)',true);put(g.avg,50+i*8+k,2,n);});
+});
+// Real observed formula shape in the ranking helper.
+put(g.list,2,2,'=IFERROR(CHOOSECOLS(SORT(FILTER(K2:S165,ISNUMBER(M2:M165),L2:L165<>""),3,FALSE,2,TRUE),2,3,4,5,6,7,8,9,1),"")',true);
+for(let col=3;col<=11;col++)put(g.avg,123,col,'=IFERROR(AVERAGE(FILTER($M123:$CG123,$M121:$CG121<>"")),"")',true);
+for(let col=13;col<=19;col++)put(g.list,62,col,'=IFERROR(AVERAGE(FILTER(average2.0!$M123:$CG123,average2.0!$M121:$CG121<>"")),"")',true);
+const teams=old.map((_,i)=>({team:'New team '+i,logoUrl:'https://dfpiiufxcciujugzjvgx.supabase.co/storage/v1/object/public/teams/team'+i+'.png',players:Array.from({length:4},(_,j)=>({player:'New'+i+j,playerId:String(90000+i*4+j),classification:'AM',qualificationVerified:true,activeRosterVerified:true,seasonHistoryComplete:true,priorAppearances:0}))}));
+const p=c.newAmStructurePlan_(g,teams);
+assert.equal(p.teams.length,4);assert.equal(p.mappingStart,66);assert.equal(p.averageStart,129);
+assert.equal(p.requests[0].appendDimension.length,1);
+const writes=p.requests.filter(x=>x.updateCells).map(x=>x.updateCells);
+const addresses=new Set(writes.map(x=>[x.start.sheetId,x.start.rowIndex,x.start.columnIndex].join(':')));
+assert.equal(addresses.size,writes.length);
+assert.equal(writes.filter(x=>x.start.sheetId===1&&x.start.columnIndex===1).length,48);
+assert.ok(writes.some(x=>x.start.sheetId===2&&x.start.rowIndex===130&&x.start.columnIndex===2&&x.rows[0].values[0].userEnteredValue.formulaValue.includes('$M131:$CG131')));
+assert.ok(writes.every(x=>x.start.sheetId!==1||x.start.columnIndex===1||x.start.columnIndex===10||x.start.columnIndex===12));
+assert.throws(()=>c.newAmStructurePlan_(g,teams.map((t,i)=>i?t:{...t,logoUrl:'https://evil.test/logo'})),/logo/);
+const returning=structuredClone(teams);returning[0].players[0].player='Purj';
+assert.throws(()=>c.newAmStructurePlan_(g,returning),/returning/);
+put(g.score,g.blocks[0].sections.HP.header,13,1);
+assert.throws(()=>c.newAmStructurePlan_(g,teams),/already played/);
+console.log('PASS four-team blank-placeholder structural plan, preserved raw scores/history, four logos, 16 mappings and formulas, capacity, returning and played guards');
