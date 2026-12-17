@@ -144,6 +144,14 @@ function previewNewAmAutomaticStaging() {
     try{var r=newAmBpActiveRoster_(html,t);return {bytes:html.length,players:r.players,logoVerified:!!r.logoUrl};}
     catch(e){return {bytes:html.length,heading:/<h1\b/i.test(html),lastMatches:/Last 5 Matches/i.test(html),parserError:String(e.message)};}
   });
+  // Also exercise the next configured period at the beginning of its watch
+  // window, without changing wall clock, properties, or running a trigger.
+  var next=periods.filter(function(p){return routes[p.id]&&String(routes[p.id].eventId)===String(p.ev)&&String(p.status).toLowerCase()!=='final'&&p.end>=today;}).sort(function(a,b){return a.start.localeCompare(b.start);})[0];
+  if(!target&&next){
+    var watchDate=new Date(Date.parse(next.start)-21*86400000).toISOString().slice(0,10);
+    target=newAmScheduledTarget_(periods,routes,watchDate);
+    report.simulatedWatch={date:watchDate,selected:target?target.id:null};
+  }
   if(target){
     check('targetBracket',function(){
       var r=newAmRoute_(target,routes),matches=newAmTargetSchedule_(periods,target),html=newAmFetchPublicHtml_(r.cdlUrl);
