@@ -728,16 +728,17 @@
     const benched = lineup.bench?.includes(p);
     const archived = eventArchives.get(g.id);
     const graph = series.length ? formGraph({...st,series}, "Selected period") : phase === "up" ? formGraph(st) : "";
-    return `<header class="ph">${portrait(base)}<div><h2 class="nm ${roleCls(base.role)}">${esc(base.player)}</h2><p class="meta">${roleBadge(base,base.role || "Role not set")}<span>${esc(base.proTeam || "")}</span><span>${team(id) ? tname(team(id)) : ""}${benched ? " · bench" : ""}</span></p></div>
+    return `<header class="ph pd-header">${portrait(base)}<div><h2 class="nm ${roleCls(base.role)}">${esc(base.player)}</h2><p class="meta">${roleBadge(base,base.role || "Role not set")}<span>${esc(base.proTeam || "")}</span><span>${team(id) ? tname(team(id)) : ""}${benched ? " · bench" : ""}</span></p></div>
       <button type="button" class="x" data-close aria-label="Close">✕</button></header>
       <div class="pact">${starBtn(base.player)}<button type="button" class="pbtn" data-cmp="${esc(base.player)}">⇄ Compare</button></div>
-      <div class="ptot"><span>${esc(periodName(g.id))} score</span><b>${pointValue(score)}</b>${phaseBadge(g.final ? "final" : "provisional",phase)}</div>
-      ${matchupOrbs(g,info)}${graph}
-      ${Number.isFinite(st?.avg) ? `<div class="ptot avgline"><span>Season avg per series</span><b>${pointValue(st.avg)}</b></div>${AVG_NOTE}` : ""}
+      <div class="ptot pd-score"><span>${esc(periodName(g.id))} score</span><b>${pointValue(score)}</b>${phaseBadge(g.final ? "final" : "provisional",phase)}</div>
+      ${dashboardWeek(g,st,phase==="up"?null:bd,phase==="up"?[]:series,score)}${matchupOrbs(g,info)}${graph}
       ${benched ? '<p class="fine">Bench: this score does not count toward the team total.</p>' : ""}
       ${phase === "up" ? '<p class="empty">This period has not started. Stats will appear after play begins.</p>' :
-        bd?.modes?.length ? breakdownView(bd,score) + '<h3 class="pm">Series and map stats</h3>' + eventSeriesMaps(bd,series) :
+        bd?.modes?.length ? '<h3 class="pm">Series and map stats</h3>' + eventSeriesMaps(bd,series) :
         `<p class="empty">${g.final && g.id !== D.period.id && !archived?.failed && !archived?.data ? "Loading archived map stats…" : "Map stats are not available for this player and period yet."}</p>${eventSeriesMaps(null,series)}`}
+      ${dashboardSeason(base.player)}
+      ${phase!=="up"&&bd?.modes?.length?breakdownView(bd,score):""}
       ${g.final && archived?.failed ? '<button type="button" class="pbtn" data-match-retry>Retry archived stats</button>' : ""}`;
   }
   function refreshMatchupPlayer() {
@@ -745,9 +746,9 @@
     const {name,period,id} = matchupPlayerContext;
     const g = matchupPeriods().find(x => x.id === period);
     if (!g) return;
-    const y = dlg.scrollTop;
+    const y = dlg.querySelector(".pbody")?.scrollTop || 0;
     dlg.innerHTML = `<div class="pbody">${matchupPlayerSheet(name,g,id)}</div>`;
-    dlg.scrollTop = y;
+    dlg.querySelector(".pbody").scrollTop = y;
   }
   document.addEventListener("click", e => {
     if (!e.target.closest("[data-match-retry]") || !matchupPlayerContext) return;
@@ -838,7 +839,7 @@
     const list = D.stats.filter(p => (!statTeam || p.proTeam === statTeam) && (!statAvail || (statAvail === "watch" ? isWatched(p.player) : (statAvail === "fa") === !owner(p.player))) && (!statKind || (statKind === "am") === isAm(p.player))).sort(by[statSort]);
     const renderRow = (p, i) => { const r = roleCls(p.role), o = owner(p.player);
       const ser = (p.series || []).filter(x => x.periodId);  // columns without a period tag are sheet helpers, not series
-      return `<button type="button" class="srow" data-player="${esc(p.player)}">
+      return `<button type="button" class="srow" data-player="${esc(p.player)}"${g ? ` data-stat-period="${esc(g.id)}"` : ""}>
         <span class="sn">${i + 1}</span>${portrait(p)}
         <span class="who"><span class="nm ${r}">${esc(p.player)}${isWatched(p.player) ? ` <span class="wstar" aria-label="on your watchlist">★</span>` : ""}</span>
           <span class="meta">${roleBadge(p, p.role || "Role not set")}${o ? `<span class="own">${crest(o)}${tname(o)}</span>` : `<span class="fa">${availLabel(p.player)}</span>`}</span>
@@ -1304,33 +1305,133 @@
     });
     return values;
   }
-  function playerSheet(name) {
-    const k = name.toLowerCase();
-    const lu = D.lineups.find(l => l.periodId === D.period.id && [...l.starters, ...(l.bench || [])].some(p => p.player.toLowerCase() === k));
-    const lp = lu && [...lu.starters, ...(lu.bench || [])].find(p => p.player.toLowerCase() === k);
-    const benched = lu && (lu.bench || []).some(p => p.player.toLowerCase() === k);
-    const st = (D.stats || []).find(p => p.player.toLowerCase() === k);
-    const bd = (D.breakdown || {})[k];
-    const base = lp || st || { player: name };
-    const r = roleCls(base.role), cell = (l, v) => v == null ? "" : `<span class="kv"><span>${l}</span><b>${pointValue(v)}</b></span>`;
-    let h = `<header class="ph">${portrait(base)}<div><h2 class="nm ${r}">${esc(base.player)}</h2>
+  // Player dashboard: display-only analytics, shared by Event, Matchup and player popups.
+  const dashNumber = (v, digits=2) => Number.isFinite(v) ? v.toFixed(digits) : "—";
+  const dashMetric = (label, value) => `<div class="pd-metric"><span>${esc(label)}</span><strong>${value}</strong></div>`;
+  const dashRank = r => r ? "#"+r.position+" <small>of "+r.count+"</small>" : "—";
+  function dashboardWeek(g, st, bd, series, score) {
+    const a = window.FGBF_PLAYER_DASHBOARD, sums = a.summarize([{id:g.id,breakdown:bd}]).overall;
+    const ss = a.seriesSummary(series), rank = bd && score===bd.score ? a.rank(score,Object.values(eventStats(g)).map(p=>p.score)) : null;
+    return `<div class="pd-week-grid">${dashMetric("Event rank",dashRank(rank))}${dashMetric("Avg / series",pointValue(ss.avg))}${dashMetric("Series played",ss.count || "—")}${dashMetric("Maps played",sums.maps || "—")}${dashMetric("Event K/D",dashNumber(sums.kd))}${dashMetric("Best series",pointValue(ss.best?.score))}</div>`;
+  }
+  function completedDashboardPeriods() {
+    return matchupPeriods().filter(g=>g.final || (g.id === D.period.id && matchupPhase(g) !== "up"));
+  }
+  function dashboardSeasonContents(name) {
+    const key = canonName(name).toLowerCase(), a = window.FGBF_PLAYER_DASHBOARD;
+    const st = (D.stats || []).find(p=>canonName(p.player).toLowerCase()===key), ss=a.seriesSummary(st?.series);
+    const periods = completedDashboardPeriods();
+    const entries = [], missing = [], waiting = [];
+    for(const g of periods) {
+      const current = g.id === D.period.id, slot = eventArchives.get(g.id);
+      const data = current ? D.breakdown : slot?.data;
+      if (!data) { (slot?.failed || !C.feedUrl ? missing : waiting).push(g.id); continue; }
+      const bd=data[key];
+      if (!bd?.modes?.some(m=>m.maps?.length) && (st?.series || []).some(s=>s.periodId===g.id && Number.isFinite(s.score))) {missing.push(g.id); continue;}
+      entries.push({id:g.id,breakdown:bd});
+    }
+    const totals = a.summarize(entries), all=totals.overall;
+    const playedStats=(D.stats||[]).filter(p=>p.series?.some(r=>r.periodId&&Number.isFinite(r.score)));
+    const rank=ss.count ? a.rank(st?.avg,playedStats.map(p=>p.avg)) : null;
+    const fmt = v=>dashNumber(v), n=v=>Number.isFinite(v)?String(v):"—";
+    const card = m=>{
+      const r=ruleOf(m.mode), snd=m.mode==="SND";
+      const obj = r?.obj || "Objectives";
+      return `<article class="pd-mode"><div class="pd-mode-head"><h4>${esc(modeName(m.mode))}</h4><span>${n(m.maps)} maps</span></div>
+        <div class="pd-mode-kd"><strong>${fmt(m.kd)}</strong><span>K/D</span></div>
+        <div class="pd-mode-stats">${dashMetric("Kills",m.paired?n(m.kills):"—")}${dashMetric("Deaths",m.paired?n(m.deaths):"—")}
+        ${dashMetric(snd?"Kills / round":"Kills / map",fmt(snd?m.killsPerRound:m.killsAvg))}${dashMetric(snd?"Deaths / round":"Deaths / map",fmt(snd?m.deathsPerRound:m.deathsAvg))}
+        ${dashMetric(obj,m.objectiveMaps?n(m.objectives):"—")}${dashMetric(obj+" / map",fmt(m.objAvg))}${dashMetric("Mean map points",pointValue(m.pointsAvg))}${snd?dashMetric("Rounds",m.rounds?n(m.rounds):"—"):""}</div>
+        ${m.paired!==m.maps || m.objectiveMaps!==m.maps || (snd&&m.roundMaps!==m.paired)?'<p class="pd-small">Some map stats missing; averages use available data.</p>':""}</article>`;
+    };
+    const coverage = periods.length ? `${entries.length} of ${periods.length} played/final periods checked` : "No played periods yet";
+    return `<div class="pd-section-head"><h3>Season performance</h3><span class="pd-small">${esc(coverage)}</span></div>
+      <div class="pd-season-grid">${dashMetric("Season avg / series",pointValue(st?.avg))}${dashMetric("Fantasy rank",dashRank(rank))}
+      ${dashMetric("Last 5 series avg",pointValue(ss.last5))}${dashMetric("Overall K/D",fmt(all.kd))}
+      ${dashMetric("Kills",all.paired?n(all.kills):"—")}${dashMetric("Deaths",all.paired?n(all.deaths):"—")}
+      ${dashMetric("Maps",all.maps || "—")}${dashMetric("Series",ss.count || "—")}</div>
+      ${ss.count>1?`<div class="trend"><div class="mhead"><strong>Season form</strong><span class="sub">Series points · dashed = season average</span></div>${spark(st.series.filter(r=>r.periodId&&Number.isFinite(r.score)).map(r=>r.score),300,70,st.avg)}</div>`:""}
+      ${ss.best?`<p class="pd-best"><span>Season best series</span><strong>${pointValue(ss.best.score)}</strong>${opponentLabel(ss.best.opp,ss.best.oppLogo)}<small>${esc(periodName(ss.best.periodId))}</small></p>`:""}
+      ${waiting.length?`<p class="pd-small" role="status">Loading ${waiting.length} historical period${waiting.length===1?"":"s"}… Season map totals are partial.</p>`:""}
+      ${missing.length?`<p class="pd-small">Incomplete map coverage for ${missing.length} period${missing.length===1?"":"s"}. Totals reflect available data.</p>`:""}
+      ${missing.some(id=>eventArchives.get(id)?.failed)?'<button type="button" class="pbtn" data-season-retry>Retry unavailable archives</button>':""}
+      <h3 class="pm">Season by game mode</h3>
+      ${totals.modes.length?`<div class="pd-mode-grid">${totals.modes.map(card).join("")}</div>`:'<p class="empty">Season map statistics will appear when available.</p>'}
+      ${all.paired!==all.maps?'<p class="pd-small">Overall K/D uses maps with both kills and deaths recorded.</p>':""}
+      ${all.maps?'<p class="pd-small">K/D = total kills ÷ total deaths. Season averages use the workbook’s official series points. Mean map points are the arithmetic mean of recorded map points, not the official fantasy scoring formula.</p>':""}`;
+  }
+  function dashboardSeason(name) {
+    return `<section class="pd-season" data-season-player="${esc(name)}">${dashboardSeasonContents(name)}</section>`;
+  }
+  function dashboardPeriodPicker(name,g) {
+    const periods=matchupPeriods().filter(p=>p.final || p.id===D.period.id);
+    if (!periods.some(p=>p.id===g.id)) periods.push(g);
+    return `<label class="pd-period"><span>Scoring period</span><select data-dashboard-period="${esc(name)}">${periods.slice().reverse().map(p=>`<option value="${esc(p.id)}"${p.id===g.id?" selected":""}>${esc(periodName(p.id))}</option>`).join("")}</select></label>`;
+  }
+  function visibleSeasonPanels() {
+    return [...document.querySelectorAll("[data-season-player]")].filter(el=>!el.closest("dialog") || el.closest("dialog").open);
+  }
+  function updateSeasonPanels() {
+    visibleSeasonPanels().forEach(el=>{el.innerHTML=dashboardSeasonContents(el.dataset.seasonPlayer);});
+  }
+  let seasonPump = false;
+  async function pumpSeasonArchives() {
+    if(seasonPump || !C.feedUrl || !visibleSeasonPanels().length) return;
+    seasonPump=true;
+    try {
+      while(visibleSeasonPanels().length) {
+        if([...eventArchives.values()].some(s=>!s.data&&!s.failed)) break;
+        const next=completedDashboardPeriods().slice().reverse().find(g=>g.final&&g.id!==D.period.id&&!eventArchives.has(g.id));
+        if(!next) break;
+        await loadEventArchive(next);
+      }
+    } finally { seasonPump=false; }
+  }
+  document.addEventListener("click",e=>{
+    if(!e.target.closest("[data-season-retry]")) return;
+    for(const [id,slot] of eventArchives) if(slot.failed) eventArchives.delete(id);
+    updateSeasonPanels(); pumpSeasonArchives();
+  });
+  document.addEventListener("change",e=>{
+    const el=e.target.closest("[data-dashboard-period]");
+    if(!el) return;
+    const g=matchupPeriods().find(p=>p.id===el.value);
+    if(!g) return;
+    if(el.closest("dialog")) openPlayer(el.dataset.dashboardPeriod,null,null,g.id);
+    else location.hash=eventPlayerRoute(g,el.dataset.dashboardPeriod);
+  });
+  function playerSheet(name, period) {
+    const k = canonName(name).toLowerCase();
+    const g = matchupPeriods().find(p=>p.id===(period || D.period.id)) || matchupPeriods().find(p=>p.id===D.period.id);
+    const active = g.id===D.period.id, phase=matchupPhase(g);
+    const lu = active && D.lineups.find(l => l.periodId === D.period.id && [...l.starters, ...(l.bench || [])].some(p => canonName(p.player).toLowerCase() === k));
+    const lp = lu && [...lu.starters, ...(lu.bench || [])].find(p => canonName(p.player).toLowerCase() === k);
+    const benched = lu && (lu.bench || []).includes(lp);
+    const st = (D.stats || []).find(p => canonName(p.player).toLowerCase() === k);
+    const bd = phase==="up" ? null : eventStats(g)[k];
+    const series = phase==="up" ? [] : eventSeries(st,g);
+    const archived = g.final && !active ? Object.values(archivedMatchup(g)?.teams || {}).flatMap(l=>[...l.starters,...(l.bench||[])]).find(p=>canonName(p.player).toLowerCase()===k) : null;
+    const score = phase==="up" ? null : bd?.score ?? (lp ? pscoreNum(lp) : archived?.score) ?? null;
+    const base = lp || st || { player: name }, r=roleCls(base.role);
+    let h = `<header class="ph pd-header">${portrait(base)}<div><h2 class="nm ${r}">${esc(base.player)}</h2>
       <p class="meta">${roleBadge(base, base.role || "Role not set")}<span>${esc(base.proTeam || "")}</span>${lu ? `<span>${tname(team(lu.teamId))}${benched ? " · bench" : ""}</span>` : ""}</p></div>
       <button type="button" class="x" data-close aria-label="Close">✕</button></header>
-      <div class="pact">${starBtn(base.player)}<button type="button" class="pbtn" data-cmp="${esc(base.player)}">⇄ Compare</button></div>`;
-    h += `<div class="ptot"><span>${esc(D.period.label)} score</span><b>${lp ? pscoreHtml(lp) : preEvent() ? "—" : pts(null)}</b>${phaseBadge(D.period.status)}</div>`;
-    h += formGraph(st);
-    if (benched) h += `<p class="fine top">Bench: this score doesn't count toward the team total.</p>`;
-    if (st && typeof st.avg === "number") h += `<div class="ptot avgline"><span>Season avg per series</span><b>${pointValue(st.avg)}</b></div>` + AVG_NOTE;
-    if (lp && lp.flag) h += `<p class="pflag">${flagTag(lp.flag, true)} <span class="sub">${esc(lp.flag.source)}${lp.flag.date ? ", " + esc(lp.flag.date) : ""}.${benched ? "" : " Still in this lineup; the owner can swap them before the next lock."}</span></p>`;
-    if (bd && bd.modes.length) h += breakdownView(bd, lp ? pscoreNum(lp) : null);
-    else h += `<p class="empty">Map-by-map stats for this period aren't available yet.</p>`;
-    h += gameLog(st || base, bd);
-    if (st) {
-      const ser = (st.series || []).filter(x => x.periodId);
-      h += `<h3 class="pm">Season <span class="sub">avg ${pointValue(st.avg)}</span></h3><div class="kvs">${cell("Win", st.win)}${cell("Loss", st.loss)}${cell("S1", st.s1)}${cell("S2", st.s2)}${cell("S3", st.s3)}${cell("S4+", st.s4)}${cell("Online", st.online)}${cell("LAN", st.lan)}</div>
-        ${ser.length > 1 ? `<div class="trend"><div class="mhead"><span class="sub">Points per series, oldest → newest</span><span class="sub">dashed = season avg</span></div>${spark(ser.map(x => x.score), 300, 70, st.avg)}</div>` : ""}`;
+      <div class="pact">${starBtn(base.player)}<button type="button" class="pbtn" data-cmp="${esc(base.player)}">⇄ Compare</button></div>
+      ${dashboardPeriodPicker(name,g)}
+      <div class="ptot pd-score"><span>${esc(periodName(g.id))} score</span><b>${score==null&&lp&&phase!=="up"?pscoreHtml(lp):pointValue(score)}</b>${phaseBadge(g.final?"final":"provisional",phase)}</div>
+      ${dashboardWeek(g,st,bd,series,score)}`;
+    if (benched) h += '<p class="fine top">Bench: this score does not count toward the team total.</p>';
+    if (lp && lp.flag) h += `<p class="pflag">${flagTag(lp.flag,true)} <span class="sub">${esc(lp.flag.source)}${lp.flag.date ? ", " + esc(lp.flag.date) : ""}.${benched ? "" : " Still in this lineup; the owner can swap them before the next lock."}</span></p>`;
+    if(series.length) h += formGraph({...st,series},"Selected period");
+    h += '<h3 class="pm">Series and map stats</h3>'+eventSeriesMaps(bd,series);
+    h += dashboardSeason(base.player);
+    if (bd?.modes?.length) h += breakdownView(bd,score);
+    else h += `<p class="empty">${phase==="up"?"This period has not started.":g.final&&!active&&!eventArchives.get(g.id)?.failed?"Loading archived map stats…":"Map-by-map stats for this period aren’t available yet."}</p>`;
+    h += `<details class="pd-more"><summary>Full season game log &amp; scoring averages</summary>${gameLog(st||base,active?bd:null)}${AVG_NOTE}`;
+    if (st) {const cell=(l,v)=>v==null?"":`<span class="kv"><span>${l}</span><b>${pointValue(v)}</b></span>`;
+      h += `<div class="kvs">${cell("Win",st.win)}${cell("Loss",st.loss)}${cell("S1",st.s1)}${cell("S2",st.s2)}${cell("S3",st.s3)}${cell("S4+",st.s4)}${cell("Online",st.online)}${cell("LAN",st.lan)}</div>`;
     }
-    return h;
+    return h+"</details>";
   }
   // Trend line (inline SVG) of the sheet's per-series points. Display only.
   function spark(v, w, h, avg, mini) {
@@ -1342,24 +1443,29 @@
       <polyline points="${pts2}" class="ln"/>${mini ? `<circle cx="${X(v.length - 1).toFixed(1)}" cy="${Y(v[v.length - 1]).toFixed(1)}" r="2.2" class="dot"/>` : v.map((y, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="3" class="dot"><title>${y.toFixed(2)}</title></circle>`).join("")}</svg>`;
   }
   const dlg = $("#pd");
-  function openPlayer(name, period, id) {
+  let generalPlayerContext = null;
+  function openPlayer(name, period, id, selected) {
     if (!dlg || !D) return;
     const g = period && matchupPeriods().find(x => x.id === period);
     matchupPlayerContext = g ? {name,period,id} : null;
+    const chosen = selected || D.period.id;
+    generalPlayerContext = g ? null : {name,period:chosen};
+    const pg = matchupPeriods().find(x=>x.id===chosen);
+    if (!g && pg?.final && pg.id!==D.period.id) loadEventArchive(pg);
     if (g?.final && g.id !== D.period.id) loadEventArchive(g);
-    dlg.innerHTML = `<div class="pbody">${g ? matchupPlayerSheet(name,g,id) : playerSheet(name)}</div>`;
+    dlg.innerHTML = `<div class="pbody">${g ? matchupPlayerSheet(name,g,id) : playerSheet(name,chosen)}</div>`;
     if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); }
-    dlg.scrollTop = 0;
+    dlg.scrollTop = 0; pumpSeasonArchives();
   }
-  dlg?.addEventListener("close", () => {matchupPlayerContext = null;});
+  dlg?.addEventListener("close", () => {matchupPlayerContext = null; generalPlayerContext=null;});
   document.addEventListener("click", e => {
     if (e.target.closest("[data-close]") || e.target === dlg) { dlg.close ? dlg.close() : dlg.removeAttribute("open"); return; }
     const el = e.target.closest("[data-player]");
-    if (el && !e.target.closest("a")) openPlayer(el.dataset.player, el.dataset.matchPeriod, el.dataset.matchOwner);
+    if (el && !e.target.closest("a")) openPlayer(el.dataset.player, el.dataset.matchPeriod, el.dataset.matchOwner,el.dataset.statPeriod);
   });
   document.addEventListener("keydown", e => {
     const el = e.target.closest && e.target.closest("[data-player]");
-    if (el && (e.key === "Enter" || e.key === " ") && el.tagName !== "BUTTON") { e.preventDefault(); openPlayer(el.dataset.player, el.dataset.matchPeriod, el.dataset.matchOwner); }
+    if (el && (e.key === "Enter" || e.key === " ") && el.tagName !== "BUTTON") { e.preventDefault(); openPlayer(el.dataset.player, el.dataset.matchPeriod, el.dataset.matchOwner,el.dataset.statPeriod); }
   });
 
   // Transactions (adds/drops) logged in the workbook's Transactions tab. null = the feed doesn't carry the tab yet.
@@ -2663,9 +2769,13 @@
     } catch {
       slot.failed = true;
     }
-    if (/^#event(?:-player)?\//.test(location.hash) || location.hash.startsWith("#match/" + encodeURIComponent(g.id) + "/") ||
+    if (location.hash === "#event/" + encodeURIComponent(g.id) || location.hash.startsWith("#event-player/" + encodeURIComponent(g.id) + "/") || location.hash.startsWith("#match/" + encodeURIComponent(g.id) + "/") ||
       (location.hash === "#stats" && (D.weeks || []).some(w => String(w.week) === String(statWeek) && w.periodId === g.id))) route();
     if (matchupPlayerContext?.period === g.id) refreshMatchupPlayer();
+    if (generalPlayerContext?.period === g.id && dlg.open) {
+      const y=dlg.querySelector(".pbody")?.scrollTop||0; dlg.innerHTML=`<div class="pbody">${playerSheet(generalPlayerContext.name,g.id)}</div>`; dlg.querySelector(".pbody").scrollTop=y;
+    }
+    updateSeasonPanels(); pumpSeasonArchives();
   }
 
   function eventMatchupScores(g) {
@@ -2809,20 +2919,19 @@
     try { name = decodeURIComponent(encoded || ""); } catch { name = ""; }
     if (!g || !name) return '<p class="empty"><a href="#event">Return to event scores</a></p>';
     const active = g.id === D.period.id;
-    if (!g.final && (!active || matchupPhase(g) === "up")) return `<section class="event-scoreboard event-player-detail"><a class="event-back" href="#${esc(eventRoute(g))}">‹ ${esc(periodName(g.id))} scores</a><h2>${playerLabel(name)}</h2><p class="empty">Player scores appear after the first stats are posted.</p></section>`;
+    const phase=matchupPhase(g);
     if (g.final && !active) loadEventArchive(g);
-    const p = (D.stats || []).find(p => p.player.toLowerCase() === name.toLowerCase());
-    const bd = eventStats(g)[name.toLowerCase()];
-    const series = eventSeries(p,g);
-    const score = bd?.score ?? (g.final ? Object.values(archivedMatchup(g)?.teams || {}).flatMap(l => [...l.starters,...(l.bench || [])]).find(p => canonName(p.player).toLowerCase() === name.toLowerCase())?.score : null);
-    const avg = series.length ? series.reduce((sum,s) => sum+s.score,0)/series.length : null;
+    const key=canonName(name).toLowerCase(), p=(D.stats || []).find(p=>canonName(p.player).toLowerCase()===key);
+    const bd=phase==="up"?null:eventStats(g)[key], series=phase==="up"?[]:eventSeries(p,g);
+    const score=phase==="up"?null:bd?.score ?? (g.final ? Object.values(archivedMatchup(g)?.teams || {}).flatMap(l=>[...l.starters,...(l.bench||[])]).find(p=>canonName(p.player).toLowerCase()===key)?.score : null);
     return `<section class="event-scoreboard event-player-detail"><a class="event-back" href="#${esc(eventRoute(g))}">‹ ${esc(periodName(g.id))} scores</a>
-      <h2>${playerLabel(name)}</h2>
-      <div class="kvs"><span class="kv"><span>Event points</span><b>${pointValue(score)}</b></span>
-      <span class="kv"><span>Average per series</span><b>${pointValue(avg)}</b></span>
-      <span class="kv"><span>Series played</span><b>${series.length || "—"}</b></span></div>
+      <header class="ph pd-header">${portrait(p||{player:name})}<div><h2>${playerLabel(name)}</h2><p class="meta">${esc(p?.role || "")}</p></div></header>
+      ${dashboardPeriodPicker(name,g)}
+      <div class="ptot pd-score"><span>${esc(periodName(g.id))} score</span><b>${pointValue(score)}</b>${phaseBadge(g.final?"final":"provisional",phase)}</div>
+      ${dashboardWeek(g,p,bd,series,score)}${series.length?formGraph({...p,series},"Selected period"):""}
       <h3 class="pm">Series and map stats</h3>${eventSeriesMaps(bd,series)}
-      ${bd ? breakdownView(bd,score) : `<p class="fine">${g.final && !active && !eventArchives.get(g.id)?.failed ? "Loading archived map stats…" : "Map stats aren’t available for this player yet."}</p>`}</section>`;
+      ${dashboardSeason(name)}
+      ${bd ? breakdownView(bd,score) : `<p class="fine">${phase==="up"?"This period has not started.":g.final&&!active&&!eventArchives.get(g.id)?.failed?"Loading archived map stats…":"Map stats aren’t available for this player yet."}</p>`}</section>`;
   }
 
   function eventSeriesMaps(bd, series) {
@@ -3069,6 +3178,7 @@
     if (tab !== "signin") $("#view").insertAdjacentHTML("afterbegin", reviewBanner(tab));
     if (notificationPrompt && owner?.ready && tab !== "alerts") $("#view").insertAdjacentHTML("afterbegin", `<div class="owner-notice"><span>Turn on important league alerts for this device.</span><button type="button" data-alert-prompt-open>Set up alerts</button><button type="button" data-alert-prompt-dismiss>Not now</button></div>`);
     if (!HIST) loadHistory(); else fillTitles();
+    pumpSeasonArchives();
   }
 
   // Desktop sidebar (shown at 1100px and wider, hidden on phones): standings, waiver order, latest moves. Same finished values as the main column.
@@ -3214,6 +3324,17 @@
     paint(d);
     if (!started) { started = true; window.addEventListener("hashchange", route); firstOwnerLaunch(); }
     route(); window.scrollTo(0, y);
+    if (dlg.open) {
+      const editing=dlg.contains(document.activeElement) && document.activeElement.matches("input,select,button");
+      if (!editing && (generalPlayerContext?.period===D.period.id || matchupPlayerContext?.period===D.period.id)) {
+        const body=dlg.querySelector(".pbody"), y=body?.scrollTop||0;
+        const expanded=[...dlg.querySelectorAll("details")].map(el=>el.open);
+        if (generalPlayerContext) dlg.innerHTML=`<div class="pbody">${playerSheet(generalPlayerContext.name,generalPlayerContext.period)}</div>`;
+        else refreshMatchupPlayer();
+        [...dlg.querySelectorAll("details")].forEach((el,i)=>{if(expanded[i]) el.open=true;});
+        dlg.querySelector(".pbody").scrollTop=y;
+      } else updateSeasonPanels();
+    }
     if(prior.size && d.live) scoreNodes().forEach(({el,value},key)=>{
       const old=prior.get(key)?.value;
       if(old && old!==value && /\d/.test(value))el.classList.add("score-change");

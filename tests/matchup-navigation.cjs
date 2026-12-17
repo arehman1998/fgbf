@@ -44,7 +44,7 @@ const context={
   flagTag:()=>"", startSit:()=>"",lineupWarn:()=>"",
   starBtn:()=>"",formGraph:(s,label)=>"<div>"+label+":"+s.series?.map(x=>x.score).join(",")+"</div>",
   AVG_NOTE:"",ROUND_NOTE:"",breakdownView:bd=>"Where the points came from · "+bd.modes[0].mode,
-  eventSeriesMaps:()=> "Series and map stats", Date:class extends Date{constructor(...args){super(...(args.length?args:["2026-12-16T19:00:00Z"]))}}
+  dashboardWeek:()=> "Weekly analytics", dashboardSeason:()=> "Season performance", eventSeriesMaps:()=> "Series and map stats", Date:class extends Date{constructor(...args){super(...(args.length?args:["2026-12-16T19:00:00Z"]))}}
 };
 vm.createContext(context);
 vm.runInContext(app.slice(app.indexOf("  const pts ="),app.indexOf("  const etTime =")),context);
