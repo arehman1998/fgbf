@@ -4,9 +4,9 @@
  * come from event 1245 match pages, not synthetic player IDs.
  */
 var AM_KICKOFF_MATCHES = [
-  {id:'358237',team:'Huntsmen', players:{Mince:'656',Purj:'98',Swooty:'250',Tkay:null}},
-  {id:'358239',team:'Gentle Pink',players:{KB:null,Manny:'188',Prodahh:'173',Ruper:null}},
-  {id:'358250',team:'OMiT Brooklyn',players:{Gio:'110',IconZ:'206',Lunarz:'163',Nate:null}},
+  {id:'358237',team:'Huntsmen', players:{Mince:'656',Purj:'98',Swooty:'250',Tkay:'705'}},
+  {id:'358239',team:'Gentle Pink',players:{KB:'174',Manny:'188',Prodahh:'173',Ruper:'176'}},
+  {id:'358250',team:'OMiT Brooklyn',players:{Gio:'110',IconZ:'206',Lunarz:'163',Nate:'394'}},
   {id:'358243',team:'Gentle Green',players:{Craze:'167',DiamondCon:'67',Flames:'112',Gwinn:'101'}}
 ];
 function newAmKickoffAudit_(matches,fetchState) {
