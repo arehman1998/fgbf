@@ -464,3 +464,21 @@ PR code still needs to be synchronized into that copied project. Discord
 and OneSignal dashboards require account sign-in; no test webhook/app or
 subscription has yet been created, and no provider delivery attempted.
 Production remains untouched; draft PR is not ready to merge.
+
+### Installed iPhone push transport — Dec 17, 2026
+
+Created a separate OneSignal app (FGBF Issue 146 STAGING), configured
+custom web push for the private staging origin with auto-resubscribe off.
+The preview's test-only notification panel reuses the SDK/permission/worker
+logic, but substitutes isolated app configuration and local enrollment
+(no real league PIN, no calls to the production feed/device registry).
+Verified exactly one subscribed iPhone in the staging app; marked it as the
+sole test subscription. At approximately 6:40 PM ET OneSignal Test & preview
+accepted the isolated “FGBF STAGING · New AM waiver registered” notification
+with launch URL pointing to staging #moves. Commissioner confirmed “it
+works” after being asked to confirm phone receipt and open the notification.
+This verifies installed iPhone push transport, not the Apps Script REST
+sender or real owner-registry enrollment. No league owner was targeted.
+Discord web client remained on its connection-problem screen after sign-in
+and one refresh; separate Discord test channel/webhook and native staging
+Apps Script scheduler/formula checks still require execution. Do not merge.
