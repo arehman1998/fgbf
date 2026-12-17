@@ -97,6 +97,8 @@ function handleLineup(req) {
   if (bad) return { ok: false, error: bad };
 
   if (req.action === 'owner_auth') return {ok:true, verified:true};
+  if (req.action === 'push_register' || req.action === 'push_unregister')
+    return typeof pushDevice_ === 'function' ? pushDevice_(req,team) : {ok:false,error:'Push notifications are not installed.'};
   // Read current ownership and private selections on every open.
   if (req.action !== 'save') return { ok: true, lineup: currentLineup_(team), lock: ownerStep_('lineup lock', function(){ return lockState(new Date(), true); }) };
   var sh = SpreadsheetApp.openById(LINEUP_FILES[team]).getSheetByName('Lineup');

@@ -38,8 +38,10 @@ function auditPeriods_(stats, dryRun, force) {
     if (dryRun) return;
     if (r.ok) {
       props.setProperty(key, new Date().toISOString());
+      if (typeof pushQueue_ === 'function') pushQueue_('final',w.periodId,null);
       try { post_(auditMessage_(r), false); } catch (e) { console.error(e); }
       r.subs.forEach(function (s) {
+        if (typeof pushQueue_ === 'function') pushQueue_('sub',w.periodId+':'+s.owner+':'+s.out,pushOwners_([s.owner]));
         try { post_('🔁 ' + s.owner + ': ' + s.out + ' played no maps in ' + r.name + ', so ' + s['in'] + ' (bench, ' + s.score + ') was subbed in automatically.',
                     'users', userIds_([{ owner: s.owner }])); } catch (e) { console.error(e); }
       });

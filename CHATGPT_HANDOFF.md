@@ -1,6 +1,6 @@
 # FGBF 2027: technical handoff for ChatGPT
 
-Last updated: **December 16, 2026** (player team logos). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
+Last updated: **December 16, 2026** (OneSignal push notification integration; pending installation). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
 
 This file is the single starting point for an assistant (ChatGPT or another AI) that helps the commissioner with
 FGBF 2027, the eight-owner Call of Duty League fantasy league. Read it fully before you touch the workbook, the
@@ -593,6 +593,10 @@ Check the browser console for FGBF open timings by screen. The first open can st
 ### Player team logos · December 16
 
 The shared roleBadge helper places a separate pro team logo before the role. Use playerName when the row also has roleBadge, or playerLabel for inline names without roles. Name-only labels use current team data even in historical text. Missing team assignments leave the spot empty. Run node tests/player-crests.cjs to check local team assets and the four dashboard starters. Website only, no script deployment.
+
+### Optional OneSignal push notifications · December 16
+
+Pending installation, disabled unless PUSH_MODE is test or live and both ONESIGNAL_APP_ID and ONESIGNAL_REST_API_KEY are configured. See [Push setup](feed/PUSH.md). The separate worker scope /fgbf/push/onesignal/ preserves the offline worker. Owners explicitly enroll each device with their normal PIN; only subscription IDs and verified owner IDs are stored in private Script properties. No PIN, offer, claim or player details go to OneSignal. Generic messages are queued from confirmed existing events and drained by discordTick after its existing work and locks. No new triggers or sheet changes. Test mode restricts enrollment and test delivery to AR. Set PUSH_MODE=off to disable sending immediately. Live phone delivery is not verified until the commissioner confirms the test.
 
 ## 15. Keeping this handoff current
 
