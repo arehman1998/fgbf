@@ -52,3 +52,12 @@ assert.equal(labels.writes.length,2);
 assert(labels.writes.every(w=>w.col===11));
 assert(!out.writes.some(w=>w.col===11 && (w.row===3||w.row===23)));
 console.log('PASS live map-name planning uses both teams and leaves scoring writes separate.');
+
+assert.equal(c.statsMapName_({map_id:10,maps:{id:10,name:'Raid'}}),'Raid');
+assert.equal(c.statsMapName_({map_id:10,maps:{map_name:'Raid'}}),'Raid');
+assert.equal(c.statsMapName_({map_id:10,maps:[{id:11,name:'Other'},{id:10,name:'Raid'}]}),'Raid');
+assert.equal(c.statsMapName_({map_id:10,maps:[{id:11,name:'Other'}]}),'');
+assert.equal(c.statsMapName_({map_id:10,maps:[{name:'Raid'},{name:'Other'}]}),'');
+assert.equal(c.statsMapName_({map_id:10,maps:{id:10,name:'Raid'},map_name:'Other'}),'');
+assert.equal(check(13,'↓','a','',{map_id:10,maps:{id:10,name:'Raid'}},1).issues.length,0);
+console.log('PASS plural BP maps join, exact ID selection, conflicting names and mismatched IDs.');
