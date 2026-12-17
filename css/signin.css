@@ -1,0 +1,94 @@
+/* Standalone sign-in only. The signed-in Account view and every league tab keep the existing shell. */
+body[data-view="signin"]:not(:has(.owner-account .ownerbar strong)){
+  color-scheme:dark;
+  background:radial-gradient(ellipse at 50% 0%,#172941 0%,#0a1321 46%,#080e18 100%);
+  color:#f4f7fc;
+  min-height:100vh;
+  min-height:100dvh;
+  padding:0;
+}
+body[data-view="signin"]:not(:has(.owner-account .ownerbar strong))::before,
+body[data-view="signin"]:not(:has(.owner-account .ownerbar strong))::after,
+body[data-view="signin"]:not(:has(.owner-account .ownerbar strong)) :is(header.top,.bnav,#subtabs,#picker,#side,footer,#ptr,.league-review,.owner-notice){display:none!important}
+body[data-view="signin"]:not(:has(.owner-account .ownerbar strong)) main.wrap{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  max-width:none;
+  min-height:100vh;
+  min-height:100dvh;
+  padding:max(40px,env(safe-area-inset-top)) 24px max(40px,env(safe-area-inset-bottom));
+  margin:0 auto;
+}
+body[data-view="signin"]:not(:has(.owner-account .ownerbar strong)) #view{width:100%;max-width:440px;margin:0 auto}
+body[data-view="signin"]:not(:has(.owner-account .ownerbar strong)) .owner-account{
+  --ink:#f4f7fc;--mute:#a7b7cc;--line:#2b3a50;--panel:#101b2b;--panel2:#172538;
+  display:flex;flex-direction:column;gap:12px;
+  width:100%;max-width:440px;margin:0;
+  padding:36px 32px 32px;
+  border:1px solid #293951;border-radius:24px;
+  background:#111c2c;box-shadow:0 24px 80px #0005;
+}
+body[data-view="signin"]:not(:has(.owner-account .ownerbar strong)) .owner-account::before{
+  content:"";display:block;width:64px;height:64px;margin:0 auto 3px;
+  background:url("../icons/icon-192.png") center/contain no-repeat;
+  border-radius:15px;
+}
+body[data-view="signin"]:not(:has(.owner-account .ownerbar strong)) .owner-account h2{
+  color:#f5f8ff;text-align:center;
+  font:700 32px/1.15 Inter,system-ui,sans-serif;letter-spacing:-1.2px;margin:0;
+}
+body[data-view="signin"] .owner-account #owner-login{gap:16px;margin:0}
+body[data-view="signin"] .owner-account #owner-login>.fine{
+  padding:0;margin:0;border:0;color:#a7b7cc;line-height:1.5;font-size:13px;
+}
+body[data-view="signin"] .owner-account #owner-login>.fine:first-child{
+  text-align:center;font-size:14px;margin:0 0 10px;
+}
+body[data-view="signin"] .owner-account #owner-login>label{
+  color:#e0e9f5;font:600 14px/1.4 Inter,system-ui,sans-serif;gap:7px;
+}
+body[data-view="signin"] .owner-account #owner-login :is(select,input[name="pin"]){
+  width:100%;min-height:52px;padding:12px 14px;
+  border:1px solid #384a61;border-radius:12px;background:#172538;color:#f4f7fc;font-size:16px;
+}
+body[data-view="signin"] .owner-account #owner-login :is(select,input):focus-visible{
+  outline:2px solid #83b7ff;outline-offset:2px;
+}
+body[data-view="signin"] .owner-account #owner-login .remember-owner{
+  display:flex;align-items:center;gap:10px;color:#d9e3ef;font-weight:500;
+}
+body[data-view="signin"] .owner-account #owner-login input[name="remember"]{
+  accent-color:#60a5fa;width:20px;height:20px;min-height:20px;margin:0;padding:0;
+}
+body[data-view="signin"] .owner-account #owner-login button[type="submit"],
+body[data-view="signin"] .owner-account #owner-login [data-owner-guest]{
+  width:100%;min-height:52px;border-radius:12px;padding:12px 18px;
+  font:700 16px/1.25 Inter,system-ui,sans-serif;
+  cursor:pointer;text-align:center;text-decoration:none;transition:background .15s,color .15s,border-color .15s;
+}
+body[data-view="signin"] .owner-account #owner-login button[type="submit"]{
+  margin-top:4px;border:1px solid #60a5fa;background:#60a5fa;color:#091525;
+  box-shadow:0 6px 20px #2563eb28;
+}
+body[data-view="signin"] .owner-account #owner-login button[type="submit"]:hover{background:#93c5fd;border-color:#93c5fd}
+body[data-view="signin"] .owner-account #owner-login button[type="submit"]:disabled{opacity:.65;cursor:wait}
+body[data-view="signin"] .owner-account #owner-login [data-owner-guest]{
+  margin:0;background:transparent;border:1px solid #40536c;color:#e6eefc;box-shadow:none;
+}
+body[data-view="signin"] .owner-account #owner-login [data-owner-guest]:hover{background:#1c2c40;border-color:#8199ba}
+body[data-view="signin"] .owner-account #owner-login .lumsg{margin:0;line-height:1.45}
+body[data-view="signin"] .owner-account .ownerbar:not(:has(strong)){margin:12px 0;justify-content:center}
+@media(max-width:480px){
+  body[data-view="signin"]:not(:has(.owner-account .ownerbar strong)) main.wrap{
+    padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));
+  }
+  body[data-view="signin"]:not(:has(.owner-account .ownerbar strong)) .owner-account{
+    background:transparent;box-shadow:none;border:0;padding:16px 4px;
+  }
+  body[data-view="signin"]:not(:has(.owner-account .ownerbar strong)) .owner-account h2{font-size:29px}
+}
+@media(prefers-reduced-motion:reduce){
+  body[data-view="signin"] .owner-account #owner-login button{transition:none}
+}
