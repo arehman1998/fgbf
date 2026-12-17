@@ -39,3 +39,14 @@ console.log("PASS weekly/season rank, weighted K/D, mode averages, round rate, d
 // Background archive loader does not request anything if no player dashboard is open.
 let requestCount=0;e.loadEventArchive=async()=>{requestCount++};
 e.pumpSeasonArchives().then(()=>assert.equal(requestCount,0));
+// Event player detail: the large portrait is the only headshot; the heading uses
+// an escaped name and a team crest, not playerLabel (which contains miniFace).
+Object.assign(e,{$:()=>({innerHTML:""}),eventRoute:g=>"event/"+g.id,eventSeries:()=>[],phaseBadge:()=>"",portrait:()=>'<span class="portrait"><img class="face"></span>',playerLabel:()=>'<span class="miniFace"><img class="face"></span>',playerCrest:()=>'<span class="playerCrest"><img class="pro"></span>',roleCls:()=>"",eventSeriesMaps:()=>"",breakdownView:()=>"",formGraph:()=>""});
+vm.runInContext(app.slice(app.indexOf("  function eventPlayerView"),app.indexOf("  function eventSeriesMaps")),e);
+e.D.breakdown.hydra=current;
+const detail=e.eventPlayerView("event-player/current/Hydra");
+assert.equal((detail.match(/class="face"/g)||[]).length,1);
+assert.match(detail,/Hydra<span class="playerCrest"/);
+assert.doesNotMatch(detail,/class="miniFace"/);
+assert.match(fs.readFileSync("css/site.css","utf8"),/\.pd-score b>\.point-value\{font:inherit\}/);
+console.log("PASS event header renders exactly one portrait, retains crest and restores hero score typography");
