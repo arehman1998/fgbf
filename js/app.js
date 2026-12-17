@@ -87,12 +87,28 @@
   const oppBadge = code => { const name = (C.proCodes || {})[String(code || "").toUpperCase()];
     return name ? `<img class="pro opp" src="logos/pro/${proSlug(name)}.png" alt="${esc(name)}" title="${esc(name)}">` : esc(code || "?"); };
   const oppName = code => (C.proCodes || {})[String(code || "").toUpperCase()] || "";
-  const oppFull = code => `<span class="oppf">${oppBadge(code)}${oppName(code) ? `<span>${esc(oppName(code))}</span>` : ""}</span>`;
+  const oppFull = code => opponentLabel(code);
   // Period tab ids (min1.1) → the event name from Season Setup (Kickoff Pro-Am).
   const periodName = id => (C.periodNames || {})[id] || (D && D.periodNames && D.periodNames[id]) || (D && D.period && D.period.id === id && D.period.label) || (D && D.nextPeriod && D.nextPeriod.id === id && D.nextPeriod.label) || id;
   const proBadge = (name, logo) => logo
     ? `<img class="pro" src="${esc(logo)}" alt="" title="${esc(name)}" data-mono="${mono(name)}">`
     : `<span class="pro" title="${esc(name || "Pro team not listed")}" aria-hidden="true">${mono(name)}</span>`;
+  // Resolve the actual opponent, not the player's current team. Prefer the bundled
+  // CDL/AM crests; new teams may have a logo in the existing feed. Missing logos
+  // retain a readable initials badge instead of borrowing another team's crest.
+  const opponentName = value => oppName(value) || String(value || "").trim();
+  function opponentLabel(value, suppliedLogo) {
+    const name = opponentName(value) || "TBD";
+    const known = Object.values(C.proCodes || {}).find(n => n.toLowerCase() === name.toLowerCase());
+    const label = known || name;
+    const same = n => opponentName(n).toLowerCase() === label.toLowerCase();
+    let logo = known ? "logos/pro/" + proSlug(known) + ".png" : suppliedLogo;
+    if (!logo && D) {
+      const match = (D.proSchedule || []).find(m => (same(m.home) && m.homeLogo) || (same(m.away) && m.awayLogo));
+      if (match) logo = same(match.home) ? match.homeLogo : match.awayLogo;
+    }
+    return `<span class="oppf event-opponent">${proBadge(label,logo)}<span>${esc(label)}</span></span>`;
+  }
   const roleCls = r => r === "SMG" ? "smg" : r === "AR/Flex" ? "ar" : "";
   // Waiver button and links: the site's Moves tab once it's switched on (config movesOn), else the old Google Form.
   const waiverHref = () => C.movesOn ? "#moves" : C.waiverFormUrl;
@@ -1076,7 +1092,7 @@
       <polyline points="${dots.join(" ")}" fill="none" stroke="#5ee9c1" stroke-width="2.5"/>
       ${dots.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="3" data-dot="${i}"/>`).join("")}</svg>
       <input aria-label="Series number" type="range" min="1" max="${rows.length}" value="${rows.length}" ${rows.length===1?"disabled":""}>
-      ${rows.map((r,i)=>`<div class="pointinfo" ${i===rows.length-1?"":"hidden"}><b>${pointValue(r.score)} pts</b> · #${i+1} · ${esc(periodName(r.periodId))}${r.opp?" vs "+esc(r.opp):""}</div>`).join("")}</div>`;
+      ${rows.map((r,i)=>`<div class="pointinfo" ${i===rows.length-1?"":"hidden"}><b>${pointValue(r.score)} pts</b> · #${i+1} · ${esc(periodName(r.periodId))}${r.opp?" vs "+opponentLabel(r.opp,r.oppLogo):""}</div>`).join("")}</div>`;
   }
   function pickPoint(el,n) {
     const box=el.closest(".formgraph"), slider=box.querySelector("input");
@@ -2823,13 +2839,14 @@
       const mapNumber = ({mode,map}) => order[mode.toUpperCase()]?.[map[7]];
       if (key !== "Final") maps.sort((a,b) => (mapNumber(a) ?? 99) - (mapNumber(b) ?? 99));
       const opponent = maps.find(x => x.map[0])?.map[0];
-      const opponentName = oppName(opponent) || opponent || "";
+      const name = opponentName(opponent);
       const saved = series[i];
-      const points = saved && opponentName.toLowerCase() === String(saved.opp || "").toLowerCase() ? saved.score : null;
-      return `<details class="event-series"><summary>${key === "Final" ? "Final" : "Series " + key}${opponent ? " · vs " + esc(opponentName) : ""} <b>${pointValue(points)}</b></summary>
+      const points = saved && name.toLowerCase() === String(saved.opp || "").toLowerCase() ? saved.score : null;
+      const logo = saved && name.toLowerCase() === opponentName(saved.opp).toLowerCase() ? saved.oppLogo : null;
+      return `<details class="event-series"><summary><span class="event-series-label">${key === "Final" ? "Final" : "Series " + key}${opponent ? ' · vs ' + opponentLabel(opponent,logo) : ""}</span><b>${pointValue(points)}</b></summary>
         <table class="maps"><thead><tr><th>Mode</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Rnds</th><th class="num">Pts</th></tr></thead>
         <tbody>${maps.map(({mode,map}) => `<tr><td>${key !== "Final" && mapNumber({mode,map}) ? mapNumber({mode,map}) + " · " : ""}${esc(modeName(mode))}</td><td class="num">${nv(map[1])}</td><td class="num">${nv(map[2])}</td><td class="num">${nv(map[3])}</td><td class="num">${ruleOf(mode)?.per === "round" ? nv(map[5]) : "—"}</td><td class="num">${pointValue(map[4])}</td></tr>`).join("")}</tbody></table></details>`;
-    }).join("") + (series.length ? `<details class="event-series"><summary>Official series points</summary><ol>${series.map(s => `<li>vs ${esc(s.opp || "TBD")} · <b>${pointValue(s.score)}</b></li>`).join("")}</ol></details>` : "");
+    }).join("") + (series.length ? `<details class="event-series"><summary><span class="event-series-label">Official series points</span></summary><ol>${series.map(s => `<li><span class="event-official-line"><span>vs ${opponentLabel(s.opp,s.oppLogo)}</span><b>${pointValue(s.score)}</b></span></li>`).join("")}</ol></details>` : "");
   }
 
   function homeView() {
