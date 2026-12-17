@@ -118,3 +118,41 @@ function sendNewAmStagingNotificationTest() {
     console.log(JSON.stringify(report));return report;
   }finally{lock.releaseLock();}
 }
+
+// Read-only native staging probe: report actual provider schema and scheduler
+// route selection without enabling discovery, creating ledger entries, or
+// calling Discord/OneSignal. It never logs raw HTML or script properties.
+function previewNewAmAutomaticStaging() {
+  var ss=newAmStagingWorkbook_(),props=PropertiesService.getScriptProperties();
+  var now=new Date(),today=Utilities.formatDate(now,PERIOD_TZ,'yyyy-MM-dd');
+  var periods=seasonPeriods_(),routes=newAmRoutes_(props),target=newAmScheduledTarget_(periods,routes,today);
+  var report={status:'STAGING_SOURCE_DIAGNOSTIC',target:target?{period:target.id,eventId:target.ev,start:target.start,end:target.end}:null,checks:{}};
+  function check(name,fn){
+    try{report.checks[name]={ok:true,result:fn()};}
+    catch(e){report.checks[name]={ok:false,reason:String(e.message)};}
+  }
+  var standings='https://www.callofdutyleague.com/en-us/standings';
+  check('officialStandings',function(){
+    var html=newAmFetchPublicHtml_(standings);
+    var diag={bytes:html.length,nextData:/id=["']__NEXT_DATA__["']/.test(html),title:newAmPlain_((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1]||'').slice(0,160)};
+    try{diag.pros=newAmOfficialPros_(html);}
+    catch(e){diag.parserError=String(e.message);}
+    return diag;
+  });
+  check('historicalActiveRoster',function(){
+    var t={id:'744',name:'Huntsmen'},html=newAmFetchPublicHtml_('https://breakingpoint.gg/teams/744');
+    try{var r=newAmBpActiveRoster_(html,t);return {bytes:html.length,players:r.players,logoVerified:!!r.logoUrl};}
+    catch(e){return {bytes:html.length,heading:/<h1\b/i.test(html),lastMatches:/Last 5 Matches/i.test(html),parserError:String(e.message)};}
+  });
+  if(target){
+    check('targetBracket',function(){
+      var r=newAmRoute_(target,routes),matches=newAmTargetSchedule_(periods,target),html=newAmFetchPublicHtml_(r.cdlUrl);
+      return {matches:matches.length,officialHtmlBytes:html.length,headingPresent:newAmPlain_(html).toUpperCase().indexOf(r.heading.toUpperCase())>=0,route:r.eventId};
+    });
+    check('automaticQualification',function(){
+      var r=newAmAutomaticQualification_(periods,target,newAmRoute_(target,routes));
+      return {status:r.status,period:r.period,rosterCount:(r.roster||[]).length,candidateCount:(r.candidates||[]).length};
+    });
+  }
+  console.log(JSON.stringify(report));return report;
+}
