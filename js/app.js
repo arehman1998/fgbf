@@ -2925,7 +2925,7 @@
     const bd=phase==="up"?null:eventStats(g)[key], series=phase==="up"?[]:eventSeries(p,g);
     const score=phase==="up"?null:bd?.score ?? (g.final ? Object.values(archivedMatchup(g)?.teams || {}).flatMap(l=>[...l.starters,...(l.bench||[])]).find(p=>canonName(p.player).toLowerCase()===key)?.score : null);
     return `<section class="event-scoreboard event-player-detail"><a class="event-back" href="#${esc(eventRoute(g))}">‹ ${esc(periodName(g.id))} scores</a>
-      <header class="ph pd-header">${portrait(p||{player:name})}<div><h2>${playerLabel(name)}</h2><p class="meta">${esc(p?.role || "")}</p></div></header>
+      <header class="ph pd-header">${portrait(p||{player:name})}<div><h2 class="nm ${roleCls(p?.role)}">${esc(name)}${playerCrest(name)}</h2><p class="meta">${esc(p?.role || "")}</p></div></header>
       ${dashboardPeriodPicker(name,g)}
       <div class="ptot pd-score"><span>${esc(periodName(g.id))} score</span><b>${pointValue(score)}</b>${phaseBadge(g.final?"final":"provisional",phase)}</div>
       ${dashboardWeek(g,p,bd,series,score)}${series.length?formGraph({...p,series},"Selected period"):""}
