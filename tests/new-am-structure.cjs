@@ -35,6 +35,19 @@ assert.ok(writes.every(x=>x.start.sheetId!==1||x.start.columnIndex===1||x.start.
 assert.throws(()=>c.newAmStructurePlan_(g,teams.map((t,i)=>i?t:{...t,logoUrl:'https://evil.test/logo'})),/logo/);
 const returning=structuredClone(teams);returning[0].players[0].player='Purj';
 assert.throws(()=>c.newAmStructurePlan_(g,returning),/returning/);
+// Actual Kickoff name, synthetic ID; verify the existing formulas and mapping are untouched.
+put(g.avg,49,2,logo(29),true);put(g.avg,49,3,'Avg');put(g.avg,50,3,'=AVERAGE(M50:CG50)',true);
+put(g.list,50,11,'Huntsmen');put(g.list,50,12,'Purj');put(g.list,50,12,'=average2.0!B50',true);
+put(g.list,50,13,'=average2.0!C50',true);put(g.list,50,21,'Purj');put(g.list,50,24,'AM');
+put(g.mapping,50,10,'Purj');put(g.mapping,50,11,'Huntsmen');
+const mixed=structuredClone(teams);mixed[0].team='Huntsmen';mixed[0].players[0]={...mixed[0].players[0],player:'Purj',priorAppearances:1};
+const mix=c.newAmStructurePlan_(g,mixed), mw=mix.requests.filter(x=>x.updateCells).map(x=>x.updateCells);
+assert.equal(mw.filter(x=>x.start.sheetId===1&&x.start.columnIndex===1).length,48);
+assert.equal(mw.filter(x=>x.start.sheetId===5&&x.start.columnIndex===0).length,3);
+assert.equal(mw.filter(x=>x.start.sheetId===4&&x.start.columnIndex===9).length,15);
+assert.ok(mw.every(x=>![2,3,4].includes(x.start.sheetId)||x.start.rowIndex!==49));
+const transfer=structuredClone(mixed);transfer[0].team='New transfer team';
+assert.throws(()=>c.newAmStructurePlan_(g,transfer),/Transferred returning player/);
 put(g.score,g.blocks[0].sections.HP.header,13,1);
 assert.throws(()=>c.newAmStructurePlan_(g,teams),/already played/);
 console.log('PASS four-team blank-placeholder structural plan, preserved raw scores/history, four logos, 16 mappings and formulas, capacity, returning and played guards');

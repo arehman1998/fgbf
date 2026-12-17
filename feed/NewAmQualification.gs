@@ -11,7 +11,7 @@ function newAmEvidenceUrl_(url,kind) {
     ? /^https:\/\/(?:www\.)?callofdutyleague\.com\/(?:en-us\/)?[^\s?#]+(?:[?#][^\s]*)?$/i.test(url)
     : /^https:\/\/(?:www\.)?breakingpoint\.gg\/(?:events|teams|players|matches)\/[^\s?#]+(?:[?#][^\s]*)?$/i.test(url));
 }
-function newAmReviewedCandidates_(manifest,target,scheduled,history) {
+function newAmReviewedCandidates_(manifest,target,scheduled,history,includeReturning) {
   if(!manifest || manifest.period!==target.id || String(manifest.eventId)!==String(target.ev) ||
      manifest.reviewed!==true || !manifest.reviewer || !newAmEvidenceUrl_(manifest.qualificationUrl,'cdl') ||
      !Array.isArray(manifest.teams) || manifest.teams.length!==4) throw Error('Four commissioner-reviewed CDL qualifiers required');
@@ -34,12 +34,16 @@ function newAmReviewedCandidates_(manifest,target,scheduled,history) {
     teams[id]=true;
     t.players.forEach(function(p){
       var pid=String(p.bpPlayerId||''),k=newAmKey_(p.player);
-      if(!pid || !k || ids[pid] || tags[k] || !newAmEvidenceUrl_(p.identityUrl,'bp'))
+      if(!/^\d+$/.test(pid) || !k || ids[pid] || tags[k] || !newAmEvidenceUrl_(p.identityUrl,'bp') || !new RegExp('/players/'+pid+'(?:/|[?#]|$)').test(p.identityUrl))
         throw Error('Missing or duplicate reviewed player identity');
       ids[pid]=true;tags[k]=true;
-      if(history.ids[pid] || history.tags[k]) return;
+      // Tag reuse with a different numeric BP identity is ambiguous, not a new or returning player.
+      if(history.byTag&&history.byTag[k]&&history.byTag[k]!==pid)throw Error('Historical player tag/ID conflict: '+p.player);
+      if(history.byId&&history.byId[pid]&&!history.byId[pid][k])throw Error('Historical player alias requires review: '+p.player);
+      var returning=!!(history.ids[pid] || history.tags[k]);
+      if(returning && !includeReturning) return;
       out.push({player:p.player,playerId:pid,team:name,period:target.id,classification:'AM',
-        qualificationVerified:true,activeRosterVerified:true,seasonHistoryComplete:true,priorAppearances:0,
+        qualificationVerified:true,activeRosterVerified:true,seasonHistoryComplete:true,priorAppearances:returning?1:0,returning:returning,
         layoutVerified:false,source:'Commissioner-reviewed CDL qualification and BP roster',evidenceMode:'manual-reviewed'});
     });
   });
@@ -47,7 +51,7 @@ function newAmReviewedCandidates_(manifest,target,scheduled,history) {
 }
 function newAmPriorHistory_(periods,target,page,match) {
   var prior=periods.filter(function(p){return p.id!==target.id && p.start<target.start;});
-  var events=periodEventIds_(prior).map(String),ids={},tags={},coverage={};
+  var events=periodEventIds_(prior).map(String),ids={},tags={},byTag={},byId={},coverage={};
   if(!events.length) return {complete:!prior.length,ids:ids,tags:tags};
   newAmStrictMatches_(events,'completed',page).forEach(function(m){
     var pid=periodForMatch_(periods,m.event_id,m.datetime);
@@ -56,11 +60,13 @@ function newAmPriorHistory_(periods,target,page,match) {
     if(!maps || !maps.length) throw Error('Incomplete prior box score '+m.id);
     coverage[pid]=true;
     maps.forEach(function(r){Object.keys(r).forEach(function(t){r[t].forEach(function(p){
-      ids[p.id]=true;tags[newAmKey_(p.name)]=true;
+      var k=newAmKey_(p.name), id=String(p.id);
+      if(byTag[k]&&byTag[k]!==id)throw Error('Historical tag reused: '+p.name);
+      ids[id]=true;tags[k]=true;byTag[k]=id;(byId[id]||(byId[id]={}))[k]=true;
     });});});
   });
   if(prior.some(function(p){return !coverage[p.id];})) throw Error('Missing earlier fantasy period');
-  return {complete:true,ids:ids,tags:tags};
+  return {complete:true,ids:ids,tags:tags,byTag:byTag,byId:byId};
 }
 function previewNewAmQualification() {
   var props=PropertiesService.getScriptProperties();
@@ -79,8 +85,9 @@ function previewNewAmQualification() {
     if(r) cache.put(k,JSON.stringify(r),21600);
     return r;
   });
-  var candidates=newAmReviewedCandidates_(manifest,target,scheduled.concat(finished),history);
-  var result={status:'REVIEWED_CANDIDATES_LAYOUT_PENDING',period:target.id,candidates:candidates,faceitOptional:true};
+  var roster=newAmReviewedCandidates_(manifest,target,scheduled.concat(finished),history,true);
+  var candidates=roster.filter(function(p){return !p.returning;});
+  var result={status:'REVIEWED_CANDIDATES_LAYOUT_PENDING',period:target.id,candidates:candidates,roster:roster,faceitOptional:true};
   console.log(JSON.stringify(result));return result;
 }
 

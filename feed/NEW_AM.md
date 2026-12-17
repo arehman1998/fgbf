@@ -276,3 +276,34 @@ real player IDs or live notifications. Do not deploy/merge based on it.
 ### Staging permission readback
 
 Commissioner enabled external URL access on the staging workbook. Native Sheets CellData re-read of Season Setup B45:B48 and average2.0 B150/B158/B166/B174 shows all eight expected formulas and no effective error value; previous #REF permission errors are cleared. Actual image pixels have not been visually inspected, and the remaining mixed-roster, source and notification/PWA release gates are unchanged. Production remains untouched.
+
+### Mixed-roster and countdown follow-up — Dec 17
+
+Fixed the literal escaped-newline syntax error in the prior registration
+logo guard (all staged .gs files now parse). Reviewed qualification preview
+returns the complete 16-player roster separately from first-appearance
+candidates. Numeric BP player IDs must agree with their identity URL; prior
+box score tag/ID conflicts and unreviewed aliases fail closed. Existing AMs
+returning to the same verified team reuse the original average row, logo,
+ranking helper, role and Matchup Center mapping. Only fresh identities get
+new rows and independent waiver eligibility. Mixed structures with one
+returner and fifteen new players passed the local plan test, including
+48 scoring name writes, three new logos and 15 new mappings, with no writes
+to the returner's historical row. Cross-team returning-player transfers still
+require an audited migration of the historical season formulas and are blocked,
+not treated as new players. The copied-workbook native batch was for the
+previous all-new synthetic roster; mixed-roster native execution is not yet
+verified.
+
+Website/PWA use the same waiver-countdown renderer. The countdown switches
+to "Processing · claims closed" on the expiry tick without waiting for a
+new feed response. Local deterministic tests passed 48h, one-hour, exact
+expiry, invalid timestamps and deferred states. Push and Discord integration
+tests remained green with simulated transport, not real delivery. Installed
+PWA and provider delivery remain separate release gates; no production
+webhook, subscription, trigger or deployment was changed.
+
+Do not merge/deploy: actual Jan 5–6 qualifiers and active rosters are not yet
+known, four historical BP IDs are still unresolved, actual API payload
+coverage and native mixed/transfer migration/registration are not certified,
+and live test-channel/device acknowledgements remain outstanding.

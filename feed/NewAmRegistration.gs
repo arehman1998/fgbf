@@ -19,7 +19,11 @@ function newAmLayoutProof_(ctx,e) {
   var mapping=mc.getRange(2,10,Math.min(199,mc.getMaxRows()-1),2).getDisplayValues();
   if(!names.every(function(n){return mapping.filter(function(r){return newAmKey_(r[0])===n && String(r[1]).trim().toLowerCase()===team;}).length===1;}))
     return 'Missing or inconsistent Matchup Center team mapping';
-  var logoRow=statsLogoRows_(ss)[team];\n  if(!logoRow) return 'Missing Season Setup logo mapping';\n  var logoCell=ss.getSheetByName('Season Setup').getRange(logoRow,2);\n  if(!logoCell.getFormula() || /^#(?:REF!|ERROR!|N\\/A|VALUE!|NAME\\?)/.test(String(logoCell.getDisplayValue())))\n    return 'Season Setup logo formula unavailable or external-image access blocked';
+  var logoRow=statsLogoRows_(ss)[team];
+  if(!logoRow) return 'Missing Season Setup logo mapping';
+  var logoCell=ss.getSheetByName('Season Setup').getRange(logoRow,2);
+  if(!logoCell.getFormula() || /^#(?:REF!|ERROR!|N\/A|VALUE!|NAME\?)/.test(String(logoCell.getDisplayValue())))
+    return 'Season Setup logo formula unavailable or external-image access blocked';
   var ar=avg.getRange(1,2,Math.min(220,avg.getMaxRows()),2).getDisplayValues(), matches=[];
   ar.forEach(function(r,i){if(newAmKey_(r[0])===k) matches.push(i+1);});
   if(matches.length!==1) return 'Missing or duplicate average2.0 player';

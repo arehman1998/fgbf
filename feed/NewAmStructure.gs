@@ -1,8 +1,8 @@
 /**
  * Staged Minor I structural installer. Only fills a copied workbook, prior to
- * the event, with four wholly new teams; reuses the unplayed AM placeholders.
+ * the event, with four verified teams; reuses the unplayed AM placeholders.
  * Historical scores/average rows are never repurposed. AverageFill will create
- * per-series columns/formulas once play starts. Unknown or mixed templates
+ * per-series columns/formulas once play starts. Unknown or transferred-returner templates
  * fail closed. No owner messages or waiver ledger writes during installation.
  */
 function newAmTrustedLogo_(url) {
@@ -29,20 +29,33 @@ function newAmStructurePlan_(g,teams) {
   function key(v){return newAmKey_(v);}
   function logoFormula(r){return "='Season Setup'!$B$"+r;}
   function isLogo(t,r,c,old){return String(f(t,r,c)||'')===logoFormula(old);}
-  if(!Array.isArray(teams)||teams.length!==4)throw Error('Exactly four verified complete new teams required');
-  var keys={},ids={},teamKeys={}, prior={};
-  for(var n=2;n<=220;n++){var k=key(v(a,n,2));if(k)prior[k]=true;}
-  for(n=2;n<=165;n++)for(var cc of [12,21]){var k=key(v(l,n,cc));if(k)prior[k]=true;}
-  for(n=2;n<=199;n++){var k=key(v(m,n,10));if(k)prior[k]=true;}
+  if(!Array.isArray(teams)||teams.length!==4)throw Error('Exactly four verified complete teams required');
+  var keys={},ids={},teamKeys={},prior={},existingLogos={};
+  function add(k,kind,row){if(k){var p=prior[k]||(prior[k]={avg:[],helper:[],role:[],map:[]});p[kind].push(row);}}
+  for(var n=2;n<=220;n++)add(key(v(a,n,2)),'avg',n);
+  for(n=2;n<=165;n++){add(key(v(l,n,12)),'helper',n);add(key(v(l,n,21)),'role',n);}
+  for(n=2;n<=199;n++)add(key(v(m,n,10)),'map',n);
+  for(n=29;n<=60;n++){var lk=key(v(z,n,1));if(lk){if(existingLogos[lk])throw Error('Duplicate team logo');existingLogos[lk]=n;}}
+  var fresh=0,newTeams=0,returning={};
   teams.forEach(function(t){
-    var tk=key(t.team);
-    if(!tk||teamKeys[tk]||!newAmTrustedLogo_(t.logoUrl)||!Array.isArray(t.players)||t.players.length!==4)throw Error('Missing unique team, verified logo or roster');
-    teamKeys[tk]=1;
+    var tk=key(t.team),logo=existingLogos[tk];
+    if(!tk||teamKeys[tk]||(!logo&&!newAmTrustedLogo_(t.logoUrl))||!Array.isArray(t.players)||t.players.length!==4)throw Error('Missing unique team, verified logo or roster');
+    teamKeys[tk]=1;if(!logo)newTeams++;
     t.players.forEach(function(p){
-      var k=key(p.player),id=String(p.playerId||'');
-      if(!k||!/^[0-9]+$/.test(id)||keys[k]||ids[id]||prior[k]||p.classification!=='AM'||p.qualificationVerified!==true||p.activeRosterVerified!==true||p.seasonHistoryComplete!==true||p.priorAppearances!==0)
-        throw Error('Mixed/returning, duplicate or unverified player: '+p.player);
+      var k=key(p.player),id=String(p.playerId||''),old=prior[k];
+      if(!k||!/^[0-9]+$/.test(id)||keys[k]||ids[id]||p.classification!=='AM'||p.qualificationVerified!==true||p.activeRosterVerified!==true||p.seasonHistoryComplete!==true||![0,1].includes(p.priorAppearances))
+        throw Error('Duplicate or unverified player: '+p.player);
       keys[k]=true;ids[id]=true;
+      if(p.priorAppearances===0){if(old)throw Error('Unverified returning identity: '+p.player);fresh++;return;}
+      if(!old||!['avg','helper','role','map'].every(function(x){return old[x].length===1;}))
+        throw Error('Missing or duplicate returning player rows: '+p.player);
+      var ar=old.avg[0],h=old.helper[0],rr=old.role[0],mr=old.map[0],head=ar-1;
+      while(head>1&&v(a,head,2)&&v(a,head,3)!=='Avg')head--;
+      if(!logo||v(a,head,3)!=='Avg'||!isLogo(a,head,2,logo)||key(v(l,h,11))!==tk||key(v(m,mr,11))!==tk)
+        throw Error('Transferred returning player requires historical formula migration: '+p.player);
+      if(String(v(l,rr,24)).toUpperCase()!=='AM'||!f(a,ar,3)||!f(l,h,12)||!f(l,h,13)||String(v(a,ar,2))!==p.player)
+        throw Error('Returning player classification, spelling or formulas not verified: '+p.player);
+      returning[k]=true;
     });
   });
   var placeholders=['Huntsmen','OMiT Brooklyn','Gentle Pink','Gentle Green'].map(function(team){
@@ -68,15 +81,12 @@ function newAmStructurePlan_(g,teams) {
       throw Error('Unrecognized scoring summary block');
     return {oldLogo:oldLogo,b:b,summary:summary};
   });
-  // New teams must not collide with any existing Season Setup name.
-  for(n=29;n<=60;n++)if(teamKeys[key(v(z,n,1))])throw Error('Existing team logo: mixed roster not supported');
-  var logoStart=slot(z,45,60,1,4,4);
-  var avStart=slot(a,129,220,1,85,32);
-  var liStart=slot(l,66,165,11,19,16), roleStart=slot(l,66,165,21,24,16);
-  // Matchup Center has 80 grid rows today; append one or more grid rows as needed.
-  var mapStart=slot(m,66,199,10,11,16);
-  if(mapStart+15>m.rows)req.push({appendDimension:{sheetId:m.id,dimension:'ROWS',length:mapStart+15-m.rows}});
-  if(a.rows<avStart+31||l.rows<Math.max(liStart,roleStart)+15||z.rows<logoStart+3)throw Error('Grid too small');
+  var logoStart=newTeams?slot(z,45,60,1,4,newTeams):0;
+  var avStart=fresh?slot(a,129,220,1,85,32):0;
+  var liStart=fresh?slot(l,66,165,11,19,fresh):0, roleStart=fresh?slot(l,66,165,21,24,fresh):0;
+  var mapStart=fresh?slot(m,66,199,10,11,fresh):0;
+  if(fresh&&mapStart+fresh-1>m.rows)req.push({appendDimension:{sheetId:m.id,dimension:'ROWS',length:mapStart+fresh-1-m.rows}});
+  if((fresh&&(a.rows<avStart+31||l.rows<Math.max(liStart,roleStart)+fresh-1))||(newTeams&&z.rows<logoStart+newTeams-1))throw Error('Grid too small');
   var templateAvg=123,templateLabel=121,templateList=62;
   function avgRefs(form,row,label){
     if(!form||!form.startsWith('='))throw Error('Missing average template formula');
@@ -88,13 +98,15 @@ function newAmStructurePlan_(g,teams) {
   }
   // Helper columns must still be covered by the existing sorted array.
   if(!/K2:S165/.test(String(f(l,2,2)))||! /M2:M165/.test(String(f(l,2,2))))throw Error('List2.0 ranking array range changed');
+  var nextLogo=logoStart,nextPlayer=0;
   teams.forEach(function(t,i){
-    var old=placeholders[i],lr=logoStart+i,label=avStart+8*i,header=label+1;
-    cell(z,lr,1,t.team,false);cell(z,lr,2,'=IMAGE("'+t.logoUrl+'")',true);
+    var old=placeholders[i],lr=existingLogos[key(t.team)]||nextLogo++,label=avStart+8*i,header=label+1;
+    if(!existingLogos[key(t.team)]){cell(z,lr,1,t.team,false);cell(z,lr,2,'=IMAGE("'+t.logoUrl+'")',true);}
+    var hasNew=t.players.some(function(p){return !returning[key(p.player)];});
     var format={copyPaste:{source:{sheetId:a.id,startRowIndex:120,endRowIndex:128,startColumnIndex:0,endColumnIndex:85},destination:{sheetId:a.id,startRowIndex:label-1,endRowIndex:label+7,startColumnIndex:0,endColumnIndex:85},pasteType:'PASTE_FORMAT',pasteOrientation:'NORMAL'}};
-    req.push(format);
+    if(hasNew){req.push(format);
     cell(a,header,2,logoFormula(lr),true);
-    ['Avg','S1','S2','S3','S4+','Win','Loss','Online','Lan','CR'].forEach(function(x,j){cell(a,header,j+3,x,false);});
+    ['Avg','S1','S2','S3','S4+','Win','Loss','Online','Lan','CR'].forEach(function(x,j){cell(a,header,j+3,x,false);});}
     ['HP','SnD','HJ'].forEach(function(mode){
       var sec=old.b.sections[mode],logos=0;
       for(var c=1;c<=s.cols;c++)if(isLogo(s,sec.header-1,c,old.oldLogo)){cell(s,sec.header-1,c,logoFormula(lr),true);logos++;}
@@ -102,9 +114,12 @@ function newAmStructurePlan_(g,teams) {
       sec.players.forEach(function(p,j){cell(s,p.row,2,t.players[j].player,false);});
     });
     cell(s,old.summary[0][0]-1,old.summary[0][1],logoFormula(lr),true);
+    var nextRow=header+1;
     t.players.forEach(function(p,j){
-      var ar=header+1+j,n=i*4+j,h=liStart+n,role=roleStart+n,summary=old.summary[j];
+      var summary=old.summary[j];
       cell(s,summary[0],summary[1],p.player,false);
+      if(returning[key(p.player)])return;
+      var ar=nextRow++,n=nextPlayer++,h=liStart+n,role=roleStart+n;
       cell(a,ar,2,p.player,false);
       for(var c=3;c<=11;c++){
         // H/I are initially empty series lists; AverageFill appends outcomes.
@@ -124,11 +139,11 @@ function newAmStructurePlan_(g,teams) {
 }
 function newAmStagingStructure_(apply) {
   var ss=newAmStagingWorkbook_(),report=previewNewAmQualification();
-  if(report.period!=='min1.2'||!report.candidates||report.candidates.length!==16)throw Error('Four entirely new verified Minor I rosters required');
+  if(report.period!=='min1.2'||!report.roster||report.roster.length!==16)throw Error('Four complete verified Minor I rosters required');
   var period=seasonPeriods_().filter(function(p){return p.id==='min1.2';})[0];
   if(!period||Utilities.formatDate(new Date(),PERIOD_TZ,'yyyy-MM-dd')>=period.start)throw Error('Cannot replace played/current event placeholders');
   var manifest=JSON.parse(PropertiesService.getScriptProperties().getProperty('NEW_AM_REVIEWED_QUALIFICATION'));
-  var teams=manifest.teams.map(function(t){return {team:t.team,logoUrl:t.logoUrl,players:report.candidates.filter(function(p){return p.team===t.team;})};});
+  var teams=manifest.teams.map(function(t){return {team:t.team,logoUrl:t.logoUrl,players:report.roster.filter(function(p){return p.team===t.team;})};});
   var score=ss.getSheetByName('min1.2'),lay=statsLayout_(score);
   var points=Array.from({length:STATS_BLOCKS_MAX},function(_,i){return statsPts_(i,lay);}).concat(statsGfPts_(lay));
   var grids={score:newAmStructureGrid_(score,420,160),avg:newAmStructureGrid_(ss.getSheetByName('average2.0'),220,85),
@@ -139,8 +154,8 @@ function newAmStagingStructure_(apply) {
     if(PropertiesService.getScriptProperties().getProperty('NEW_AM_STAGING_STRUCTURE_ENABLED')!=='true')throw Error('Staging structure writes disabled');
     Sheets.Spreadsheets.batchUpdate({requests:plan.requests},ss.getId());
     SpreadsheetApp.flush();
-    var failures=report.candidates.map(function(e){return {player:e.player,error:newAmLayoutProof_({ss:ss},e)};}).filter(function(x){return x.error;});
-    return {status:failures.length?'STAGING_READBACK_FAILED':'STAGING_LAYOUT_INSTALLED',failures:failures,players:report.candidates.length};
+    var failures=report.roster.map(function(e){return {player:e.player,error:newAmLayoutProof_({ss:ss},e)};}).filter(function(x){return x.error;});
+    return {status:failures.length?'STAGING_READBACK_FAILED':'STAGING_LAYOUT_INSTALLED',failures:failures,players:report.roster.length};
   }
   return {status:plan.status,requests:plan.requests.length,teams:plan.teams};
 }

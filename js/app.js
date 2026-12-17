@@ -2591,10 +2591,8 @@
     h += waiverCard();
     h += waiverStrip();
     const newAms = D?.newAm?.length ? D.newAm : (MV.view?.newAm || []);
-    if (newAms.length) h += `<h3 class="pm">New AM waivers</h3><ul class="mvclaims">${newAms.map(x => {
-      const deadline = Date.parse(x.deadline), open = x.phase === "claim" && Number.isFinite(deadline) && deadline > Date.now();
-      return `<li><span><b>${playerLabel(x.name)}</b> · ${open ? "Claims close " + esc(etFull(x.deadline)) + ' · <b data-cd="' + esc(x.deadline) + '">' + esc(cdText(x.deadline)) + '</b>' : x.phase === "due" || x.phase === "claim" ? "Processing · claims closed" : esc(x.reason || "Locked pending waiver window")}</span></li>`;
-    }).join("")}</ul>`;
+    if (newAms.length) h += `<h3 class="pm">New AM waivers</h3><ul class="mvclaims">${newAms.map(x =>
+      `<li><span><b>${playerLabel(x.name)}</b> · ${newAmCountdown(x)}</span></li>`).join("")}</ul>`;
 
     if (!C.lineupUrl) return h + `<p class="empty">Moves aren't switched on yet.</p>${movesFeed()}</section>`;
     h += `${ownerBar("moves")}`;
@@ -3013,6 +3011,20 @@
   }
   const cdText = iso => { const s = Math.max(0, Math.floor((Date.parse(iso) - Date.now()) / 1000)), d = Math.floor(s / 86400), pad = n => String(n).padStart(2, "0");
     return `${d ? d + "d " : ""}${pad(Math.floor(s % 86400 / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; };
+  function newAmCountdown(x) {
+    const deadline = Date.parse(x.deadline);
+    if (x.phase === "claim" && Number.isFinite(deadline) && deadline > Date.now())
+      return '<span data-am-deadline="' + esc(x.deadline) + '">Claims close ' + esc(etFull(x.deadline)) + ' · <b data-cd="' + esc(x.deadline) + '">' + esc(cdText(x.deadline)) + '</b></span>';
+    return x.phase === "due" || x.phase === "claim" ? "Processing · claims closed" : esc(x.reason || "Locked pending waiver window");
+  }
+  function updateNewAmCountdowns() {
+    document.querySelectorAll("[data-am-deadline]").forEach(x => {
+      if (Date.parse(x.dataset.amDeadline) <= Date.now()) {
+        x.textContent = "Processing · claims closed";
+        x.removeAttribute("data-am-deadline");
+      }
+    });
+  }
   // Red-dot reminders spelled out on Home: a lock within 48 hours you haven't checked, or a claim still missing its drop.
   function homeAlerts() {
     const keys = dotKeys(), at = curLockAt(); let h = "";
@@ -3247,6 +3259,7 @@
     }
     el.innerHTML = h; el.hidden = !h;
     cta();
+    updateNewAmCountdowns();
     document.querySelectorAll("[data-cd]").forEach(x => { x.textContent = cdText(x.dataset.cd); });
   }
   function paint(d) {

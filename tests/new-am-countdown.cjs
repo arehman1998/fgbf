@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'), vm=require('node:vm'), fs=require('node:fs');
+const app=fs.readFileSync('js/app.js','utf8');
+let now=Date.parse('2027-01-06T18:00:00Z');
+const end='2027-01-08T18:00:00Z', el={dataset:{amDeadline:end},textContent:'',removeAttribute(k){assert.equal(k,'data-am-deadline');delete this.dataset.amDeadline;}};
+const c=vm.createContext({Date:class extends Date{static now(){return now;}},esc:String,etFull:String,document:{querySelectorAll:()=>el.dataset.amDeadline?[el]:[]}});
+vm.runInContext(app.slice(app.indexOf('  const cdText ='),app.indexOf('  // Red-dot reminders')),c);
+assert.match(c.newAmCountdown({phase:'claim',deadline:end}),/2d 00:00:00/);
+now+=47*3600000;assert.match(c.newAmCountdown({phase:'claim',deadline:end}),/01:00:00/);
+c.updateNewAmCountdowns();assert.equal(el.textContent,'');
+now=Date.parse(end);c.updateNewAmCountdowns();assert.equal(el.textContent,'Processing · claims closed');
+assert.equal(c.newAmCountdown({phase:'claim',deadline:end}),'Processing · claims closed');
+assert.equal(c.newAmCountdown({phase:'due',deadline:end}),'Processing · claims closed');
+assert.equal(c.newAmCountdown({phase:'locked',reason:'Next regular waiver window'}),'Next regular waiver window');
+assert.equal(c.newAmCountdown({phase:'claim',deadline:'invalid'}),'Processing · claims closed');
+console.log('PASS shared desktop/PWA countdown 48h, one hour, instant expiry, invalid deadline and deferred state');
