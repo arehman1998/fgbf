@@ -1302,8 +1302,17 @@ a.event-game:hover{border-color:var(--event-accent)}
 .event-no-results{color:var(--mute)}
 .event-no-results{margin:0;padding:14px;font-size:.875rem}
 .event-series{padding:8px 0;border-bottom:1px solid var(--line)}
-.event-series summary{cursor:pointer;min-height:34px}
-.event-series summary b{float:right}
+.event-series summary{cursor:pointer;min-height:36px;display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:6px;list-style:none}
+.event-series summary::-webkit-details-marker{display:none}
+.event-series summary::before{content:"";width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:7px solid currentColor}
+.event-series[open]>summary::before{transform:rotate(90deg)}
+.event-series-label{min-width:0;overflow-wrap:anywhere}
+.event-series summary b,.event-official-line b{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.event-opponent{font-size:inherit;font-weight:inherit;max-width:100%}
+.event-opponent>.pro{width:24px;height:24px;border-radius:6px;padding:2px;font-size:8px;flex:none}
+.event-opponent>span:last-child{min-width:0;overflow-wrap:anywhere}
+.event-map-name{display:block;margin-top:2px;color:var(--mute);font-size:.78em;line-height:1.2;overflow-wrap:anywhere}
+.event-official-line{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
 .event-back{padding-inline:0}
 .event-player-detail h2{margin-block:8px 16px}
 
