@@ -379,3 +379,65 @@ retest that fixture from a clean copy with the corrected planner.
 Fresh copies require external-image permission again; the disposable
 copy's IMAGE formula still reports that permission error. No live
 notifications, installed PWA or production automation were exercised.
+
+### Pre-event intake routing and historical IDs — Dec 17
+
+All four remaining historical IDs are now independently verified from the
+actual Breaking Point profile links/redirects: [Tkay 705](https://breakingpoint.gg/players/705/Tkay),
+[KB 174](https://breakingpoint.gg/players/174/KB),
+[Ruper 176](https://breakingpoint.gg/players/176/Ruper), and
+[Nate 394](https://breakingpoint.gg/players/394/Nate). The fixture now contains
+all 16 real IDs; the match-state regression still uses simulated payloads.
+The visible Huntsmen roster page confirms numeric player links, an H1 team
+name, the Last 5 Matches boundary, and a wsrv.nl encoded direct BP logo.
+The official Minor I schedule URL selects heading PRO-AM MINOR BRACKET
+(Jan 8–10), with unresolved qualifying teams. No January qualification
+outcome was inferred.
+
+The existing Discord scheduler now selects a configured eligible upcoming
+Pro-Am period up to 21 days before its start (and through its event dates),
+instead of waiting until the Minor I period begins. With both live intake
+switches disabled by default, its new path requires 12 current official CDL
+regular-season pro standings teams, four additional named participants from
+the exact BP event, all four AM names in the selected official CDL bracket,
+and exactly four stable BP numeric player links in each active roster.
+It parses only the team header roster, not alumni or statistics. Direct
+logo URLs are allowlisted; missing/ambiguous source records block intake.
+A reviewed manifest remains an independent fallback; FACEIT is optional.
+The automatic path does not certify raw HTML from Apps Script yet; captured
+visible Huntsmen markup and synthetic official schedule/standings fixtures
+test parsing. The Jan 5–6 qualifiers must actually take place first.
+
+The structural planner accepts approved Season Setup event routes with four
+explicitly identified unused AM placeholders rather than a fixed min1.2
+sheet. Later transfer plans preserve formula/value history for all prior
+Final period labels; the existing native cutPaste readback gate is retained.
+NEW_AM_EVENT_ROUTES can map future eligible Season Setup tab IDs to objects
+containing eventId, cdlUrl (official selected schedule URL), heading (exact
+event bracket heading), and placeholders (four existing blank AM blocks).
+Minor I is preconfigured. Future unknown bracket templates, full sheet
+capacity, and event formats other than 12 pro + four AM fail closed; don't
+guess routes or resize formula domains automatically. This is extensible
+routing, not proof that every future template is compatible. The scheduler
+installs only before play and only if NEW_AM_STRUCTURE_ENABLED=true in
+addition to NEW_AM_DISCOVERY_ENABLED=true; all 16 layouts must pass before
+any first-appearance ledger writes. It uses the existing user/script locks,
+a workbook/period structural reconciliation guard, and no new triggers.
+Kickoff history must contain all 34 completed series; earlier unresolved
+named fixtures cause history verification to stop. Nothing is enabled in
+production.
+
+Targeted local tests: new-am-intake (new source/routing guards, captured live
+Huntsmen markup), new-am-structure (later-event two-period transfer plan),
+new-am-qualification, new-am-integration, new-am-staging. All pass. A native
+copy must still verify full multi-period transfers, actual score/formula
+parity, automatic HTML responses, and real Apps Script scheduler invocation.
+The isolated browser test was attempted but the execution image has a
+Chromium wrapper with no browser binary; no deployed branch preview or
+installed test mobile PWA exists. Real isolated Discord and OneSignal
+delivery still needs a separate channel webhook, staging app / test device
+subscription, preview site, and copied Apps Script project. Do not use the
+league webhook/app or deploy production to satisfy the test.
+
+No merge, deploy, production sheet edit, notification, new trigger or switch
+change was performed.
