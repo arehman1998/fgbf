@@ -66,7 +66,7 @@ assert.match(html,/href="#event" data-grp="home"/);
 assert.match(html,/id="league" href="#matchup"/);
 assert.equal(manifest.start_url,"./#matchup");
 // Verify route dispatch for new / legacy PWA launches and live/archived Event links.
-const routeCode=app.slice(app.indexOf('    const hash = location.hash.slice(1);'),app.indexOf('    if (TR.view) reconcileVotes',app.indexOf("  function route()")));
+const routeCode=app.slice(app.indexOf('    const hash = location.hash.slice(1);',app.indexOf('  function route()')),app.indexOf('    if (TR.view) reconcileVotes',app.indexOf("  function route()")));
 for(const [hash,wantK,wantTab] of [["","matchup","team"],["#home","matchup","team"],["#matchup","matchup","team"],["#event","event","home"],["#event/kickoff","event/kickoff","home"],["#event-player/kickoff/Alpha","event-player/kickoff/Alpha","home"],["#stats","stats","stats"]]){
   const output=vm.runInNewContext(routeCode+"\n[k,tab]",{location:{hash}});
   assert.equal(output[0],wantK); assert.equal(output[1],wantTab);
