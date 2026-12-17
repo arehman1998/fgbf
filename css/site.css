@@ -1622,6 +1622,8 @@ body.xmas[data-view="team"]::before,body.xmas[data-view="team"]::after{opacity:.
 .pd-period select{max-width:100%;min-width:0;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:9px 12px;font:inherit}
 .pd-score{border:1px solid var(--line);border-left:3px solid var(--match-accent,var(--accent));padding:12px 14px}
 .pd-score b{font-size:clamp(32px,6vw,44px)}
+.pd-score b>.point-value{font:inherit}
+.event-player-detail .pd-header h2{margin:0 0 3px}
 .pd-week-grid,.pd-season-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 14px}
 .pd-season-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 .pd-metric{display:flex;flex-direction:column;justify-content:space-between;gap:5px;padding:10px;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
