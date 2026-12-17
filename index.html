@@ -19,7 +19,7 @@
 <script defer src="js/adapter.js?v=202612161334"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=202612161955">
+<link rel="stylesheet" href="css/site.css?v=202612162015">
 <style>
 #view .league-review{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#261e16;color:#fff3dc;border:1px solid #ffb655;border-left:5px solid #ffb655;border-radius:12px;padding:14px 16px;margin:0 0 14px;font:500 14px/1.45 system-ui;text-decoration:none;overflow-wrap:anywhere}
 .league-review span{min-width:0}
@@ -33,7 +33,7 @@
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <div class="brand"><h1><a id="league" href="#matchup" aria-label="FGBF 2027 home">FGBF 2027</a></h1><span id="updated" role="button" tabindex="0" title="Tap to refresh">Loading…</span></div>
+  <div class="brand"><h1><a id="league" href="#matchup" aria-label="FGBF 2027 home">FGBF 2027</a></h1><span id="updated" role="button" tabindex="0" title="Tap to refresh">Loading…</span><a id="owner-account-link" href="#signin">Sign in</a></div>
   <div class="periodbar"><span id="period"></span><span id="pstatus"></span></div>
   <div id="lock" class="lockbar" aria-live="off" hidden></div>
   <div class="topbtns"><a id="bell" class="bellbtn" href="#alerts" aria-label="Alerts"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2 2 0 0 0 4 0"/></svg></a><a id="cta" class="waiver" href="#moves">Waiver Claims &amp; Pickups</a><a id="wvlink" class="wvchip" data-waiver href="#moves" hidden>Waivers</a><a id="discord" class="dcbtn" href="#" target="_blank" rel="noopener" hidden aria-label="League Discord (opens Discord)"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.8 15.8 0 0 0-5.8 0l-.5-1a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7zM8.7 14.7c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1zm6.6 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1z"/></svg><span>Discord</span></a></div>
@@ -69,8 +69,8 @@
 <script defer src="js/feedmap.js?v=202612161842"></script>
 <script defer src="js/flags.js?v=202612160215"></script>
 <script defer src="js/cdl-events.js?v=202612161334"></script>
-<script defer src="js/push.js?v=202612161955"></script>
-<script defer src="js/app.js?v=202612161955"></script>
+<script defer src="js/push.js?v=202612162015"></script>
+<script defer src="js/app.js?v=202612162015"></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>

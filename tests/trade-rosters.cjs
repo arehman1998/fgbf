@@ -16,7 +16,7 @@ const c = {Sheets:{Spreadsheets:{Values:{batchGet(){reads++;return {valueRanges:
   PropertiesService:{getScriptProperties:()=>({getProperty:()=>''})}};
 for (const file of ['Moves','Trades']) vm.runInNewContext(fs.readFileSync('feed/'+file+'.gs','utf8'),c);
 const windowState = {open:true,canAccept:true};
-Object.assign(c,{checkPin_:()=>null,tradeWindow_:()=>windowState,elimFast_:()=>({}),snapPut_:()=>{},
+Object.assign(c,{checkOwnerCredential_:()=>null,tradeWindow_:()=>windowState,elimFast_:()=>({}),snapPut_:()=>{},
   snapGet_:()=>cached?{rows:[],window:windowState,elim:{}}:null});
 for (const team of ['ar','huq']) {
   const before = reads;

@@ -1927,7 +1927,7 @@
       if (!res.ok) throw Error("Service unavailable");
       const r = await res.json();
       if (r.ok === false) {
-        if (!loading && /PIN|Unknown team|set up/i.test(r.error || "")) {
+        if (owner && !loading && /PIN|Unknown team|set up|Session expired/i.test(r.error || "")) {
           owner.until = 0;
           expireOwner();
         }
@@ -1935,7 +1935,7 @@
       }
       if (r.ok !== true) throw Error("Missing acknowledgement");
       if (loading) {
-        if (body.action === "owner_auth" ? !(r.verified === true || r.lineup) : !(body.action === "load" ? r.lineup : r.view)) throw Error("Missing view");
+        if (body.action.startsWith("owner_session_") ? r.verified !== true : body.action === "owner_auth" ? !(r.verified === true || r.lineup) : !(body.action === "load" ? r.lineup : r.view)) throw Error("Missing view");
       } else {
         const valid = body.action === "save" ? r.saved === true && r.lineup :
           body.action === "trade_veto" ? r.vote?.id === body.id && r.vote?.vetoes > 0 :
@@ -1952,11 +1952,11 @@
     if (LU.busy || !owner?.ready) return;
     LU.busy = true; LU.msg = "Saving…"; LU.err = false; route();
     try {
-      const r = await ownerPost({ ...body, team: LU.team, pin: owner.pin }, false);
+      const r = await ownerPost({ ...body, team: LU.team, session: owner.token }, false);
       if (r.lineup) { LU.dirty=false; LU.data = r; LU.picks = r.lineup.defaults.map((x, i) => r.lineup.changes[i] || x); }
       else if (r.lock && LU.data) LU.data.lock = r.lock;
       LU.err = !r.ok; LU.msg = r.ok ? (r.saved ? r.msg : "") : r.error || "Couldn't reach the lineup service.";
-      if (!r.ok && /PIN|Unknown team|set up/.test(r.error || "")) LU.data = null;
+      if (!r.ok && /PIN|Unknown team|set up|Session expired/.test(r.error || "")) LU.data = null;
     } catch (e) { LU.err = true; LU.msg = unknownWrite; }
     LU.busy = false; route();
   }
@@ -2140,7 +2140,7 @@
     TR.sendingVeto = body.action === "trade_veto" ? body.id : null;
     TR.busy = true; TR.msg = "Sending…"; TR.err = false; route();
     try {
-      const r = await ownerPost({ ...body, team: TR.team, pin: owner.pin }, false);
+      const r = await ownerPost({ ...body, team: TR.team, session: owner.token }, false);
       if (r.ok && r.vote && TR.sendingVeto === r.vote.id) {
         applyVoteTotals([r.vote]);
         const mine = TR.view?.reviews?.find(x=>x.id===r.vote.id);
@@ -2204,11 +2204,22 @@
   // One tab-local owner session. The server still authenticates every read and write.
   const ownerTabs = { lineup: LU, trades: TR, moves: MV };
   const openActions = { lineup: "load", trades: "trade_load", moves: "moves_load" };
-  let owner = null, ownerTimer, loginError = "", selectedOwner = "", pendingPin = "";
+  let owner = null, ownerTimer, loginError = "", selectedOwner = "", pendingPin = "", rememberOwner = false;
+  const SESSION_KEY = "fgbf-owner-session-v1", GUEST_KEY = "fgbf-guest-v1";
+  let loginReturn = "", notificationPrompt = false, revoking = false;
+  function rememberedOwner() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; } }
+  function forgetSession() { try { localStorage.removeItem(SESSION_KEY); } catch {} }
+  function rememberSession(session) {
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify({team:session.team, token:session.token, until:session.until})); return true; } catch { return false; }
+  }
+  function isGuest() { try { return localStorage.getItem(GUEST_KEY) === "1"; } catch { return false; } }
+  function guestChoice(yes) { try { yes ? localStorage.setItem(GUEST_KEY,"1") : localStorage.removeItem(GUEST_KEY); } catch {} }
+  const newEntropy = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b=>b.toString(16).padStart(2,"0")).join("");
   const ownerWriting = () => Object.values(ownerTabs).some(s => s.busy && !s.reading);
   function clearOwner(reason = "") {
     clearTimeout(ownerTimer);
-    owner = null; pendingPin = ""; loginError = reason;
+    const saved = rememberedOwner(); if (!saved || !owner?.token || saved.token === owner.token) forgetSession();
+    owner = null; pendingPin = ""; loginError = reason; notificationPrompt = false;
     for (const s of Object.values(ownerTabs)) {
       Object.assign(s, {team:"", busy:false, reading:false, err:false, msg:"", loaded:0});
     }
@@ -2228,18 +2239,18 @@
     const s = ownerTabs[tab];
     if (owner && !owner.ready) return '<div class="ownerbar"><span role="status">Checking PIN…</span><button type="button" data-owner-out>Cancel</button></div>';
     if (owner) {
-      const loaded = s === LU ? LU.data : s.view;
+      const loaded = s === LU ? LU.data : s?.view;
       return `<div class="ownerbar"><strong>${tname(team(owner.team) || {name:owner.team})}</strong>
-        <button type="button" data-refresh-owner="${tab}"${s.busy ? " disabled" : ""}>${s.reading ? "Loading…" : loaded ? "Refresh" : "Load"}</button>
-        <button type="button" data-owner-out${ownerWriting() ? " disabled" : ""}>Sign out</button></div>`;
+        ${s ? `<button type="button" data-refresh-owner="${tab}"${s.busy ? " disabled" : ""}>${s.reading ? "Loading…" : loaded ? "Refresh" : "Load"}</button>` : ""}
+        <button type="button" data-owner-out${ownerWriting() || revoking ? " disabled" : ""}>${revoking ? "Signing out…" : "Sign out / switch owner"}</button></div>`;
     }
     const id = selectedOwner || myTeam();
     return `<form id="owner-login" class="luform" data-tab="${tab}" autocomplete="off">
-      <p class="fine">One PIN opens Lineup, Trades and Moves in this tab for 30 minutes.</p>
+      <p class="fine">Sign in once to access Lineups, Trades and Moves.</p>
       <label>Team<select name="team" required><option value="">Choose your team</option>${D.teams.map(t =>
         `<option value="${esc(t.id)}"${t.id === id ? " selected" : ""}>${tname(t)}</option>`).join("")}</select></label>
       <label>PIN<input name="pin" type="password" inputmode="numeric" autocomplete="off" required></label>
-      <button type="submit">Sign in</button>
+      <label class="remember-owner"><input name="remember" type="checkbox"${rememberOwner ? " checked" : ""}> Remember this device for 14 days</label><p class="fine">Only use this on your own device.</p><button type="submit">Sign in</button>${tab === "signin" ? '<button type="button" class="linkbtn" data-owner-guest>Continue as guest</button>' : ""}
       ${loginError ? `<p class="lumsg err" role="alert">${esc(loginError)}</p>` : ""}
     </form>`;
   }
@@ -2250,7 +2261,7 @@
     if (location.hash === "#" + tab) route();
     const start = performance.now(), revision = session.revision;
     try {
-      const r = initial || await ownerPost({action:openActions[tab], team:session.team, pin:session.pin}, true);
+      const r = initial || await ownerPost({action:openActions[tab], team:session.team, session:session.token}, true);
       if (owner !== session) return;
       console.info("FGBF open", tab, Math.round(performance.now()-start), "ms");
       if (!r.ok) throw Error(r.error || "Could not open this tab.");
@@ -2271,7 +2282,7 @@
       s.loaded = Date.now();
     } catch (err) {
       if (session !== owner) return;
-      const auth = /PIN|Unknown team|set up/i.test(err.message);
+      const auth = /PIN|Unknown team|set up|Session expired/i.test(err.message);
       if (auth && !ownerWriting()) {
         return clearOwner(err.message);
       }
@@ -2285,31 +2296,85 @@
       }
     }
   }
-  async function signInOwner(tab, id, pin) {
-    if (owner || !id || !pin || !ownerTabs[tab]) return;
+  async function activateOwner(session, tab, prompt) {
+    session.ready = true; selectedOwner = session.team;
+    guestChoice(false);
+    try { localStorage.setItem(MYKEY, session.team); } catch {}
+    for (const state of Object.values(ownerTabs)) state.team = session.team;
+    expireOwner();
+    notificationPrompt = prompt && !window.FGBFPush?.enrolledFor(session.team);
+    const target = tab === "signin" ? loginReturn || "matchup" : tab;
+    loginReturn = "";
+    if (location.hash === "#signin") location.hash = target;
+    for (const key of [target, ...Object.keys(ownerTabs).filter(k => k !== target)]) {
+      if (ownerTabs[key]) loadOwnerTab(key, session);
+    }
+    route();
+  }
+  async function signInOwner(tab, id, pin, remember) {
+    if (owner || !id || !pin || (tab !== "signin" && !ownerTabs[tab])) return;
     pendingPin = ""; selectedOwner = id; loginError = "";
-    owner = {team:id, pin, ready:false, revision:0, until:Date.now()+1800000};
-    const session = owner, start = performance.now();
+    owner = {team:id, ready:false, revision:0, until:0};
+    const session = owner;
     route();
     try {
-      const r = await ownerPost({action:"owner_auth", team:id, pin}, true);
-      if (owner !== session) return;
-      console.info("FGBF PIN round trip", Math.round(performance.now()-start), "ms");
+      const r = await ownerPost({action:"owner_session_login", team:id, pin, remember, entropy:newEntropy()}, true);
+      if (owner !== session) { if (r.ok && r.session) ownerPost({action:"owner_session_logout",team:id,session:r.session},true).catch(()=>{}); return; }
       if (!r.ok) return clearOwner(r.error || "Sign-in failed.");
-      session.ready = true;
-      // First successful owner sign-in supplies the matchup preference on a new device.
-      // Preserve an explicitly saved preference; never persist the PIN.
-      if (!myTeam()) { try { localStorage.setItem(MYKEY, id); } catch {} }
-      for (const state of Object.values(ownerTabs)) state.team = id;
-      expireOwner();
-      // Older deployments return the full lineup for unknown read actions.
-      for (const key of [tab, ...Object.keys(ownerTabs).filter(k => k !== tab)]) {
-        loadOwnerTab(key, session, key === "lineup" && r.lineup ? r : null);
-      }
-      route();
+      if (!/^[a-f0-9]{96}$/.test(r.session || "") || !(r.until > Date.now())) throw Error("Session unavailable");
+      session.token = r.session; session.until = r.until;
+      if (remember && !rememberSession(session)) loginError = "This browser cannot remember your session.";
+      activateOwner(session, tab, true);
     } catch {
-      if (owner === session) clearOwner("Could not verify your team. Please try again.");
+      if (owner === session) clearOwner("Could not sign in. Check your connection or ask the commissioner to update the server.");
     }
+  }
+  async function restoreOwner(saved) {
+    owner = {team:saved.team, token:saved.token, until:saved.until, ready:false, revision:0};
+    const session = owner;
+    route();
+    try {
+      const r = await ownerPost({action:"owner_session_resume", team:session.team, session:session.token}, true);
+      if (owner !== session) return;
+      if (!r.ok) { clearOwner(r.error || "Session expired. Sign in again."); location.hash = "signin"; return; }
+      session.until = r.until;
+      activateOwner(session, location.hash.slice(1) || "matchup", false);
+    } catch {
+      if (owner === session) {
+        owner = null; loginError = "Could not restore your session. Check your connection and sign in again."; location.hash = "signin"; route();
+      }
+    }
+  }
+  function firstOwnerLaunch() {
+    const saved = rememberedOwner();
+    const hash = location.hash.slice(1);
+    loginReturn = hash && hash !== "signin" && hash !== "home" ? hash : "matchup";
+    if (saved && team(saved.team) && /^[a-f0-9]{96}$/.test(saved.token) && saved.until > Date.now()) {
+      restoreOwner(saved);
+    } else {
+      forgetSession();
+      if (!isGuest() && (!hash || hash === "home" || hash === "matchup")) location.hash = "signin";
+    }
+  }
+  async function signOutOwner() {
+    if (ownerWriting() || revoking) return;
+    const session = owner;
+    if (!session?.token) { clearOwner(); return; }
+    revoking = true; route();
+    let warning = "";
+    try {
+      const r = await ownerPost({action:"owner_session_logout", team:session.team, session:session.token}, true);
+      if (!r.ok) throw Error("revocation not confirmed");
+    } catch { warning = "Signed out on this device. Server revocation could not be confirmed; remember-device access may remain valid until expiry."; }
+    finally {
+      revoking = false; guestChoice(false); selectedOwner = ""; rememberOwner = false;
+      try { localStorage.removeItem(MYKEY); } catch {}
+      clearOwner(warning); location.hash = "signin";
+    }
+  }
+  function accountView() {
+    $("#picker").innerHTML = "";
+    return `<section class="owner-account"><h2>${owner?.ready ? "Your account" : "Sign in to FGBF"}</h2>${ownerBar("signin")}${owner?.ready ? '<p><a href="#matchup">My matchup</a> · <a href="#lineup">Set lineup</a> · <a href="#alerts">Notifications</a></p><p class="fine">If sharing this device, turn off notifications in Alerts before switching owners.</p>' : ""}</section>`;
   }
   function hasDraft(s) {
     if (s === LU) return LU.dirty;
@@ -2328,17 +2393,23 @@
     if (e.target.id !== "owner-login") return;
     e.preventDefault();
     const f = new FormData(e.target);
-    signInOwner(e.target.dataset.tab, f.get("team"), f.get("pin"));
+    signInOwner(e.target.dataset.tab, f.get("team"), f.get("pin"), f.has("remember"));
   });
   document.addEventListener("input", e => {
     if (e.target.form?.id !== "owner-login") return;
     if (e.target.name === "pin") pendingPin = e.target.value;
+    if (e.target.name === "remember") rememberOwner = e.target.checked;
     if (e.target.name === "team") {
       selectedOwner = e.target.value; pendingPin = ""; e.target.form.elements.pin.value = "";
     }
   });
   document.addEventListener("click", e => {
-    if (e.target.closest?.("[data-owner-out]") && !ownerWriting()) clearOwner();
+    if (e.target.closest?.("[data-owner-out]")) signOutOwner();
+    if (e.target.closest?.("[data-owner-guest]") && !owner) {
+      guestChoice(true); forgetSession(); loginError = ""; location.hash = loginReturn || "matchup"; loginReturn = "";
+    }
+    if (e.target.closest?.("[data-alert-prompt-dismiss]")) { notificationPrompt = false; route(); }
+    if (e.target.closest?.("[data-alert-prompt-open]")) { notificationPrompt = false; location.hash = "alerts"; }
     const tab = e.target.closest?.("[data-refresh-owner]")?.dataset.refreshOwner;
     if (tab && owner?.ready) {
       expireOwner();
@@ -2429,7 +2500,7 @@
   // Only the original request may write. A lost response is never retried.
   async function submitPickup(body) {
     if (MV.busy || !owner?.ready) return;
-    const pickupSession=owner, team=MV.team, pin=owner.pin, requestId=crypto.randomUUID();
+    const pickupSession=owner, team=MV.team, session=owner.token, requestId=crypto.randomUUID();
     const started=performance.now();
     MV.busy=true; MV.err=false; MV.msg="Confirming pickup…"; route();
     let confirmed=false, finished=false, pollTimer, checking=false, resolveReceipt;
@@ -2438,7 +2509,7 @@
       const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),ms);
       try {
         const res=await fetch(C.lineupUrl,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
-          body:JSON.stringify({...data,team,pin,requestId}),signal:ctl.signal});
+          body:JSON.stringify({...data,team,session,requestId}),signal:ctl.signal});
         if (!res.ok) throw Error("Moves response unavailable");
         return await res.json();
       } finally { clearTimeout(timer); }
@@ -2513,7 +2584,7 @@
     if (body.action === "moves_add") return submitPickup(body);
     MV.busy = true; MV.msg = "Sending…"; MV.err = false; route();
     try {
-      const r = await ownerPost({ ...body, team: MV.team, pin: owner.pin }, false);
+      const r = await ownerPost({ ...body, team: MV.team, session: owner.token }, false);
       if (r.ok && !r.view) { MV.err = true; MV.msg = "Moves aren't available yet. Try again later."; }
       else {
         if (r.view) MV.view = r.view;
@@ -2550,7 +2621,7 @@
 
   // Home: a landing page for any owner. "My team" is remembered on this device only (localStorage).
   const MYKEY = "fgbf-myteam";
-  const myTeam = () => { try { const id = localStorage.getItem(MYKEY); return id && team(id) ? id : ""; } catch (e) { return ""; } };
+  const myTeam = () => { if (owner?.ready) return owner.team; try { const id = localStorage.getItem(MYKEY); return id && team(id) ? id : ""; } catch (e) { return ""; } };
   document.addEventListener("click", e => { const b = e.target.closest("[data-myteam]"); if (!b) return;
     try { b.dataset.myteam ? localStorage.setItem(MYKEY, b.dataset.myteam) : localStorage.removeItem(MYKEY); } catch (x) {} route(); });
   const eventArchives = new Map();
@@ -2960,24 +3031,26 @@
     const hash = location.hash.slice(1);
     // Older installs launch #home. Keep that route as an alias for the new home.
     const k = !hash || hash === "home" ? "matchup" : hash;
-    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "home" : k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "myteam", "alerts", "league", "power", "odds", "allplay", "recap", "history", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "home" : k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "signin", "myteam", "alerts", "league", "power", "odds", "allplay", "recap", "history", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     if (TR.view) reconcileVotes(TR.view.reviews);
     applyVoteTotals(D.trades);
     checkVoteTotals();
     document.body.dataset.view = tab;
     navRender(tab, k);
+    const accountLink = $("#owner-account-link"); if (accountLink) accountLink.textContent = owner?.ready ? "Account" : "Sign in";
     sideView();
     bellRender();
-    $("#view").innerHTML = tab === "home" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "myteam" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    $("#view").innerHTML = tab === "home" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "myteam" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
     const pushSettings = document.querySelector("#push-settings");
     if (pushSettings && window.FGBFPush) window.FGBFPush.mount(pushSettings, () => owner, C.lineupUrl);
-    const pinInput = document.querySelector("#owner-login input");
+    const pinInput = document.querySelector("#owner-login input[name=pin]");
     if (pinInput && pendingPin) pinInput.value = pendingPin;
     if ((tab === "lineup" && LU.busy) || (tab === "trades" && TR.busy) || (tab === "moves" && MV.busy)) {
       document.querySelectorAll("#view form input, #view form select, #view form button").forEach(el => { el.disabled = true; });
     }
     if (tab === "schedule") $("#view").insertAdjacentHTML("afterbegin", cdlRail());
-    $("#view").insertAdjacentHTML("afterbegin", reviewBanner(tab));
+    if (tab !== "signin") $("#view").insertAdjacentHTML("afterbegin", reviewBanner(tab));
+    if (notificationPrompt && owner?.ready && tab !== "alerts") $("#view").insertAdjacentHTML("afterbegin", `<div class="owner-notice"><span>Turn on important league alerts for this device.</span><button type="button" data-alert-prompt-open>Set up alerts</button><button type="button" data-alert-prompt-dismiss>Not now</button></div>`);
     if (!HIST) loadHistory(); else fillTitles();
   }
 
@@ -3122,7 +3195,7 @@
     }
     const y = window.scrollY, prior = D?.period?.id===d.period.id ? scoreNodes() : new Map();
     paint(d);
-    if (!started) { started = true; window.addEventListener("hashchange", route); }
+    if (!started) { started = true; window.addEventListener("hashchange", route); firstOwnerLaunch(); }
     route(); window.scrollTo(0, y);
     if(prior.size && d.live) scoreNodes().forEach(({el,value},key)=>{
       const old=prior.get(key)?.value;
@@ -3219,6 +3292,7 @@
     // Back from the Home Screen / another app: check right away (iOS often resumes the page instead of reloading it).
     // Another tab can request a public refresh without sharing private data.
     window.addEventListener("storage", e => {
+      if (e.key === SESSION_KEY && owner?.ready && (!e.newValue || rememberedOwner()?.token !== owner.token)) { owner.until = 0; expireOwner(); }
       if (e.key === "fgbf-change" && !document.hidden) { pull(true, true); checkVoteTotals(); }
     });
     const wake = () => { if (!document.hidden && Date.now() - last > 5e3) pull(true); };
