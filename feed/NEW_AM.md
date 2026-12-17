@@ -177,3 +177,40 @@ runs on the existing Discord scheduler at most once per six hours (three
 public requests, no FACEIT key or new trigger). It logs review leads only;
 keep disabled until real responses have been tested in staging. BP target
 bracket and history are cross-checked separately in the reviewed preview.
+
+## Historical evidence and isolated staging continuation (Dec 17)
+
+The four actual Kickoff box scores confirm the 16 fantasy AM display names:
+Huntsmen (match 358237), Gentle Pink (358239), OMiT Brooklyn (358250),
+Gentle Green (358243). BP calls FGBF's Prodahh "Prodah"; the AM identity
+comparison now normalizes that alias without changing the scoring engine.
+Source match pages: https://breakingpoint.gg/match/358237,
+https://breakingpoint.gg/match/358239, https://breakingpoint.gg/match/358250,
+https://breakingpoint.gg/match/358243. Public player pages independently
+establish eleven player IDs; the other five are intentionally unresolved in
+the fixture, not fabricated. The new `previewNewAmKickoffIdentities`
+reads actual completed match states to resolve all 16 IDs and cross-check
+every played map against the expected roster and known IDs. Its historical
+subset is explicitly NOT complete fantasy-season history. Local unit tests
+exercise the parser with simulated match responses (real match IDs and eleven
+real player IDs). The actual remote response is still a staging gate.
+
+`previewNewAmStagingLayout` runs read-only, requires SHEET_ID to match
+NEW_AM_STAGING_SHEET_ID, refuses the known production workbook ID, and reports
+every candidate's structural proof failure. It does not create a ledger or
+modify any workbook. Run it only in a copied script with no real notifications.
+
+Read-only sheet review reconfirmed min1.2 HP/SnD/HJ rows 356–375 already contain
+Gentle Green, the scoring formulas depend on mode-specific count rows, and the
+average2.0 week columns directly reference event-specific scoring coordinates.
+List2.0 K:S refers to average2.0, while independent U:X holds Pro/AM roles.
+These are real dependencies, not interchangeable rows. No automatic structural
+writer or formula migration was certified; copying the existing formulas
+blindly risks wrong-player references and altering fantasy points. Do not add
+new players to the live workbook until the copied-workbook installer and score
+parity checks are complete. No live Sheet edits, notifications or deployments.
+
+Tests run locally for new-AM waiver, integration, FACEIT, qualification,
+historical staging, push, dashboard, matchup and stats-period suites. The
+opponent-logo test cannot be reproduced from the partial local source snapshot
+because bundled logo assets were not materialized; no logo code was modified.
