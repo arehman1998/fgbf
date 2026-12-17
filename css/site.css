@@ -1311,6 +1311,7 @@ a.event-game:hover{border-color:var(--event-accent)}
 .event-opponent{font-size:inherit;font-weight:inherit;max-width:100%}
 .event-opponent>.pro{width:24px;height:24px;border-radius:6px;padding:2px;font-size:8px;flex:none}
 .event-opponent>span:last-child{min-width:0;overflow-wrap:anywhere}
+.event-map-name{display:block;margin-top:2px;color:var(--mute);font-size:.78em;line-height:1.2;overflow-wrap:anywhere}
 .event-official-line{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
 .event-back{padding-inline:0}
 .event-player-detail h2{margin-block:8px 16px}
