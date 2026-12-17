@@ -9,6 +9,13 @@ function newAmTrustedLogo_(url) {
   return typeof url==='string' && url.length<=1000 &&
     /^https:\/\/(?:dfpiiufxcciujugzjvgx\.supabase\.co\/storage\/v1\/object\/public\/teams\/|images\.blz-contentstack\.com\/v3\/assets\/)[A-Za-z0-9_./%()@?&=+~-]+$/i.test(url);
 }
+// A qualified range such as average2.0!$M123:$CG123 carries
+// the sheet qualifier only on its first endpoint. Translate both endpoints.
+function newAmAvgSheetRefs_(form,oldRow,oldLabel,row,label) {
+  function ref(c,n){return c+(Number(n)===oldRow?row:Number(n)===oldLabel?label:n);}
+  return form.replace(/(average2\.0!)(\$?[A-Z]{1,3}\$?)(\d+)(?::(\$?[A-Z]{1,3}\$?)(\d+))?(?!\d)/g,
+    function(_,sheet,c,n,c2,n2){return sheet+ref(c,n)+(c2?':'+ref(c2,n2):'');});
+}
 function newAmStructureGrid_(sh,rows,cols) {
   var nr=Math.min(rows,sh.getMaxRows()),nc=Math.min(cols,sh.getMaxColumns()),r=sh.getRange(1,1,nr,nc);
   return {id:sh.getSheetId(),rows:sh.getMaxRows(),cols:sh.getMaxColumns(),v:r.getValues(),f:r.getFormulas()};
@@ -109,7 +116,7 @@ function newAmStructurePlan_(g,teams) {
   }
   function listRefs(form,row,label){
     if(!form||!form.startsWith('='))throw Error('Missing List2.0 template formula');
-    return form.replace(/(average2\.0!\$?[A-Z]{1,3}\$?)(123|121)(?!\d)/g,function(_,c,r){return c+(r==='123'?row:label);});
+    return newAmAvgSheetRefs_(form,123,121,row,label);
   }
   // Helper columns must still be covered by the existing sorted array.
   if(!/K2:S165/.test(String(f(l,2,2)))||! /M2:M165/.test(String(f(l,2,2))))throw Error('List2.0 ranking array range changed');
@@ -136,7 +143,7 @@ function newAmStructurePlan_(g,teams) {
       var tr=transfers[key(p.player)];
       if(tr){
         var tl=nextAvg,th=tl+1,ta=tl+2;nextAvg+=4;
-        historyChecks.push({player:p.player,row:ta,values:Array.from({length:9},function(_,i){return v(a,tr.ar,i+3);}),series:Array.from({length:73},function(_,i){return v(a,tr.header-1,i+13)==='min1.1'?{col:i+13,formula:f(a,tr.ar,i+13)||'',value:v(a,tr.ar,i+13)}:null;}).filter(Boolean)});
+        historyChecks.push({player:p.player,row:ta,helper:tr.helper,helperValues:Array.from({length:7},function(_,i){return v(l,tr.helper,i+13);}),values:Array.from({length:9},function(_,i){return v(a,tr.ar,i+3);}),series:Array.from({length:73},function(_,i){return v(a,tr.header-1,i+13)==='min1.1'?{col:i+13,formula:f(a,tr.ar,i+13)||'',value:v(a,tr.ar,i+13)}:null;}).filter(Boolean)});
         function rng(row,end){return {sheetId:a.id,startRowIndex:row-1,endRowIndex:end,startColumnIndex:0,endColumnIndex:85};}
         req.push({copyPaste:{source:rng(tr.header-1,tr.header),destination:rng(tl,th),pasteType:'PASTE_FORMAT',pasteOrientation:'NORMAL'}});
         // Relocate the row via native cutPaste (rather than duplicate the
@@ -167,11 +174,12 @@ function newAmStructurePlan_(g,teams) {
         }
         function relocate(form,qualified){
           if(!form)throw Error('Missing transfer formula '+p.player);
-          var re=qualified?/(average2\.0!\$?[A-Z]{1,3}\$?)(\d+)(?!\d)/g:/(^|[^!A-Z0-9_])([\$]?[A-Z]{1,3}\$?)(\d+)(?!\d)/g;
+          if(qualified)return newAmAvgSheetRefs_(form,tr.ar,tr.header-1,ta,tl);
+          var re=/(^|[^!A-Z0-9_])([\$]?[A-Z]{1,3}\$?)(\d+)(?!\d)/g;
           return form.replace(re,function(match,x,y,z){
-            var n=Number(qualified?y:z);
+            var n=Number(z);
             if(n!==tr.ar&&n!==tr.header-1)return match;
-            return qualified?x+(n===tr.ar?ta:tl):x+y+(n===tr.ar?ta:tl);
+            return x+y+(n===tr.ar?ta:tl);
           });
         }
         for(c=3;c<=11;c++)cell(a,ta,c,relocate(f(a,tr.ar,c),false),true);
@@ -220,11 +228,12 @@ function newAmStagingStructure_(apply,report) {
     Sheets.Spreadsheets.batchUpdate({requests:plan.requests},ss.getId());
     SpreadsheetApp.flush();
     var failures=report.roster.map(function(e){return {player:e.player,error:newAmLayoutProof_({ss:ss},e)};}).filter(function(x){return x.error;});
-    var av=ss.getSheetByName('average2.0');
+    var av=ss.getSheetByName('average2.0'),list=ss.getSheetByName('List2.0');
     function same(x,y){return typeof x==='number'&&typeof y==='number'?Math.abs(x-y)<1e-8:String(x==null?'':x)===String(y==null?'':y);}
     plan.historyChecks.forEach(function(h){
       var range=av.getRange(h.row,3,1,83),values=range.getValues()[0],forms=range.getFormulas()[0];
-      if(h.values.some(function(x,i){return !same(x,values[i]);})||h.series.some(function(x){return !same(x.value,values[x.col-3])||x.formula!==forms[x.col-3];}))
+      var helper=list.getRange(h.helper,13,1,7).getValues()[0];
+      if(h.helperValues.some(function(x,i){return !same(x,helper[i]);})||h.values.some(function(x,i){return !same(x,values[i]);})||h.series.some(function(x){return !same(x.value,values[x.col-3])||x.formula!==forms[x.col-3];}))
         failures.push({player:h.player,error:'Historical average/series formula or score parity mismatch'});
     });
     if(!failures.length)props.deleteProperty(guard);

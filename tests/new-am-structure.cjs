@@ -31,6 +31,7 @@ const addresses=new Set(writes.map(x=>[x.start.sheetId,x.start.rowIndex,x.start.
 assert.equal(addresses.size,writes.length);
 assert.equal(writes.filter(x=>x.start.sheetId===1&&x.start.columnIndex===1).length,48);
 assert.ok(writes.some(x=>x.start.sheetId===2&&x.start.rowIndex===130&&x.start.columnIndex===2&&x.rows[0].values[0].userEnteredValue.formulaValue.includes('$M131:$CG131')));
+assert.ok(writes.some(x=>x.start.sheetId===3&&x.start.columnIndex===12&&x.rows[0].values[0].userEnteredValue.formulaValue.includes('average2.0!$M131:$CG131')));
 assert.ok(writes.every(x=>x.start.sheetId!==1||x.start.columnIndex===1||x.start.columnIndex===10||x.start.columnIndex===12));
 assert.throws(()=>c.newAmStructurePlan_(g,teams.map((t,i)=>i?t:{...t,logoUrl:'https://evil.test/logo'})),/logo/);
 const returning=structuredClone(teams);returning[0].players[0].player='Purj';
@@ -62,6 +63,8 @@ assert.equal(val(2,49,1).stringValue,'AM transfer archive: Purj');
 assert.match(val(2,dest,2).formulaValue,new RegExp('M'+(dest+1)+':'));
 assert.equal(val(4,49,10).stringValue,'New transfer team');
 assert.equal(val(3,49,11).formulaValue,'=average2.0!B'+(dest+1));
+assert.ok(val(3,49,12).formulaValue.includes('average2.0!$M'+(dest+1)+':$CG'+(dest+1)));
+assert.ok(val(3,49,12).formulaValue.includes('average2.0!$M'+(dest-1)+':$CG'+(dest-1)));
 put(g.avg,48,13,'min1.2');
 assert.throws(()=>c.newAmStructurePlan_(g,transfer),/historical formula migration/);
 put(g.avg,48,13,'min1.1');

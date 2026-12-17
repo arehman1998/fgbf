@@ -353,3 +353,29 @@ four unresolved historical BP IDs, native transfer/registration readback,
 actual device/channel delivery and installed PWA still gate release.
 Future events need verified event-ID/pro-team/placeholder routing; do not
 enable on unrecognized workbook templates. FACEIT remains optional.
+
+### Native transfer regression — Dec 17
+
+A disposable copy of the isolated staging workbook was used to simulate
+DiamondCon changing to the synthetic STAGE ONLY 1 team. No live workbook
+was changed. A 54-request native Sheets batch moved average2.0 row 123 to
+183, preserving its three played Kickoff series formulas and exact numeric
+results (42.9727272727, 50.4555555556, 48.1181818182) and every C:K
+summary value (season average 47.1821548822). The five unplayed template
+formulas were preserved in the archive row and cleared from the new row.
+List2.0 and Matchup Center showed the correct synthetic current team.
+
+Native readback exposed a real range migration bug: qualified references
+such as average2.0!$M123:$CG123 were translating only the first endpoint,
+so List2.0 M/N recalculated incorrectly. Fixed both the new-player and
+returner formula translator to rebase both endpoints, and added regression
+assertions plus native helper parity to the installer's readback gate.
+Repaired the seven helper formulas in the disposable copy; all seven now
+match the original values exactly, alongside all nine summary and three
+played series values. This is a targeted native transfer component test,
+not an invocation of the entire installer or an audit of every workbook
+dependency. The earlier all-new synthetic copy used the pre-fix formulas;
+retest that fixture from a clean copy with the corrected planner.
+Fresh copies require external-image permission again; the disposable
+copy's IMAGE formula still reports that permission error. No live
+notifications, installed PWA or production automation were exercised.
