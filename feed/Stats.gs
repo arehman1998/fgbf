@@ -4,7 +4,7 @@
  *
  * What it writes, and nothing else: in each team's Hardpoint / S&D / Hijack section, per map block,
  *   K, D and the third stat (hill time for HP, plants + defuses for S&D, data for Hijack) on each player's row,
- *   and on the section's header row: the map count (HP / Hijack) or the rounds played (S&D), the opponent code
+ *   and on the section's header row: the map name, the map count (HP / Hijack) or the rounds played (S&D), the opponent code
  *   (first map of a series, only if empty) and the opponent logo (only if empty).
  * It never writes over a formula. A blank cell and 0 count as the same, so hand-entered blanks stay blank.
  *
@@ -74,7 +74,7 @@ function refreshStats() {
     // Weekly audit (Audit.gs): Final + handoff once a period's window has ended.
     try { if (typeof auditPeriods_ === 'function') auditPeriods_(r, false); } catch (e) { console.error('audit: ' + e); }
     // New scores in the sheet → rebuild the site feed now (Code.gs), so the next visitor gets them instantly.
-    try { if ((r.writes.length || avgWrites) && typeof warmFeed_ === 'function') warmFeed_(); } catch (e) { console.error('feed warm: ' + e); }
+    try { if ((r.writes.length || (r.mapLabels || []).length || avgWrites) && typeof warmFeed_ === 'function') warmFeed_(); } catch (e) { console.error('feed warm: ' + e); }
     return r.writes.length; } finally { guard.releaseLock(); }
 }
 function setupStats() {
@@ -89,10 +89,11 @@ function logStats_(r) {
   Logger.log(r.summary);
   r.writes.slice(0, 60).forEach(function (w) { Logger.log(w.tab + '!' + a1_(w.row, w.col) + ': ' + JSON.stringify(w.old) + ' → ' + JSON.stringify(w.val) + '  (' + w.why + ')'); });
   r.issues.slice(0, 40).forEach(function (s) { Logger.log('ISSUE ' + s); });
+  (r.mapLabelIssues || []).slice(0, 60).forEach(function (s) { Logger.log('MAP LABEL ISSUE ' + s); });
 }
 
-function runStats_(dryRun) {
-  var out = { writes: [], issues: [], summary: '', states: {}, matches: {} };
+function runStats_(dryRun, onlyPeriod) {
+  var out = { writes: [], issues: [], summary: '', states: {}, matches: {}, mapLabels: [], mapLabelIssues: [] };
   var periods;
   try { periods = seasonPeriods_(); } catch (e) { out.summary = 'Season Setup unreadable: ' + e; return out; }
   var list = sndMatches_(periods);
@@ -107,7 +108,7 @@ function runStats_(dryRun) {
     if (!sh) { out.issues.push(pid + ': no scoring tab with that name'); return; }
     // Only periods with a match in the last 10 days (corrections after Final still apply in that window).
     var recent = byPeriod[pid].some(function (m) { return now - new Date(m.datetime).getTime() < 10 * 86400000; });
-    if (!recent) return;
+    if (onlyPeriod ? pid !== onlyPeriod : !recent) return;
     var lay = statsLayout_(sh);
     var states = [];
     byPeriod[pid].sort(function (a, b) { return new Date(a.datetime) - new Date(b.datetime); }).forEach(function (m) {
@@ -116,12 +117,24 @@ function runStats_(dryRun) {
     });
     out.states[pid] = states; out.matches[pid] = byPeriod[pid];
     if (!dryRun) { try { statsDividers_(sh, lay); } catch (e) { console.error('dividers: ' + e); } }
-    statsFillTab_(pid, lay, states, logoRows, out);
+    var labelPlan = { writes: [], issues: [] };
+    statsFillTab_(pid, lay, states, logoRows, out, labelPlan);
+    // A missing match page or uncertain block makes subsequent series slots ambiguous.
+    if (states.length !== byPeriod[pid].length || labelPlan.issues.some(function (v) { return /ambiguous team-block/.test(v); }) || out.issues.some(function (v) { return v.indexOf(pid + ':') === 0; })) {
+      out.mapLabelIssues.push(pid + ': map names skipped due to incomplete match/slot mapping.');
+    } else {
+      out.mapLabels = out.mapLabels.concat(labelPlan.writes);
+      out.mapLabelIssues = out.mapLabelIssues.concat(labelPlan.issues);
+    }
     statsStrayLogos_(pid, lay, out);
-    if (!dryRun) statsApply_(sh, out.writes.filter(function (w) { return w.tab === pid; }));
+    if (!dryRun) {
+      statsApply_(sh, out.writes.filter(function (w) { return w.tab === pid; }));
+      try { statsApply_(sh, out.mapLabels.filter(function (w) { return w.tab === pid; })); }
+      catch (e) { out.mapLabelIssues.push(pid + ': map label write failed: ' + e); }
+    }
   });
   out.summary = (dryRun ? 'PREVIEW ' : '') + out.writes.length + ' cells to change · ' + out.issues.length + ' issues · ' +
-    fetched + ' match pages read';
+    fetched + ' match pages read · ' + out.mapLabels.length + ' map labels · ' + out.mapLabelIssues.length + ' map label issues';
   return out;
 }
 
@@ -176,12 +189,12 @@ function statsLogoRows_(ss) {
   return out;
 }
 
-function statsFillTab_(pid, lay, states, logoRows, out) {
+function statsFillTab_(pid, lay, states, logoRows, out, labels) {
   var seriesNo = {}, matchNo = {}, grandFinalSeen = {};   // team index → series count so far (date order)
   states.forEach(function (st) {
     var names = {}; names[st.team_1_id] = st.team1 || {}; names[st.team_2_id] = st.team2 || {};
     // Which team block belongs to each Breaking Point team: most of its players' names are in that block.
-    var blockOf = {};
+    var blockOf = {}, ambiguousBlock = false;
     [st.team_1_id, st.team_2_id].forEach(function (tid) {
       var votes = {};
       (st.games || []).forEach(function (g) { (g.player_stats || []).forEach(function (p) {
@@ -190,8 +203,13 @@ function statsFillTab_(pid, lay, states, logoRows, out) {
       }); });
       var best = null; Object.keys(votes).forEach(function (i) { if (best === null || votes[i] > votes[best]) best = i; });
       if (best === null) out.issues.push(pid + ': ' + (names[tid].name || tid) + ' has no team block in this tab (match ' + st.id + ')');
-      else blockOf[tid] = Number(best);
+      else {
+        blockOf[tid] = Number(best);
+        if (Object.keys(votes).filter(function (i) { return votes[i] === votes[best]; }).length > 1) ambiguousBlock = true;
+      }
     });
+    if (blockOf[st.team_1_id] != null && blockOf[st.team_1_id] === blockOf[st.team_2_id]) ambiguousBlock = true;
+    if (labels && ambiguousBlock) labels.issues.push(pid + ': match ' + st.id + ' has ambiguous team-block mapping; no map labels for this match.');
     var bo7 = Number(st.best_of) === 7;
     [st.team_1_id, st.team_2_id].forEach(function (tid) {
       var ti = blockOf[tid]; if (ti == null) return;
@@ -222,6 +240,7 @@ function statsFillTab_(pid, lay, states, logoRows, out) {
         // Header: map count / rounds, opponent code (first map of the series), opponent logo.
         var rounds = g.mode_id === 2 ? (stats.filter(function (p) { return p.snd_rounds != null; })[0] || {}).snd_rounds : 1;
         statsSet_(pid, lay, sec.header, pts, rounds, why + ' count', out);
+        if (labels && !ambiguousBlock) statsMapLabel_(pid, lay, sec.header, pts, g, why, labels);
         var code = (typeof SND_CODES !== 'undefined' && SND_CODES[opp.name]) || opp.name_short || '';
         if (j === 0 && code) statsSet_(pid, lay, sec.header, pts - 4, code, why + ' opponent', out, true);
         var lr = logoRows[String(opp.name || '').toLowerCase()];
@@ -259,6 +278,68 @@ function statsFillTab_(pid, lay, states, logoRows, out) {
       });
     });
   });
+}
+
+// Presentation only: the cell over deaths (points minus 2) lies between the
+// down arrow / BO7 map marker and the opponent logo. Never touch player rows,
+// formulas, numeric values, or different existing text.
+function statsMapName_(g) {
+  var map = g.map;
+  var names = [g.map_name, g.mapName, typeof map === 'string' ? map : map && map.name,
+    map && typeof map === 'object' ? map.display_name : null]
+    .filter(function (n) { return typeof n === 'string' && n.trim(); })
+    .map(function (n) { return n.trim(); });
+  if (!names.length || names.some(function (n) { return n.toLowerCase() !== names[0].toLowerCase(); })) return '';
+  var name = names[0];
+  return /^[A-Za-z][A-Za-z0-9 .’'&()-]{1,59}$/.test(name) && !/^(unknown|tbd|n\/a|map)$/i.test(name) ? name : '';
+}
+function statsMapLabel_(pid, lay, row, pts, g, why, plan) {
+  var r = row - 1, c = pts - 3; // zero-indexed points minus two
+  var marker = String(lay.vals[r][c - 1] || '').trim();
+  var old = lay.vals[r][c], form = lay.forms[r][c], name = statsMapName_(g);
+  var where = pid + '!' + a1_(row, c + 1) + ' (' + why + ')';
+  if (!name) {
+    plan.issues.push(where + ': no unambiguous map name from BP; game fields: ' + Object.keys(g).join(','));
+    return;
+  }
+  if (String(old).trim() === name && !form) return;
+  if (!/^(↓|(?:HP|SnD|S&D|HJ|Hijack|Hardpoint|Search and Destroy)\s*[·•-]\s*Map\s*\d+)$/i.test(marker) ||
+      form || (old != null && old !== '' && String(old).trim().toLowerCase() !== 'a')) {
+    plan.issues.push(where + ': destination not a verified empty/placeholder header; left unchanged.');
+    return;
+  }
+  plan.writes.push({tab: pid, row: row, col: c + 1, old: old, val: name, formula: false, why: why + ' map name'});
+}
+
+// Explicit Kickoff presentation-only backfill. Reuses the same source/slot
+// mapping as live ingestion but refuses to write if the scoring audit would
+// change ANY raw data, the BO7 repair is not present, or labels are ambiguous.
+function previewKickoffMapNames() { return kickoffMapNames_(true); }
+function fillKickoffMapNames() { return kickoffMapNames_(false); }
+function kickoffMapNames_(dryRun) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) throw Error('Stats running; retry after they finish.');
+  try {
+    var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+    var sh = ss.getSheetByName('min1.1');
+    if (!sh || sh.getSheetId() !== 2095002696 || !statsLayout_(sh).bo7Ordered) throw Error('Verify the Kickoff BO7 repair before adding labels.');
+    var r = runStats_(true, 'min1.1'), states = r.states['min1.1'] || [], matches = r.matches['min1.1'] || [];
+    logStats_(r);
+    if (!states.length || states.length !== matches.length ||
+        !states.some(function (s) { return String(s.id) === '358270' && s.winner_id != null; }) ||
+        r.writes.length || r.issues.length || r.mapLabelIssues.length) throw Error('Kickoff map label verification failed. No labels written; inspect log.');
+    r.mapLabels.slice(0, 12).forEach(function (w) { Logger.log(w.tab + '!' + a1_(w.row,w.col) + ': ' + w.val); });
+    Logger.log((dryRun ? 'PREVIEW: ' : 'APPLY: ') + r.mapLabels.length + ' map-name header cells only; no scoring edits.');
+    if (!dryRun) {
+      // Recheck all destination cells before writing any.
+      var lay = statsLayout_(sh);
+      r.mapLabels.forEach(function (w) {
+        if (lay.forms[w.row-1][w.col-1] || lay.vals[w.row-1][w.col-1] !== w.old) throw Error('Header changed; rerun preview.');
+      });
+      statsApply_(sh, r.mapLabels);
+    }
+    return {period:'min1.1', labels:r.mapLabels.length, preview:dryRun};
+  } finally { lock.releaseLock(); }
 }
 
 // The script only writes an opponent logo together with that map's count / rounds. So a logo in a map block whose count
@@ -457,3 +538,4 @@ function verifyKickoffBo7Averages_(ss, lay) {
     }
   });
 }
+
