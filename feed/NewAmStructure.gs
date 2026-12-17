@@ -2,7 +2,7 @@
  * Staged Minor I structural installer. Only fills a copied workbook, prior to
  * the event, with four verified teams; reuses the unplayed AM placeholders.
  * Historical scores/average rows are never repurposed. AverageFill will create
- * per-series columns/formulas once play starts. Unknown or transferred-returner templates
+ * per-series columns/formulas once play starts. Unknown or unsafe historical templates
  * fail closed. No owner messages or waiver ledger writes during installation.
  */
 function newAmTrustedLogo_(url) {
@@ -36,7 +36,7 @@ function newAmStructurePlan_(g,teams) {
   for(n=2;n<=165;n++){add(key(v(l,n,12)),'helper',n);add(key(v(l,n,21)),'role',n);}
   for(n=2;n<=199;n++)add(key(v(m,n,10)),'map',n);
   for(n=29;n<=60;n++){var lk=key(v(z,n,1));if(lk){if(existingLogos[lk])throw Error('Duplicate team logo');existingLogos[lk]=n;}}
-  var fresh=0,newTeams=0,returning={};
+  var fresh=0,newTeams=0,returning={},transfers={};
   teams.forEach(function(t){
     var tk=key(t.team),logo=existingLogos[tk];
     if(!tk||teamKeys[tk]||(!logo&&!newAmTrustedLogo_(t.logoUrl))||!Array.isArray(t.players)||t.players.length!==4)throw Error('Missing unique team, verified logo or roster');
@@ -51,8 +51,21 @@ function newAmStructurePlan_(g,teams) {
         throw Error('Missing or duplicate returning player rows: '+p.player);
       var ar=old.avg[0],h=old.helper[0],rr=old.role[0],mr=old.map[0],head=ar-1;
       while(head>1&&v(a,head,2)&&v(a,head,3)!=='Avg')head--;
-      if(!logo||v(a,head,3)!=='Avg'||!isLogo(a,head,2,logo)||key(v(l,h,11))!==tk||key(v(m,mr,11))!==tk)
-        throw Error('Transferred returning player requires historical formula migration: '+p.player);
+      if(v(a,head,3)!=='Avg'||!f(a,head,2)||key(v(l,h,11))!==key(v(m,mr,11)))
+        throw Error('Returning player historical team mapping is inconsistent: '+p.player);
+      if(!logo||!isLogo(a,head,2,logo)||key(v(l,h,11))!==tk) {
+        // Only relocate rows from the single completed Kickoff period. A later
+        // multi-period migration requires an explicitly verified cutoff.
+        var oldLogo=existingLogos[key(v(l,h,11))];
+        if(!oldLogo||!isLogo(a,head,2,oldLogo))throw Error('Returning player historical logo mismatch: '+p.player);
+        for(var c=13;c<=85;c++){
+          var tag=v(a,head-1,c);
+          if((tag&&tag!=='min1.1')||(!tag&&(!['',null,undefined].includes(v(a,ar,c))||(f(a,ar,c)&&!/['\"]?min1\.1['\"]?!/i.test(f(a,ar,c))))))
+            throw Error('Transferred returning player requires verified historical formula migration: '+p.player);
+          if(!empty(a,ar,c)&&!f(a,ar,c))throw Error('Historical score is not formula-backed: '+p.player);
+        }
+        transfers[k]={ar:ar,header:head,helper:h,map:mr};
+      }
       if(String(v(l,rr,24)).toUpperCase()!=='AM'||!f(a,ar,3)||!f(l,h,12)||!f(l,h,13)||String(v(a,ar,2))!==p.player)
         throw Error('Returning player classification, spelling or formulas not verified: '+p.player);
       returning[k]=true;
@@ -82,11 +95,13 @@ function newAmStructurePlan_(g,teams) {
     return {oldLogo:oldLogo,b:b,summary:summary};
   });
   var logoStart=newTeams?slot(z,45,60,1,4,newTeams):0;
-  var avStart=fresh?slot(a,129,220,1,85,32):0;
+  var transferCount=Object.keys(transfers).length, freshBlocks=teams.filter(function(t){return t.players.some(function(p){return !returning[key(p.player)];});}).length;
+  var needRows=freshBlocks*8+transferCount*4;
+  var avStart=needRows?slot(a,129,220,1,85,needRows):0;
   var liStart=fresh?slot(l,66,165,11,19,fresh):0, roleStart=fresh?slot(l,66,165,21,24,fresh):0;
   var mapStart=fresh?slot(m,66,199,10,11,fresh):0;
   if(fresh&&mapStart+fresh-1>m.rows)req.push({appendDimension:{sheetId:m.id,dimension:'ROWS',length:mapStart+fresh-1-m.rows}});
-  if((fresh&&(a.rows<avStart+31||l.rows<Math.max(liStart,roleStart)+fresh-1))||(newTeams&&z.rows<logoStart+newTeams-1))throw Error('Grid too small');
+  if((needRows&&a.rows<avStart+needRows-1)||(fresh&&l.rows<Math.max(liStart,roleStart)+fresh-1)||(newTeams&&z.rows<logoStart+newTeams-1))throw Error('Grid too small');
   var templateAvg=123,templateLabel=121,templateList=62;
   function avgRefs(form,row,label){
     if(!form||!form.startsWith('='))throw Error('Missing average template formula');
@@ -98,13 +113,13 @@ function newAmStructurePlan_(g,teams) {
   }
   // Helper columns must still be covered by the existing sorted array.
   if(!/K2:S165/.test(String(f(l,2,2)))||! /M2:M165/.test(String(f(l,2,2))))throw Error('List2.0 ranking array range changed');
-  var nextLogo=logoStart,nextPlayer=0;
+  var nextLogo=logoStart,nextPlayer=0,nextAvg=avStart,historyChecks=[];
   teams.forEach(function(t,i){
-    var old=placeholders[i],lr=existingLogos[key(t.team)]||nextLogo++,label=avStart+8*i,header=label+1;
+    var old=placeholders[i],lr=existingLogos[key(t.team)]||nextLogo++,label=nextAvg,header=label+1;
     if(!existingLogos[key(t.team)]){cell(z,lr,1,t.team,false);cell(z,lr,2,'=IMAGE("'+t.logoUrl+'")',true);}
     var hasNew=t.players.some(function(p){return !returning[key(p.player)];});
     var format={copyPaste:{source:{sheetId:a.id,startRowIndex:120,endRowIndex:128,startColumnIndex:0,endColumnIndex:85},destination:{sheetId:a.id,startRowIndex:label-1,endRowIndex:label+7,startColumnIndex:0,endColumnIndex:85},pasteType:'PASTE_FORMAT',pasteOrientation:'NORMAL'}};
-    if(hasNew){req.push(format);
+    if(hasNew){nextAvg+=8;req.push(format);
     cell(a,header,2,logoFormula(lr),true);
     ['Avg','S1','S2','S3','S4+','Win','Loss','Online','Lan','CR'].forEach(function(x,j){cell(a,header,j+3,x,false);});}
     ['HP','SnD','HJ'].forEach(function(mode){
@@ -118,6 +133,53 @@ function newAmStructurePlan_(g,teams) {
     t.players.forEach(function(p,j){
       var summary=old.summary[j];
       cell(s,summary[0],summary[1],p.player,false);
+      var tr=transfers[key(p.player)];
+      if(tr){
+        var tl=nextAvg,th=tl+1,ta=tl+2;nextAvg+=4;
+        historyChecks.push({player:p.player,row:ta,values:Array.from({length:9},function(_,i){return v(a,tr.ar,i+3);}),series:Array.from({length:73},function(_,i){return v(a,tr.header-1,i+13)==='min1.1'?{col:i+13,formula:f(a,tr.ar,i+13)||'',value:v(a,tr.ar,i+13)}:null;}).filter(Boolean)});
+        function rng(row,end){return {sheetId:a.id,startRowIndex:row-1,endRowIndex:end,startColumnIndex:0,endColumnIndex:85};}
+        req.push({copyPaste:{source:rng(tr.header-1,tr.header),destination:rng(tl,th),pasteType:'PASTE_FORMAT',pasteOrientation:'NORMAL'}});
+        // Relocate the row via native cutPaste (rather than duplicate the
+        // player, retaining Sheets' reference tracking). The old slot is a
+        // non-player marker so the other historical roster rows stay contiguous.
+        req.push({cutPaste:{source:rng(tr.ar,tr.ar),destination:{sheetId:a.id,rowIndex:ta-1,columnIndex:0},pasteType:'PASTE_NORMAL'}});
+        cell(a,tr.ar,2,'AM transfer archive: '+p.player,false);
+        cell(a,tl,1,'AM_TRANSFER:min1.2',false);
+        cell(a,th,2,logoFormula(lr),true);
+        cell(a,ta,1,logoFormula(lr),true);
+        ['Avg','S1','S2','S3','S4+','Win','Loss','Online','Lan','CR'].forEach(function(x,j){cell(a,th,j+3,x,false);});
+        for(var c=13;c<=85;c++){
+          if(v(a,tr.header-1,c)==='min1.1'){
+            cell(a,tl,c,'min1.1',false);
+            if(f(a,tr.header,c))cell(a,th,c,f(a,tr.header,c),true);
+          }
+          // Preserve the actual historical scoring coordinates, never translate
+          // their cross-sheet row references to the new average position.
+          if(f(a,tr.ar,c)){
+            if(v(a,tr.header-1,c)==='min1.1')cell(a,ta,c,f(a,tr.ar,c),true);
+            else {
+              // Unplayed Kickoff template formulas would block future fills.
+              // Keep them in their old archival row; blank the relocated slot.
+              cell(a,tr.ar,c,f(a,tr.ar,c),true);
+              req.push({updateCells:{start:{sheetId:a.id,rowIndex:ta-1,columnIndex:c-1},rows:[{values:[{}]}],fields:'userEnteredValue'}});
+            }
+          }
+        }
+        function relocate(form,qualified){
+          if(!form)throw Error('Missing transfer formula '+p.player);
+          var re=qualified?/(average2\.0!\$?[A-Z]{1,3}\$?)(\d+)(?!\d)/g:/(^|[^!A-Z0-9_])([\$]?[A-Z]{1,3}\$?)(\d+)(?!\d)/g;
+          return form.replace(re,function(match,x,y,z){
+            var n=Number(qualified?y:z);
+            if(n!==tr.ar&&n!==tr.header-1)return match;
+            return qualified?x+(n===tr.ar?ta:tl):x+y+(n===tr.ar?ta:tl);
+          });
+        }
+        for(c=3;c<=11;c++)cell(a,ta,c,relocate(f(a,tr.ar,c),false),true);
+        cell(l,tr.helper,11,t.team,false);cell(l,tr.helper,12,'=average2.0!B'+ta,true);
+        for(c=13;c<=19;c++)cell(l,tr.helper,c,relocate(f(l,tr.helper,c),true),true);
+        cell(m,tr.map,11,t.team,false);
+        return;
+      }
       if(returning[key(p.player)])return;
       var ar=nextRow++,n=nextPlayer++,h=liStart+n,role=roleStart+n;
       cell(a,ar,2,p.player,false);
@@ -135,10 +197,10 @@ function newAmStructurePlan_(g,teams) {
       cell(m,mapStart+n,10,p.player,false);cell(m,mapStart+n,11,t.team,false);
     });
   });
-  return {status:'STAGING_PLAN',requests:req,teams:teams.map(function(t){return t.team;}),averageStart:avStart,mappingStart:mapStart};
+  return {status:'STAGING_PLAN',requests:req,teams:teams.map(function(t){return t.team;}),averageStart:avStart,mappingStart:mapStart,historyChecks:historyChecks};
 }
-function newAmStagingStructure_(apply) {
-  var ss=newAmStagingWorkbook_(),report=previewNewAmQualification();
+function newAmStagingStructure_(apply,report) {
+  var ss=newAmStagingWorkbook_();report=report||previewNewAmQualification();
   if(report.period!=='min1.2'||!report.roster||report.roster.length!==16)throw Error('Four complete verified Minor I rosters required');
   var period=seasonPeriods_().filter(function(p){return p.id==='min1.2';})[0];
   if(!period||Utilities.formatDate(new Date(),PERIOD_TZ,'yyyy-MM-dd')>=period.start)throw Error('Cannot replace played/current event placeholders');
@@ -152,9 +214,20 @@ function newAmStagingStructure_(apply) {
   var plan=newAmStructurePlan_(grids,teams);
   if(apply){
     if(PropertiesService.getScriptProperties().getProperty('NEW_AM_STAGING_STRUCTURE_ENABLED')!=='true')throw Error('Staging structure writes disabled');
+    var props=PropertiesService.getScriptProperties(),guard='NEW_AM_STAGING_LAYOUT_UNCONFIRMED';
+    if(props.getProperty(guard))throw Error('Previous layout write needs reconciliation');
+    props.setProperty(guard,'true');
     Sheets.Spreadsheets.batchUpdate({requests:plan.requests},ss.getId());
     SpreadsheetApp.flush();
     var failures=report.roster.map(function(e){return {player:e.player,error:newAmLayoutProof_({ss:ss},e)};}).filter(function(x){return x.error;});
+    var av=ss.getSheetByName('average2.0');
+    function same(x,y){return typeof x==='number'&&typeof y==='number'?Math.abs(x-y)<1e-8:String(x==null?'':x)===String(y==null?'':y);}
+    plan.historyChecks.forEach(function(h){
+      var range=av.getRange(h.row,3,1,83),values=range.getValues()[0],forms=range.getFormulas()[0];
+      if(h.values.some(function(x,i){return !same(x,values[i]);})||h.series.some(function(x){return !same(x.value,values[x.col-3])||x.formula!==forms[x.col-3];}))
+        failures.push({player:h.player,error:'Historical average/series formula or score parity mismatch'});
+    });
+    if(!failures.length)props.deleteProperty(guard);
     return {status:failures.length?'STAGING_READBACK_FAILED':'STAGING_LAYOUT_INSTALLED',failures:failures,players:report.roster.length};
   }
   return {status:plan.status,requests:plan.requests.length,teams:plan.teams};
@@ -166,23 +239,41 @@ function installNewAmStructureStaging(){
 }
 // Explicit staging-only intake after the copied-layout readback. No Discord or
 // push call; notification tests are separate from registering players.
-function registerNewAmStaging() {
-  var ss=newAmStagingWorkbook_(),props=PropertiesService.getScriptProperties();
-  if(props.getProperty('NEW_AM_STAGING_STRUCTURE_ENABLED')!=='true')throw Error('Staging writes disabled');
-  var report=previewNewAmQualification();
+function newAmRegisterStagingReport_(ss,report) {
+  var props=PropertiesService.getScriptProperties();
+  if(props.getProperty('NEW_AM_STAGING_STRUCTURE_ENABLED')!=='true'||props.getProperty('NEW_AM_STAGING_LAYOUT_UNCONFIRMED'))throw Error('Staging writes disabled or prior layout needs reconciliation');
   if(!report.candidates||report.period!=='min1.2')throw Error('No reviewed Minor I intake');
+  var ctx=movesCtx_(new Date(),false),results=[];
+  if(ctx.ss.getId()!==ss.getId())throw Error('Workbook changed');
+  report.roster.forEach(function(e){var err=newAmLayoutProof_(ctx,e);if(err)throw Error(e.player+': '+err);});
+  report.candidates.forEach(function(e){
+    if(newAmRecords_(ctx.rows).some(function(r){return newAmKey_(r.add)===newAmKey_(e.player);})) {results.push({player:e.player,status:'already registered'});return;}
+    var r=newAmRegisterPrepared_(ctx,e,false);results.push(r);
+    if(!r.ok)throw Error(e.player+': '+r.error);
+    ctx=movesCtx_(new Date(),false);
+  });
+  newAmPublish_(ctx);
+  return {status:'STAGING_REGISTRATION_COMPLETE',results:results};
+}
+function registerNewAmStaging() {
+  var ss=newAmStagingWorkbook_(),report=previewNewAmQualification(),lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{return newAmRegisterStagingReport_(ss,report);}finally{lock.releaseLock();}
+}
+// Single orchestration entry point for the copied project only. No live
+// scheduler/trigger installation. Source checked once; safe retries only
+// after verified layout, never after an ambiguous structural write.
+function runNewAmStagingIntake() {
+  var ss=newAmStagingWorkbook_(),props=PropertiesService.getScriptProperties();
+  if(props.getProperty('NEW_AM_STAGING_STRUCTURE_ENABLED')!=='true'||props.getProperty('NEW_AM_STAGING_LAYOUT_UNCONFIRMED'))throw Error('Staging intake disabled or prior layout needs reconciliation');
+  var report=previewNewAmQualification();
+  if(!report.roster||report.roster.length!==16||report.period!=='min1.2')return report;
   var lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
-    var ctx=movesCtx_(new Date(),false),results=[];
-    if(ctx.ss.getId()!==ss.getId())throw Error('Workbook changed');
-    // Fail before writing if any structural proof is wrong.
-    report.candidates.forEach(function(e){var err=newAmLayoutProof_(ctx,e);if(err)throw Error(e.player+': '+err);});
-    report.candidates.forEach(function(e){
-      if(newAmRecord_(ctx,e.player)){results.push({player:e.player,status:'already registered'});return;}
-      var r=newAmRegisterPrepared_(ctx,e,false);results.push(r);
-      if(!r.ok)throw Error(e.player+': '+r.error);
-      ctx=movesCtx_(new Date(),false);
-    });
-    return {status:'STAGING_REGISTRATION_COMPLETE',results:results};
+    if(report.roster.some(function(e){return !!newAmLayoutProof_({ss:ss},e);})){
+      var layout=newAmStagingStructure_(true,report);
+      if(layout.status!=='STAGING_LAYOUT_INSTALLED')return layout;
+    }
+    return newAmRegisterStagingReport_(ss,report);
   }finally{lock.releaseLock();}
 }

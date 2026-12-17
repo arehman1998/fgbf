@@ -67,3 +67,54 @@ function previewNewAmStagingLayout() {
   return {status:results.every(function(r){return r.prepared;})?'PREPARED_LAYOUT':'STRUCTURAL_LAYOUT_REQUIRED',
     period:report.period,players:results};
 }
+
+// Explicit isolated notification trial. Separate staging-only credentials; no
+// league webhook, owner device registry, production queue or trigger is used.
+// Provider acceptance is not a device-delivery acknowledgment.
+function newAmStagingDeliveryPlan_(props,now,uuid) {
+  if(props.getProperty('NEW_AM_STAGE_NOTIFY_ENABLED')!=='true')throw Error('Isolated notification testing is disabled');
+  var webhook=String(props.getProperty('NEW_AM_STAGE_DISCORD_WEBHOOK')||''),
+      app=String(props.getProperty('NEW_AM_STAGE_ONESIGNAL_APP_ID')||''),
+      secret=String(props.getProperty('NEW_AM_STAGE_ONESIGNAL_REST_API_KEY')||''),
+      device=String(props.getProperty('NEW_AM_STAGE_SUBSCRIPTION_ID')||''),
+      site=String(props.getProperty('NEW_AM_STAGE_SITE_URL')||'');
+  if(!/^https:\/\/discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+$/.test(webhook)||
+     webhook===props.getProperty('DISCORD_WEBHOOK')||!PUSH_UUID.test(app)||app===props.getProperty('ONESIGNAL_APP_ID')||
+     !secret||secret===props.getProperty('ONESIGNAL_REST_API_KEY')||!PUSH_UUID.test(device)||
+     !/^https:\/\/[^\s#]+$/.test(site)||site.indexOf(PUSH_SITE)===0||site.replace(/\/$/,'')===PUSH_SITE.replace(/\/$/,''))
+    throw Error('Separate test webhook, OneSignal app, test device and staging site required');
+  var record={add:'STAGING TEST PLAYER',until:new Date(+now+48*3600000),status:'AM open'};
+  var payloads=['start','clear'].map(function(kind){
+    var info=PUSH_EVENTS[kind==='start'?'newAmStart':'newAmClear'];
+    return {kind:kind,discord:{content:'[STAGING TEST — no real waiver] '+newAmNotice_(record,[],kind),allowed_mentions:{parse:[]},username:'FGBF Staging'},
+      push:{app_id:app,target_channel:'push',include_subscription_ids:[device],headings:{en:'FGBF STAGING · '+info[0]},contents:{en:info[1]},url:site.replace(/\/$/,'')+'/#moves',ttl:600,idempotency_key:uuid()}};
+  });
+  return {webhook:webhook,secret:secret,payloads:payloads};
+}
+function sendNewAmStagingNotificationTest() {
+  newAmStagingWorkbook_();
+  var props=PropertiesService.getScriptProperties(),lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    // One deliberate run consumes the enable flag before any external call.
+    // Never retry an ambiguous Discord result automatically.
+    var plan=newAmStagingDeliveryPlan_(props,new Date(),function(){return Utilities.getUuid();});
+    props.deleteProperty('NEW_AM_STAGE_NOTIFY_ENABLED');
+    var results=[];
+    plan.payloads.forEach(function(p){
+      var r={kind:p.kind};
+      try{
+        var d=UrlFetchApp.fetch(plan.webhook,{method:'post',contentType:'application/json',muteHttpExceptions:true,payload:JSON.stringify(p.discord)});
+        r.discordHttp=d.getResponseCode();
+      }catch(e){r.discordHttp='unconfirmed';}
+      try{
+        var o=UrlFetchApp.fetch('https://api.onesignal.com/notifications?c=push',{method:'post',contentType:'application/json',muteHttpExceptions:true,headers:{Authorization:'Key '+plan.secret},payload:JSON.stringify(p.push)});
+        r.pushHttp=o.getResponseCode();
+        r.pushAccepted=r.pushHttp>=200&&r.pushHttp<300&&!!JSON.parse(o.getContentText()).id;
+      }catch(e){r.pushHttp='unconfirmed';r.pushAccepted=false;}
+      results.push(r);
+    });
+    var report={status:'TEST_PROVIDER_RESULTS',results:results,deviceDeliveryVerified:false};
+    console.log(JSON.stringify(report));return report;
+  }finally{lock.releaseLock();}
+}

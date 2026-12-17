@@ -307,3 +307,49 @@ Do not merge/deploy: actual Jan 5–6 qualifiers and active rosters are not yet
 known, four historical BP IDs are still unresolved, actual API payload
 coverage and native mixed/transfer migration/registration are not certified,
 and live test-channel/device acknowledgements remain outstanding.
+
+### Transfer and isolated end-to-end staging entry points (Dec 17)
+
+`runNewAmStagingIntake` is a single copied-project entry point: verify the
+reviewed roster once, prepare missing structure, check all 16 player layouts
+and historical parity, register only first appearances, publish the sanitized
+availability snapshot, and skip every already recorded identity (including
+cleared ones). A structural transaction sets an unconfirmed guard before
+writing; failures or ambiguous responses require reconciliation before retrying.
+No production automation, trigger or deployment was enabled.
+
+For a returning AM changing teams before Minor I, allocate a standalone
+average block, use native cutPaste for the existing row (to retain Sheets
+reference tracking), copy the original Kickoff period tags/opponent logos,
+preserve the exact played series formulas, rebase the row and label summary
+references, redirect the existing List2.0 helper and Matchup Center team,
+and keep a non-player archive marker in the vacated slot. Empty-valued,
+unlabelled Kickoff template formulas stay in the archived slot rather than
+blocking future columns. AverageFill ignores the marker and will not run
+the transferred block against the new team's pre-transfer schedule. The
+website excludes the marker. The installer checks the old/new C:K values
+and each tagged series formula/value at native readback before proceeding.
+This is deliberately limited to the known Minor I workbook and completed
+Kickoff history; arbitrary later multi-period templates are not certified.
+Native transfer execution and workbook-wide formula/reference parity remain
+unverified; the local transfer plan and guard tests pass.
+
+`sendNewAmStagingNotificationTest` is an explicitly separate one-time test
+sender, never a production queue or trigger. Configure in a copied project
+ONLY: NEW_AM_STAGE_DISCORD_WEBHOOK, NEW_AM_STAGE_ONESIGNAL_APP_ID,
+NEW_AM_STAGE_ONESIGNAL_REST_API_KEY, NEW_AM_STAGE_SUBSCRIPTION_ID (exactly
+one subscribed test device), NEW_AM_STAGE_SITE_URL (isolated preview), and
+NEW_AM_STAGE_NOTIFY_ENABLED=true. Set SHEET_ID and NEW_AM_STAGING_SHEET_ID
+to the copied workbook. Confirm the channel/device/app are nonproduction;
+do not use production credentials. The enable switch is consumed before
+sending. Both start/clear payloads have no @ mentions; provider HTTP
+acceptance is logged separately from actual receipt. Local payload tests
+pass; no real provider calls were made. No test preview site or verified
+isolated project credentials have been supplied.
+
+Qualification of the Jan 5–6 Minor qualifier cannot be verified before
+the competition establishes its winners. Reviewed CDL/BP evidence, the
+four unresolved historical BP IDs, native transfer/registration readback,
+actual device/channel delivery and installed PWA still gate release.
+Future events need verified event-ID/pro-team/placeholder routing; do not
+enable on unrecognized workbook templates. FACEIT remains optional.

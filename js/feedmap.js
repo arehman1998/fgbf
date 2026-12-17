@@ -246,7 +246,7 @@ function toFeed(s) {
     for (var r2 = h + 1; r2 < av.length; r2++) {
       var row = av[r2], nm = String(row[1] || '').trim();
       if (!nm || key(row[2]) === 'avg') break;  // blank row or the next block's tag row
-      if (/\(bench\)/i.test(nm) || num(row[2]) === null) continue;  // no games yet, or a bench note
+      if (/^AM transfer archive:/i.test(nm) || /\(bench\)/i.test(nm) || num(row[2]) === null) continue;  // no games yet, or a bench note
       var series = [];
       for (var c2 = 12; c2 < row.length; c2++) {
         if (num(row[c2]) === null || !String(tags[c2] || '').trim()) continue;  // only period-tagged series columns

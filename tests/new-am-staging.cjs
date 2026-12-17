@@ -25,3 +25,20 @@ c.SpreadsheetApp={openById:()=>({})};
 assert.throws(()=>c.newAmStagingWorkbook_(),/production ID is forbidden/);
 id='copied-workbook';assert.ok(c.newAmStagingWorkbook_());
 console.log('PASS real Kickoff match IDs and known player IDs, alias, tampered/incomplete evidence, production staging guard (remaining IDs simulated)');
+// Test-only delivery plan: no live provider or actual secrets.
+vm.runInContext(fs.readFileSync('feed/Push.gs','utf8'),c);
+c.fmtEt_=d=>d.toISOString();
+const cfg={NEW_AM_STAGE_NOTIFY_ENABLED:'true',NEW_AM_STAGE_DISCORD_WEBHOOK:'https://discord.com/api/webhooks/123/test-token',
+ NEW_AM_STAGE_ONESIGNAL_APP_ID:'11111111-1111-1111-1111-111111111111',NEW_AM_STAGE_ONESIGNAL_REST_API_KEY:'test-key',
+ NEW_AM_STAGE_SUBSCRIPTION_ID:'22222222-2222-2222-2222-222222222222',NEW_AM_STAGE_SITE_URL:'https://staging.example.test/fgbf/'};
+const prop={getProperty:k=>cfg[k]}, clk=new Date('2027-01-06T18:00:00Z');
+const deliveries=c.newAmStagingDeliveryPlan_(prop,clk,()=> 'test-id').payloads;
+assert.equal(deliveries.length,2);
+assert.ok(deliveries.every(x=>x.push.include_subscription_ids.length===1 && x.discord.allowed_mentions.parse.length===0));
+assert.ok(deliveries.every(x=>x.push.url==='https://staging.example.test/fgbf/#moves'));
+assert.match(deliveries[0].discord.content,/2027-01-08T18:00:00/);
+cfg.ONESIGNAL_APP_ID=cfg.NEW_AM_STAGE_ONESIGNAL_APP_ID;
+assert.throws(()=>c.newAmStagingDeliveryPlan_(prop,clk,()=> 'test-id'),/Separate test/);
+delete cfg.ONESIGNAL_APP_ID;cfg.NEW_AM_STAGE_NOTIFY_ENABLED='false';
+assert.throws(()=>c.newAmStagingDeliveryPlan_(prop,clk,()=> 'test-id'),/disabled/);
+console.log('PASS isolated start/clear transport payloads, one test subscription, no pings, staged deep links and production guard');

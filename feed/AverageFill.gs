@@ -42,10 +42,11 @@ function averageFill_(dryRun, stats) {
   var blocks = [];
   for (var r = 0; r < nr; r++) {
     if (String(vals[r][2] || '').trim() !== 'Avg') continue;
-    var b = { header: r + 1, players: [] };
+    var b = { header: r + 1, players: [], transfer: String((vals[r-1]||[])[0]||'').match(/^AM_TRANSFER:(.+)$/) };
     for (var k = r + 1; k < nr; k++) {
       var nm = String(vals[k][1] || '').trim();
       if (!nm || String(vals[k][2] || '').trim() === 'Avg') break;
+      if (/^AM transfer archive:/i.test(nm)) continue;
       b.players.push({ row: k + 1, name: nm, key: statsKey_(nm.replace(/\s*\(bench\)\s*$/i, '')) });
     }
     blocks.push(b);
@@ -94,6 +95,7 @@ function averageFill_(dryRun, stats) {
     }
     var teamMatches = function (blk) {
       var nm = String(blk.team || '').toLowerCase(); if (!nm) return [];
+      if(blk.transfer){var cutoffPeriod=periods.filter(function(x){return x.id===blk.transfer[1];})[0];if(!cutoffPeriod||p.start<cutoffPeriod.start)return [];}
       return (sched[p.id] || []).filter(function (m) {
         return ((m.team1 && String(m.team1.name).toLowerCase() === nm) || (m.team2 && String(m.team2.name).toLowerCase() === nm));
       });
@@ -140,6 +142,7 @@ function averageFill_(dryRun, stats) {
       });
     });
     blocks.forEach(function (blk) {
+      if(blk.transfer&&!teamMatches(blk).length)return;
       var votes = {};
       blk.players.forEach(function (pl) { lay.teams.forEach(function (t, i) { if (t.names[pl.key]) votes[i] = (votes[i] || 0) + 1; }); });
       var best = null; Object.keys(votes).forEach(function (i) { if (best === null || votes[i] > votes[best]) best = i; });
