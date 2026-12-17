@@ -83,12 +83,17 @@ function previewNewAmQualification() {
   var pro=AM_VERIFIED_PRO_IDS[String(target.ev)];
   if(pro)return newAmQualificationReport_(periods,target,manifest);
   newAmRoute_(target,newAmRoutes_(props));
-  var scheduled=newAmStrictMatches_([String(target.ev)],'upcoming_live',newAmBpPage_).concat(newAmStrictMatches_([String(target.ev)],'completed',newAmBpPage_));
+  var scheduled=newAmTargetSchedule_(periods,target);
   var bracket=newAmBracketTeams_(target,scheduled,newAmOfficialPros_(newAmFetchPublicHtml_('https://www.callofdutyleague.com/en-us/standings')));
   return newAmQualificationReport_(periods,target,manifest,scheduled,bracket.pro,false);
 }
+function newAmTargetSchedule_(periods,target) {
+  return newAmStrictMatches_([String(target.ev)],'upcoming_live',newAmBpPage_).concat(newAmStrictMatches_([String(target.ev)],'completed',newAmBpPage_)).filter(function(m){
+    return periodForMatch_(periods,m.event_id,m.datetime)===target.id;
+  });
+}
 function newAmQualificationReport_(periods,target,manifest,scheduled,pro,automatic) {
-  scheduled=scheduled||newAmStrictMatches_([String(target.ev)],'upcoming_live',newAmBpPage_).concat(newAmStrictMatches_([String(target.ev)],'completed',newAmBpPage_));
+  scheduled=scheduled||newAmTargetSchedule_(periods,target);
   var cache=CacheService.getScriptCache(),calls=0;
   var history=newAmPriorHistory_(periods,target,newAmBpPage_,function(m){
     var k='newAm:maps:'+m.id+':'+m.team_1_score+':'+m.team_2_score,hit=cache.get(k);
@@ -254,7 +259,7 @@ function newAmFetchPublicHtml_(url) {
   return html;
 }
 function newAmAutomaticQualification_(periods,target,route) {
-  var scheduled=newAmStrictMatches_([String(target.ev)],'upcoming_live',newAmBpPage_).concat(newAmStrictMatches_([String(target.ev)],'completed',newAmBpPage_));
+  var scheduled=newAmTargetSchedule_(periods,target);
   // Complete BP field first; no per-team calls until all four slots are named.
   var pros=newAmOfficialPros_(newAmFetchPublicHtml_('https://www.callofdutyleague.com/en-us/standings'));
   var bracket=newAmBracketTeams_(target,scheduled,pros);
