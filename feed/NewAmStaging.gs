@@ -1,0 +1,69 @@
+/**
+ * Issue #146 read-only historical and workbook preflight. Never called by
+ * production triggers. Actual BP match IDs and expected historical rosters
+ * come from event 1245 match pages, not synthetic player IDs.
+ */
+var AM_KICKOFF_MATCHES = [
+  {id:'358237',team:'Huntsmen', players:{Mince:'656',Purj:'98',Swooty:'250',Tkay:null}},
+  {id:'358239',team:'Gentle Pink',players:{KB:null,Manny:'188',Prodahh:null,Ruper:null}},
+  {id:'358250',team:'OMiT Brooklyn',players:{Gio:'110',IconZ:'206',Lunarz:'163',Nate:null}},
+  {id:'358243',team:'Gentle Green',players:{Craze:'167',DiamondCon:'67',Flames:'112',Gwinn:'101'}}
+];
+function newAmKickoffAudit_(matches,fetchState) {
+  var seen={},names={},out=[];
+  AM_KICKOFF_MATCHES.forEach(function(fixture){
+    var hits=matches.filter(function(m){return String(m.id)===fixture.id && String(m.event_id)==='1245';});
+    if(hits.length!==1) throw Error('Missing or duplicated Kickoff match '+fixture.id);
+    var m=hits[0],teamIds=[1,2].filter(function(i){return String((m['team'+i]||{}).name).trim().toLowerCase()===fixture.team.toLowerCase();});
+    if(teamIds.length!==1) throw Error('Kickoff team disagrees with source '+fixture.id);
+    var teamId=String(m['team_'+teamIds[0]+'_id']),maps=newAmMatchRosters_(m,fetchState(m),true);
+    if(!maps || !maps.length) throw Error('Incomplete Kickoff match '+fixture.id);
+    var expected=Object.keys(fixture.players), roster={};
+    maps.forEach(function(map){
+      var list=map[teamId];
+      if(!list || list.length!==4) throw Error('Incomplete Kickoff AM roster');
+      list.forEach(function(p){
+        var k=newAmKey_(p.name), name=expected.filter(function(s){return newAmKey_(s)===k;})[0];
+        if(!name || (fixture.players[name] && fixture.players[name]!==p.id) || (roster[k] && roster[k].id!==p.id))
+          throw Error('Kickoff player identity mismatch '+p.name);
+        roster[k]={id:p.id,name:name,sourceTag:p.name};
+      });
+    });
+    if(Object.keys(roster).length!==4) throw Error('Unexpected Kickoff roster change');
+    expected.forEach(function(name){
+      var k=newAmKey_(name),p=roster[k];
+      if(!p || seen[p.id] || names[k]) throw Error('Duplicate or missing Kickoff identity '+name);
+      seen[p.id]=true;names[k]=true;
+      out.push({player:p.name,playerId:p.id,sourceTag:p.sourceTag,team:fixture.team,teamId:teamId,matchId:fixture.id,
+        identitySource:'https://breakingpoint.gg/players/'+p.id,matchSource:'https://breakingpoint.gg/match/'+fixture.id});
+    });
+  });
+  return {status:'HISTORICAL_BOX_SCORE_VERIFIED',identities:out,history:{complete:false,ids:seen,tags:names},source:'Breaking Point event 1245; four completed series only'};
+}
+// Five bounded reads on normal single-page response. This is an audit of the
+// named historical AMs, not proof of every prior fantasy appearance.
+function previewNewAmKickoffIdentities() {
+  var matches=newAmStrictMatches_(['1245'],'completed',newAmBpPage_);
+  var report=newAmKickoffAudit_(matches,function(m){return sndMatchState_(m.id);});
+  console.log(JSON.stringify(report));return report;
+}
+// A copied project can only prepare registration against an explicitly named
+// isolated workbook. Never call movesCtx_ here: it may create a private tab.
+function newAmStagingWorkbook_() {
+  var p=PropertiesService.getScriptProperties(), id=p.getProperty('SHEET_ID');
+  if(!id || id!==p.getProperty('NEW_AM_STAGING_SHEET_ID') || id==='16wbxrZbeQEJnjivgmYhmzOSRuZexzwawpEf-R5X0Wps')
+    throw Error('Configure a separate copied staging workbook; production ID is forbidden');
+  return SpreadsheetApp.openById(id);
+}
+function previewNewAmStagingLayout() {
+  var ss=newAmStagingWorkbook_(), report=previewNewAmQualification();
+  if(!report.candidates) return report;
+  var ctx={ss:ss}, results=report.candidates.map(function(e){
+    var failure=newAmLayoutProof_(ctx,e);
+    return {player:e.player,team:e.team,period:e.period,prepared:!failure,blocker:failure};
+  });
+  // Do not create rows or ledger entries on a preview. Report every player,
+  // even when an earlier player fails, so the operator sees all structural gaps.
+  return {status:results.every(function(r){return r.prepared;})?'PREPARED_LAYOUT':'STRUCTURAL_LAYOUT_REQUIRED',
+    period:report.period,players:results};
+}
