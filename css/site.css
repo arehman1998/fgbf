@@ -1610,3 +1610,47 @@ body.xmas[data-view="team"]::before,body.xmas[data-view="team"]::after{opacity:.
 .owner-notice span{flex:1 1 170px}
 .owner-notice button,#owner-account-link{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--panel);font:inherit;font-weight:600;cursor:pointer}
 #owner-account-link{display:inline-flex;align-items:center;white-space:nowrap;text-decoration:none;font-size:13px;min-height:36px;padding:6px 10px}
+
+
+/* Player performance dashboard — same content on the site and installed app. */
+#pd.psheet{width:min(740px,100vw)}
+#pd .pbody{padding:18px;overscroll-behavior:contain}
+.pd-header{grid-template-columns:60px minmax(0,1fr) auto;margin-bottom:10px}
+.pd-header .portrait{width:60px;height:60px}
+.pd-header .portrait .face{width:100%;height:100%}
+.pd-period{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;color:var(--mute);font-size:12px;font-weight:700}
+.pd-period select{max-width:100%;min-width:0;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:9px 12px;font:inherit}
+.pd-score{border:1px solid var(--line);border-left:3px solid var(--match-accent,var(--accent));padding:12px 14px}
+.pd-score b{font-size:clamp(32px,6vw,44px)}
+.pd-week-grid,.pd-season-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 14px}
+.pd-season-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pd-metric{display:flex;flex-direction:column;justify-content:space-between;gap:5px;padding:10px;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+.pd-metric>span{color:var(--mute);font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+.pd-metric>strong{font-size:20px;line-height:1.1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pd-metric small{font-size:10px;color:var(--mute);font-weight:400}
+.pd-section-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px}
+.pd-season{margin:20px 0 16px;border-top:1px solid var(--line);padding-top:14px}
+.pd-section-head h3{font-size:19px;margin:0}
+.pd-small{font-size:11px;color:var(--mute);line-height:1.4;margin:5px 0}
+.pd-best{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px}
+.pd-best>strong{font-size:18px}.pd-best small{color:var(--mute)}
+.pd-mode-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.pd-mode{padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:12px}
+.pd-mode-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.pd-mode-head h4{margin:0;font-size:15px}.pd-mode-head>span{font-size:11px;color:var(--mute);white-space:nowrap}
+.pd-mode-kd{display:flex;align-items:baseline;gap:7px;margin:10px 0}
+.pd-mode-kd>strong{font-size:30px;font-weight:750;font-variant-numeric:tabular-nums}
+.pd-mode-kd>span{font-size:12px;color:var(--mute)}
+.pd-mode-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pd-mode-stats .pd-metric{padding:7px;background:var(--panel);border-radius:6px}
+.pd-mode-stats .pd-metric strong{font-size:16px}
+.pd-more{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+.pd-more summary{cursor:pointer;font-weight:700;padding:8px 0}
+@media(max-width:480px){
+ #pd .pbody{padding:12px}
+ .pd-header{grid-template-columns:52px minmax(0,1fr) auto}
+ .pd-header .portrait{width:52px;height:52px}
+ .pd-week-grid,.pd-season-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pd-mode-grid{grid-template-columns:1fr}
+ .pd-metric>strong{font-size:19px}
+}
