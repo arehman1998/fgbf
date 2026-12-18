@@ -57,45 +57,58 @@ function newAmAtomicPlan_(p,rosterId,claimId,r,u,id) {
   requests.push({appendCells:{sheetId:claimId,rows:[row([id,p.entered.toISOString(),'',p.period,'',p.add,'',p.status,p.note,'',p.until?p.until.toISOString():''])],fields:'userEnteredValue'}});
   return requests;
 }
-function newAmSlot_(sh,col,name) {
-  var range=sh.getRange(2,col,199,1), vals=range.getDisplayValues(), forms=range.getFormulas(), hits=[], free=0;
-  vals.forEach(function(r,i){
-    if(newAmKey_(r[0])===newAmKey_(name)) hits.push(i+2);
-    if(!free && !r[0] && !forms[i][0]) free=i+2;
-  });
-  if(hits.length>1 || (!hits.length && !free)) throw Error('Duplicate player or no capacity in roster pool');
-  if(hits.length) return 0;
-  var cell=sh.getRange(free,col);
-  if(!cell.canEdit() || cell.isPartOfMerge() || cell.getFormula()) throw Error('Roster pool slot not writable');
-  return free;
+// Read each bounded pool column once under the existing transaction locks.
+// A reserved slot cannot be reused by another candidate in the same batch.
+function newAmPoolAllocator_(sh,col) {
+  var range=sh.getRange(2,col,199,1),vals=range.getDisplayValues(),forms=range.getFormulas(),reserved={};
+  if(!range.canEdit()||range.isPartOfMerge())throw Error('Roster pool column not writable');
+  return function(name){
+    var k=newAmKey_(name),hits=[],free=0;
+    vals.forEach(function(r,i){
+      if(newAmKey_(r[0])===k)hits.push(i+2);
+      if(!free&&!r[0]&&!forms[i][0]&&!reserved[i+2])free=i+2;
+    });
+    if(hits.length>1||(!hits.length&&!free))throw Error('Duplicate player or no capacity in roster pool');
+    if(hits.length)return 0;
+    reserved[free]=true;return free;
+  };
 }
-function newAmRegisterPrepared_(ctx,e,dryRun) {
-  if(Object.keys(OWNER_NAMES).some(function(t){return !ctx.rosters[t] || ctx.rosters[t].length!==6;}))
-    return {ok:false,error:'Incomplete owner rosters'};
+function newAmRegisterBatch_(ctx,candidates,dryRun) {
+  if(Object.keys(OWNER_NAMES).some(function(t){return !ctx.rosters[t]||ctx.rosters[t].length!==6;}))
+    throw Error('Incomplete owner rosters');
   var owners=[];Object.keys(ctx.rosters).forEach(function(t){ctx.rosters[t].forEach(function(p){owners.push(p.name);});});
-  if(ctx.rows.some(function(r){return r.status==='Pending' && newAmKey_(r.add)===newAmKey_(e.player);}))
-    return {ok:false,error:'Existing pending claim requires review'};
-  var proof=newAmLayoutProof_(ctx,e);
-  if(proof) return {ok:false,error:proof};
-  var verified=Object.assign({},e,{layoutVerified:true}), p=newAmRegistrationPlan_(verified,newAmRecords_(ctx.rows),owners,ctx.now,ctx.phase);
-  if(!p.ok) return p;
-  // This discovery adapter has only played-map evidence, not pre-match roster
-  // evidence. Never open an independent 48h window on a late fetch.
-  if(e.source==='Breaking Point played map') {
-    if(ctx.phase.kind!=='locked') return {ok:false,error:'Played-map discovery outside event lock; review before registration'};
-    p.status='AM deferred';p.until=null;p.note='Discovered during event; next regular waiver window';
+  var existing=newAmRecords_(ctx.rows),seen={},requests=[],results=[],sh=ctx.ss.getSheetByName('Rosters 2.0'),allocateR,allocateU;
+  candidates.forEach(function(e){
+    var k=newAmKey_(e.player);
+    if(!k||seen[k])throw Error('Duplicate or missing candidate identity');
+    seen[k]=true;
+    if(existing.some(function(r){return newAmKey_(r.add)===k;})){
+      results.push({player:e.player,status:'already registered'});return;
+    }
+    if(ctx.rows.some(function(r){return r.status==='Pending'&&newAmKey_(r.add)===k;}))
+      throw Error(e.player+': Existing pending claim requires review');
+    var proof=newAmLayoutProof_(ctx,e);
+    if(proof)throw Error(e.player+': '+proof);
+    var p=newAmRegistrationPlan_(Object.assign({},e,{layoutVerified:true}),existing,owners,ctx.now,ctx.phase);
+    if(!p.ok)throw Error(e.player+': '+p.error);
+    if(e.source==='Breaking Point played map'){
+      if(ctx.phase.kind!=='locked')throw Error('Played-map discovery outside event lock; review before registration');
+      p.status='AM deferred';p.until=null;p.note='Discovered during event; next regular waiver window';
+    }
+    if(!allocateR){allocateR=newAmPoolAllocator_(sh,18);allocateU=newAmPoolAllocator_(sh,21);}
+    var r=allocateR(p.add),u=allocateU(p.add),id='N-'+Utilities.getUuid();
+    requests=requests.concat(newAmAtomicPlan_(p,sh.getSheetId(),ctx.tab.getSheetId(),r,u,id));
+    results.push({ok:true,player:p.add,status:p.status});
+  });
+  if(!dryRun&&requests.length){
+    if(typeof Sheets==='undefined')throw Error('Advanced Sheets service unavailable');
+    // All pool and ledger writes commit together; on ambiguous transport the
+    // next locked run reconstructs its plan from the durable ledger.
+    Sheets.Spreadsheets.batchUpdate({requests:requests},ctx.ss.getId());
+    snapDrop_('moves:v2:snap');
+    CacheService.getScriptCache().removeAll(['raw:n','fgbf:am']);
   }
-  var sh=ctx.ss.getSheetByName('Rosters 2.0'), r=newAmSlot_(sh,18,p.add),u=newAmSlot_(sh,21,p.add);
-  var id='N-'+Utilities.getUuid();
-  var requests=newAmAtomicPlan_(p,sh.getSheetId(),ctx.tab.getSheetId(),r,u,id);
-  if(dryRun) return {ok:true,player:p.add,status:p.status,deadline:p.until,requests:requests.length};
-  if(typeof Sheets==='undefined') throw Error('Advanced Sheets service unavailable');
-  Sheets.Spreadsheets.batchUpdate({requests:requests},ctx.ss.getId());
-  // The transaction is idempotent via the durable ledger, even if the API
-  // response is lost. Rebuild on next tick; no second write or blind retry.
-  snapDrop_('moves:v2:snap');
-  CacheService.getScriptCache().removeAll(['raw:n','fgbf:am']);
-  return {ok:true,player:p.add,status:p.status};
+  return {results:results,requests:requests.length};
 }
 // Reuses the existing Discord scheduler. Source I/O takes place before locks;
 // all structure and ledger writes share Moves' lock order. No new trigger.
@@ -139,17 +152,10 @@ function newAmDiscoveryTick_() {
       }
       // Require all layouts, including returning AMs, before exposing any player.
       report.roster.forEach(function(e){var err=newAmLayoutProof_(ctx,e);if(err)throw Error(e.player+': '+err);});
-      var proofCache=ctx._newAmLayoutCache;
-      for(var i=0;i<report.candidates.length;i++){
-        var e=report.candidates[i];
-        if(newAmRecords_(ctx.rows).some(function(r){return newAmKey_(r.add)===newAmKey_(e.player);}))continue;
-        if(ctx.phase.kind!=='locked'&&ctx.phase.kind!=='form'&&(!ctx.phase.firstKnown||!ctx.phase.lockAt))
-          throw Error('First match time unverified; waiver not registered');
-        var result=newAmRegisterPrepared_(ctx,e,false);
-        if(!result.ok)throw Error(e.player+': '+result.error);
-        ctx=movesCtx_(new Date(),true);
-        ctx._newAmLayoutCache=proofCache;
-      }
+      if(report.candidates.some(function(e){return !newAmRecords_(ctx.rows).some(function(r){return newAmKey_(r.add)===newAmKey_(e.player);});})&&ctx.phase.kind!=='locked'&&ctx.phase.kind!=='form'&&(!ctx.phase.firstKnown||!ctx.phase.lockAt))
+        throw Error('First match time unverified; waiver not registered');
+      var result=newAmRegisterBatch_(ctx,report.candidates,false);
+      if(result.requests)ctx=movesCtx_(new Date(),true);
       newAmPublish_(ctx);
     }finally{script.releaseLock();}
   }finally{user.releaseLock();}
