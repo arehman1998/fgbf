@@ -42,3 +42,13 @@ assert.throws(()=>c.newAmStagingDeliveryPlan_(prop,clk,()=> 'test-id'),/Separate
 delete cfg.ONESIGNAL_APP_ID;cfg.NEW_AM_STAGE_NOTIFY_ENABLED='false';
 assert.throws(()=>c.newAmStagingDeliveryPlan_(prop,clk,()=> 'test-id'),/disabled/);
 console.log('PASS isolated start/clear transport payloads, one test subscription, no pings, staged deep links and production guard');
+
+cfg.NEW_AM_STAGE_NOTIFY_ENABLED='true';
+delete cfg.NEW_AM_STAGE_DISCORD_WEBHOOK;
+assert.equal(c.newAmStagingDeliveryPlan_(prop,clk,()=> 'test-id','push').payloads.length,2);
+assert.throws(()=>c.newAmStagingDeliveryPlan_(prop,clk,()=> 'test-id'),/Separate test/);
+cfg.NEW_AM_STAGE_DISCORD_WEBHOOK='https://discord.com/api/webhooks/123/test-token';
+delete cfg.NEW_AM_STAGE_ONESIGNAL_REST_API_KEY;
+assert.equal(c.newAmStagingDeliveryPlan_(prop,clk,()=> 'test-id','discord').payloads.length,2);
+assert.throws(()=>c.newAmStagingDeliveryPlan_(prop,clk,()=> 'test-id','push'),/Separate test/);
+console.log('PASS individually isolated provider testing, combined sender still fails closed');
