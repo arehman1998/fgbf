@@ -383,10 +383,11 @@ function runNewAmMixedStructureStaging() {
     var second=first.status==='STAGING_LAYOUT_INSTALLED'?newAmInstallStructure_(ss,true,part(4),route,guard):null,t2=Date.now();
     var proof={ss:ss},failures=roster.map(function(e){return {player:e.player,error:newAmLayoutProof_(proof,e)};}).filter(function(x){return x.error;});
     var parity=before===hash();
-    var pass=first.status==='STAGING_LAYOUT_INSTALLED'&&String(first.placeholders)==='Gentle Green'&&
-      second&&second.status==='STAGING_LAYOUT_INSTALLED'&&second.teams.length===3&&!failures.length&&parity&&!props.getProperty(guard);
+    // Resume-safe: a rerun after step 1 completed sees MIX ONLY 1 as installed.
+    var pass=first.status==='STAGING_LAYOUT_INSTALLED'&&(String(first.placeholders)==='Gentle Green'||String(first.installedTeams)==='MIX ONLY 1')&&
+      second&&second.status==='STAGING_LAYOUT_INSTALLED'&&second.teams.length===3&&String(second.installedTeams)==='MIX ONLY 1'&&!failures.length&&parity&&!props.getProperty(guard);
     var summary={status:pass?'MIXED_STAGING_PASS':'MIXED_STAGING_FAIL',
-      step1:{status:first.status,teams:first.teams,placeholders:first.placeholders,failures:first.failures,seconds:(t1-t0)/1000},
+      step1:{status:first.status,teams:first.teams,placeholders:first.placeholders,alreadyInstalled:first.installedTeams,failures:first.failures,seconds:(t1-t0)/1000},
       step2:second&&{status:second.status,teams:second.teams,placeholders:second.placeholders,installedSkipped:second.installedTeams,failures:second.failures,seconds:(t2-t1)/1000},
       layoutProofs:16-failures.length,proofFailures:failures,returningTransfer:'DiamondCon',historicalScoreParity:parity,guardSet:!!props.getProperty(guard),fixtureOnly:true};
     console.log(JSON.stringify(summary));return summary;

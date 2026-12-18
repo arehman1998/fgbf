@@ -159,14 +159,37 @@ function newAmStructurePlan_(g,teams) {
   var mapStart=fresh?slot(m,66,199,10,11,fresh):0;
   if(fresh&&mapStart+fresh-1>m.rows)req.push({appendDimension:{sheetId:m.id,dimension:'ROWS',length:mapStart+fresh-1-m.rows}});
   if((needRows&&a.rows<avStart+needRows-1)||(fresh&&l.rows<Math.max(liStart,roleStart)+fresh-1)||(newTeams&&z.rows<logoStart+newTeams-1))throw Error('Grid too small');
-  var templateAvg=123,templateLabel=121,templateList=62;
+  // Template: a live, formula-backed player row and its own List2.0 helper.
+  // Row 123 (a Kickoff AM row) is preferred, but an earlier incremental batch
+  // can archive it by transferring that player (found natively Dec 18), so
+  // fall back to the nearest verified row. Never use a row moved in this batch.
+  var tpl=(function(){
+    var skip={};Object.keys(transfers).forEach(function(k){skip[transfers[k].ar]=true;});
+    function ok(r){
+      var name=v(a,r,2),head=r-1;
+      if(skip[r]||!name||f(a,r,2)||/^AM transfer archive/i.test(String(name)))return null;
+      while(head>1&&v(a,head,2)&&v(a,head,3)!=='Avg')head--;
+      if(v(a,head,3)!=='Avg')return null;
+      for(var c=3;c<=11;c++)if(c!==8&&c!==9&&!String(f(a,r,c)||'').startsWith('='))return null;
+      if(String(f(a,r,3)).indexOf('M'+r)<0)return null;
+      var rows=[];for(var n=2;n<=165;n++)if(String(f(l,n,12)||'')==='=average2.0!B'+r)rows.push(n);
+      if(rows.length!==1)return null;
+      for(c=13;c<=19;c++)if(String(f(l,rows[0],c)||'').indexOf('average2.0!$M'+r)<0)return null;
+      return {row:r,label:head-1,list:rows[0]};
+    }
+    var t=ok(123);if(t)return t;
+    for(var r=128;r>=2;r--){t=ok(r);if(t)return t;}
+    throw Error('No verified average2.0/List2.0 template row');
+  })();
+  var templateAvg=tpl.row,templateList=tpl.list;
   function avgRefs(form,row,label){
     if(!form||!form.startsWith('='))throw Error('Missing average template formula');
-    return form.replace(/(\$?[A-Z]{1,3}\$?)(123|121)(?!\d)/g,function(_,c,r){return c+(r==='123'?row:label);});
+    var re=new RegExp('(\\$?[A-Z]{1,3}\\$?)('+tpl.row+'|'+tpl.label+')(?!\\d)','g');
+    return form.replace(re,function(_,c,r){return c+(Number(r)===tpl.row?row:label);});
   }
   function listRefs(form,row,label){
     if(!form||!form.startsWith('='))throw Error('Missing List2.0 template formula');
-    return newAmAvgSheetRefs_(form,123,121,row,label);
+    return newAmAvgSheetRefs_(form,tpl.row,tpl.label,row,label);
   }
   // Helper columns must still be covered by the existing sorted array.
   if(!/K2:S165/.test(String(f(l,2,2)))||! /M2:M165/.test(String(f(l,2,2))))throw Error('List2.0 ranking array range changed');

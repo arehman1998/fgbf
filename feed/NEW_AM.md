@@ -656,3 +656,14 @@ Cause: Season Setup marks the finished Kickoff period **"Complete"** (Audit.gs),
 the NewAm modules only accepted "final", so the prior-period list was empty. Fixed
 with `newAmPeriodDone_` (Final or Complete) in Structure, Qualification history cache,
 scheduler target selection and staging preview. Real bug for production too.
+
+**Native mixed run #2 (3:31–3:34 PM ET):** step 1 (MIX ONLY 1 with returning DiamondCon)
+**installed and passed its own readback** (layout proofs + DiamondCon historical
+average/series parity). Step 2 failed closed in the planner, before any write:
+"Missing average template formula". Cause: the planner's fixed template rows
+(average2.0 row 123 / List2.0 row 62) were DiamondCon's rows, which step 1 had just
+archived by the transfer. Worse, the List template would then have pointed new
+players at DiamondCon's relocated row. Fixed: template = a verified live player row
+with its own unique List2.0 helper (prefers 123, else nearest valid row; never a row
+moved in the same batch); row/label numbers come from that row. Helper made
+resume-safe (a rerun sees MIX ONLY 1 as already installed).

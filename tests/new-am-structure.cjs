@@ -22,6 +22,7 @@ old.forEach((name,i)=>{
 put(g.list,2,2,'=IFERROR(CHOOSECOLS(SORT(FILTER(K2:S165,ISNUMBER(M2:M165),L2:L165<>""),3,FALSE,2,TRUE),2,3,4,5,6,7,8,9,1),"")',true);
 for(let col=3;col<=11;col++)put(g.avg,123,col,'=IFERROR(AVERAGE(FILTER($M123:$CG123,$M121:$CG121<>"")),"")',true);
 for(let col=13;col<=19;col++)put(g.list,62,col,'=IFERROR(AVERAGE(FILTER(average2.0!$M123:$CG123,average2.0!$M121:$CG121<>"")),"")',true);
+put(g.avg,122,3,'Avg');put(g.avg,123,2,'Tmpl');put(g.list,62,12,'=average2.0!B123',true);put(g.list,62,11,'Gentle Green');
 const teams=old.map((_,i)=>({team:'New team '+i,logoUrl:'https://dfpiiufxcciujugzjvgx.supabase.co/storage/v1/object/public/teams/team'+i+'.png',players:Array.from({length:4},(_,j)=>({player:'New'+i+j,playerId:String(90000+i*4+j),classification:'AM',qualificationVerified:true,activeRosterVerified:true,seasonHistoryComplete:true,priorAppearances:0}))}));
 const p=c.newAmStructurePlan_(g,teams);
 assert.equal(p.teams.length,4);assert.equal(p.mappingStart,66);assert.equal(p.averageStart,129);
@@ -106,3 +107,17 @@ console.log('PASS later-event multi-period transfer planning preserves both play
 assert.equal(c.newAmPeriodDone_({status:'Complete'}),true);assert.equal(c.newAmPeriodDone_({status:'Final'}),true);
 assert.equal(c.newAmPeriodDone_({status:'Active'}),false);assert.equal(c.newAmPeriodDone_({status:'Ready'}),false);
 console.log('PASS Season Setup "Complete" counts as a finished prior period');
+
+// Template row archived by an earlier transfer: fall back to another verified row.
+{
+ put(g.avg,123,2,'AM transfer archive: Tmpl');for(let col=3;col<=11;col++)put(g.avg,123,col,'',true);
+ put(g.avg,126,2,'Tmpl2');put(g.list,63,12,'=average2.0!B126',true);
+ for(let col=3;col<=11;col++)put(g.avg,126,col,'=IFERROR(AVERAGE(FILTER($M126:$CG126,$M121:$CG121<>"")),"")',true);
+ for(let col=13;col<=19;col++)put(g.list,63,col,'=IFERROR(AVERAGE(FILTER(average2.0!$M126:$CG126,average2.0!$M121:$CG121<>"")),"")',true);
+ const p2=c.newAmStructurePlan_(g,[teams[1]]),w=p2.requests.filter(x=>x.updateCells).map(x=>x.updateCells);
+ const f=(id,col)=>w.filter(x=>x.start.sheetId===id&&x.start.columnIndex===col).map(x=>x.rows[0].values[0].userEnteredValue.formulaValue).filter(Boolean);
+ const avgC=f(2,2),listM=f(3,12);assert.equal(avgC.length,4);assert.equal(listM.length,4);
+ assert.ok(avgC.every(x=>!/\$M126:|\$M121:/.test(x)));assert.ok(listM.every(x=>!/\$M126:|\$M121:/.test(x)));
+ put(g.list,63,12,'',true);put(g.list,50,12,'',true);assert.throws(()=>c.newAmStructurePlan_(g,[teams[1]]),/template row/);
+ console.log('PASS template fallback after the template player was transferred; no stale row references');
+}
