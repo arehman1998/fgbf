@@ -92,9 +92,18 @@ function newAmTargetSchedule_(periods,target) {
     return periodForMatch_(periods,m.event_id,m.datetime)===target.id;
   });
 }
-function newAmQualificationReport_(periods,target,manifest,scheduled,pro,automatic) {
-  scheduled=scheduled||newAmTargetSchedule_(periods,target);
+// Warm the completed history before qualification is published. This avoids
+// waiting three polling intervals for the 34 Kickoff box scores after the
+// last qualifier appears. Cache only a *complete*, finalized history snapshot.
+function newAmVerifiedHistory_(periods,target) {
+  var prior=periods.filter(function(p){return p.id!==target.id&&p.start<target.start;});
   var cache=CacheService.getScriptCache(),calls=0;
+  var key='newAm:verifiedHistory:'+target.id+':'+prior.map(function(p){return p.id+':'+p.ev+':'+p.end;}).join('|');
+  var cacheable=prior.every(function(p){return String(p.status).toLowerCase()==='final';})&&key.length<=250;
+  if(cacheable){
+    var hit=cache.get(key);
+    if(hit){var parsed=JSON.parse(hit);if(parsed.complete===true)return parsed;}
+  }
   var history=newAmPriorHistory_(periods,target,newAmBpPage_,function(m){
     var k='newAm:maps:'+m.id+':'+m.team_1_score+':'+m.team_2_score,hit=cache.get(k);
     if(hit) return JSON.parse(hit);
@@ -103,10 +112,16 @@ function newAmQualificationReport_(periods,target,manifest,scheduled,pro,automat
     if(r) cache.put(k,JSON.stringify(r),21600);
     return r;
   });
+  if(cacheable){var value=JSON.stringify(history);if(value.length<90000)cache.put(key,value,21600);}
+  return history;
+}
+function newAmQualificationReport_(periods,target,manifest,scheduled,pro,automatic,verifiedHistory) {
+  scheduled=scheduled||newAmTargetSchedule_(periods,target);
+  var history=verifiedHistory||newAmVerifiedHistory_(periods,target);
   var roster=newAmReviewedCandidates_(manifest,target,scheduled,history,true,pro,automatic);
   var candidates=roster.filter(function(p){return !p.returning;});
   var result={status:'VERIFIED_CANDIDATES_LAYOUT_PENDING',period:target.id,candidates:candidates,roster:roster,teams:manifest.teams,faceitOptional:true};
-  console.log(JSON.stringify(result));return result;
+  console.log(JSON.stringify({status:result.status,period:result.period,rosterCount:roster.length,candidateCount:candidates.length}));return result;
 }
 
 // Public CDL schedule monitoring. These are discovery leads, not results.
@@ -274,12 +289,21 @@ function newAmFetchPublicHtml_(url) {
   if(!html||html.length>5000000)throw Error('Unexpected public source response');
   return html;
 }
-function newAmAutomaticQualification_(periods,target,route) {
-  var scheduled=newAmTargetSchedule_(periods,target);
+function newAmAutomaticQualification_(periods,target,route,adapters) {
+  // Optional adapters are used only by deterministic staging fixtures.
+  var io=adapters||{schedule:newAmTargetSchedule_,html:newAmFetchPublicHtml_,history:newAmVerifiedHistory_};
+  var scheduled=io.schedule(periods,target);
   // Complete BP field first; no per-team calls until all four slots are named.
-  var pros=newAmOfficialPros_(newAmFetchPublicHtml_('https://www.callofdutyleague.com/en-us/standings'));
-  var bracket=newAmBracketTeams_(target,scheduled,pros);
-  newAmCdlBracketProof_(newAmFetchPublicHtml_(route.cdlUrl),route.heading,bracket.am);
-  var teams=bracket.am.map(function(t){return newAmBpActiveRoster_(newAmFetchPublicHtml_('https://breakingpoint.gg/teams/'+t.id),t);});
-  return newAmQualificationReport_(periods,target,{period:target.id,eventId:target.ev,qualificationUrl:route.cdlUrl,teams:teams},scheduled,bracket.pro,true);
+  var pros=newAmOfficialPros_(io.html('https://www.callofdutyleague.com/en-us/standings'));
+  var bracket;
+  try{bracket=newAmBracketTeams_(target,scheduled,pros);}
+  catch(e){
+    // While bracket slots are unresolved, prewarm final history in bounded
+    // slices. Source error is still authoritative; never register from leads.
+    try{io.history(periods,target);}catch(warm){console.log('New AM history warmup: '+warm.message);}
+    throw e;
+  }
+  newAmCdlBracketProof_(io.html(route.cdlUrl),route.heading,bracket.am);
+  var teams=bracket.am.map(function(t){return newAmBpActiveRoster_(io.html('https://breakingpoint.gg/teams/'+t.id),t);});
+  return newAmQualificationReport_(periods,target,{period:target.id,eventId:target.ev,qualificationUrl:route.cdlUrl,teams:teams},scheduled,bracket.pro,true,io.history(periods,target));
 }
