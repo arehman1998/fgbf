@@ -584,3 +584,54 @@ both messages appearing in the private channel. Do not repeat the test unless
 there is a discrepancy. One-time authorization flag consumed by sender.
 
 Commissioner confirmed both private Discord messages appeared. Discord delivery is fully verified. Do not repeat Discord or iPhone notification tests. Commissioner clarified release goal: validate automated qualification and registration using controlled historical/synthetic cases before the January qualifier; do not require actual January matches to be played. Real future-source compatibility remains a known limitation; certify the fail-closed handling and monitored qualification-to-registration path before production.
+
+### Per-team intake and CDL source finding — Dec 18, 2026 (Claude)
+
+**Commissioner priority:** register an AM team as soon as its own berth is confirmed,
+not after all four. Implemented on this draft PR; no production switch changed.
+
+- `newAmBracketTeams_`: still requires all 12 official pros in the BP event field;
+  now accepts 1–4 non-pro berths (`complete` flag when all four). More than four or
+  duplicate names fails closed.
+- `newAmCdlBracketProof_`: returns only the BP AM teams the official bracket section
+  names (heading must still be unique). Teams not named are "not yet", never inferred.
+- `newAmAutomaticQualification_`: BP roster pages fetched only for CDL-confirmed teams;
+  report carries 1–4 teams (`fieldComplete`). Manual reviewed manifest also accepts 1–4.
+- `newAmStructurePlan_`: placement per team. A placeholder is free while exactly one
+  block still carries its own logo and no installed qualified team has that name.
+  Order: same-name placeholder (requalifying Kickoff team) → the placeholder holding
+  that team's returning players → next free in route order. A team whose player is
+  still listed in a free placeholder this batch does not overwrite is **deferred**
+  (no write) until that placeholder is used. A team that already owns an installed
+  block but no longer proves (roster changed after install) **fails closed** for
+  commissioner review — never moved or duplicated.
+- `newAmInstallStructure_`: skips teams that already prove; readback only for teams
+  written in this batch; returns `teams`, `placeholders`, `deferred`, `installedTeams`.
+- `newAmDiscoveryPoll_`: registers candidates only from teams whose four players all
+  prove (`INTAKE_PARTIAL` / `INTAKE_COMPLETE` / `INTAKE_WAITING_FOR_LAYOUT`). Polls on
+  every 5-minute tick within 4 days of the event start (qualifiers), 15 min before.
+- Waiver fairness: unchanged individual 48h windows (capped 6h before first match);
+  an earlier-confirmed team's players simply open earlier. One-AM cap, rolling order,
+  returning-AM exclusion and the durable ledger are unchanged.
+
+**CDL source finding (blocking for automatic mode):** the official schedule page
+(`schedule?stage=major-1&tab=minor`) returns no bracket in its raw HTML (checked
+Dec 18 from outside Apps Script: only title/meta). The bracket is rendered client
+side, so the heading parser can never pass natively. A read-only probe
+(`probeCdlMinorBracketSource`, project files `fgbf-site/issue146/CdlBracketProbe.gs`,
+not committed) was sent to the commissioner to run in the isolated project to find
+the data source. Until fixed, automatic mode fails closed at the CDL step and the
+reviewed manifest fallback (`NEW_AM_REVIEWED_QUALIFICATION`, now 1–4 teams) applies.
+
+BP event 1246 snapshot (Dec 18): 16 teams, 12 pros listed; 8 R1 matches each with one
+pro and an empty slot, 4 QF matches with one pro each; no AM named yet.
+
+**Mixed helper:** Appendix A reviewed and committed as `runNewAmMixedStructureStaging`
+(NewAmStaging.gs), now two-step: MIX ONLY 1 (returning DiamondCon) alone — must take
+Gentle Green — then the other three, which also exercises the incremental native path.
+Pass = `MIXED_STAGING_PASS` (16 proofs, history parity, guard clear). Not yet run.
+
+Local tests (simulated, Node): new-am-intake (adds incremental source-to-scheduler
+1 → 3 → 4 teams), new-am-structure (adds incremental placement/deferral/changed
+roster), new-am-mixed-helper (new), plus the other new-am suites and draft-snapshot
+re-run because shared files changed. All pass. No native run yet for these changes.

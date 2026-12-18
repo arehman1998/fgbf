@@ -39,7 +39,55 @@ function newAmStructurePlan_(g,teams) {
   function key(v){return newAmKey_(v);}
   function logoFormula(r){return "='Season Setup'!$B$"+r;}
   function isLogo(t,r,c,old){return String(f(t,r,c)||'')===logoFormula(old);}
-  if(!Array.isArray(teams)||teams.length!==4)throw Error('Exactly four verified complete teams required');
+  if(!Array.isArray(teams)||teams.length<1||teams.length>4)throw Error('One to four verified complete teams required');
+  // Incremental intake. A route placeholder is free while exactly one block
+  // still carries its own logo and no already-installed qualified team owns
+  // that name. Assign: same-name placeholder, else the one holding the
+  // team's returning players, else the next free one in route order. A team
+  // whose player is still listed in a free placeholder that this batch does
+  // not overwrite is deferred (no write) until that placeholder is used.
+  var installedNames=(g.installedTeams||[]).map(key),findLogo=function(team){
+    var row=0;for(var r=29;r<=60;r++)if(key(v(z,r,1))===key(team)){if(row)throw Error('Duplicate logo');row=r;}
+    if(!row)throw Error('Missing placeholder logo '+team);return row;
+  };
+  var free=placeholdersForEvent.filter(function(name){return installedNames.indexOf(key(name))<0;}).map(function(name){
+    var row=findLogo(name),blocks=g.blocks.filter(function(b){return b.sections.HP&&isLogo(s,b.sections.HP.header-1,13,row);});
+    if(blocks.length>1)throw Error('Unrecognized event placeholder '+name);
+    return blocks.length?{name:name,names:blocks[0].sections.HP.players.map(function(p){return p.key;})}:null;
+  }).filter(Boolean);
+  function assign(list){
+    var out=new Array(list.length),used={};
+    function take(i,p){out[i]=p;used[p.name]=true;}
+    list.forEach(function(t,i){var hit=free.filter(function(p){return !used[p.name]&&key(p.name)===key(t.team);})[0];if(hit)take(i,hit);});
+    list.forEach(function(t,i){
+      if(out[i])return;
+      var pk=t.players.map(function(p){return key(p.player);}),hits=free.filter(function(p){return !used[p.name]&&p.names.some(function(n){return pk.indexOf(n)>=0;});});
+      if(hits.length===1)take(i,hits[0]);
+    });
+    list.forEach(function(t,i){if(!out[i]){var hit=free.filter(function(p){return !used[p.name];})[0];if(hit)take(i,hit);}});
+    return out;
+  }
+  // A team that already owns a block in this event (its own logo, not a free
+  // placeholder) but no longer passes the layout proof changed its roster
+  // after installation. Never move or duplicate it: commissioner review.
+  teams.forEach(function(t){
+    var row=0;for(var r=29;r<=60;r++)if(key(v(z,r,1))===key(t.team))row=r;
+    if(row&&!free.some(function(p){return key(p.name)===key(t.team);})&&g.blocks.some(function(b){return b.sections.HP&&isLogo(s,b.sections.HP.header-1,13,row);}))
+      throw Error('Installed team roster changed; commissioner review required: '+t.team);
+  });
+  var deferred=[],assigned;
+  for(;;){
+    assigned=assign(teams);
+    var keep=teams.filter(function(t,i){
+      if(!assigned[i])return false;
+      var pk=t.players.map(function(p){return key(p.player);});
+      return !free.some(function(p){return assigned.indexOf(p)<0&&p.names.some(function(n){return pk.indexOf(n)>=0;});});
+    });
+    if(keep.length===teams.length)break;
+    teams.forEach(function(t){if(keep.indexOf(t)<0)deferred.push(t.team);});
+    teams=keep;
+  }
+  if(!teams.length)return {status:'STAGING_LAYOUT_DEFERRED',requests:[],teams:[],deferred:deferred,historyChecks:[]};
   var keys={},ids={},teamKeys={},prior={},existingLogos={};
   function add(k,kind,row){if(k){var p=prior[k]||(prior[k]={avg:[],helper:[],role:[],map:[]});p[kind].push(row);}}
   for(var n=2;n<=220;n++)add(key(v(a,n,2)),'avg',n);
@@ -81,9 +129,8 @@ function newAmStructurePlan_(g,teams) {
       returning[k]=true;
     });
   });
-  var placeholders=placeholdersForEvent.map(function(team){
-    var oldLogo=0;for(var r=29;r<=60;r++)if(key(v(z,r,1))===key(team)){if(oldLogo)throw Error('Duplicate logo');oldLogo=r;}
-    if(!oldLogo)throw Error('Missing placeholder logo '+team);
+  var placeholders=assigned.map(function(slotInfo){
+    var team=slotInfo.name,oldLogo=findLogo(team);
     var blocks=g.blocks.filter(function(b){return b.sections.HP&&isLogo(s,b.sections.HP.header-1,13,oldLogo);});
     if(blocks.length!==1)throw Error('Unrecognized event placeholder '+team);
     var b=blocks[0], names=b.sections.HP.players.map(function(p){return p.key;});
@@ -208,14 +255,19 @@ function newAmStructurePlan_(g,teams) {
       cell(m,mapStart+n,10,p.player,false);cell(m,mapStart+n,11,t.team,false);
     });
   });
-  return {status:'STAGING_PLAN',requests:req,teams:teams.map(function(t){return t.team;}),averageStart:avStart,mappingStart:mapStart,historyChecks:historyChecks};
+  return {status:'STAGING_PLAN',requests:req,teams:teams.map(function(t){return t.team;}),placeholders:assigned.map(function(p){return p.name;}),deferred:deferred,averageStart:avStart,mappingStart:mapStart,historyChecks:historyChecks};
 }
 function newAmInstallStructure_(ss,apply,report,route,guard) {
-  if(!report.period||!report.roster||report.roster.length!==16||!report.teams)throw Error('Four complete verified Pro-Am rosters required');
+  if(!report.period||!report.roster||!report.teams||!report.teams.length||report.teams.length>4||report.roster.length!==report.teams.length*4)
+    throw Error('One to four complete verified Pro-Am rosters required');
   var periods=seasonPeriods_(),period=periods.filter(function(p){return p.id===report.period;})[0];
   if(!period||Utilities.formatDate(new Date(),PERIOD_TZ,'yyyy-MM-dd')>=period.start)throw Error('Cannot replace played/current event placeholders');
   if(String(route.eventId)!==String(period.ev))throw Error('Event route mismatch');
-  var teams=report.teams.map(function(t){return {team:t.team,logoUrl:t.logoUrl,players:report.roster.filter(function(p){return p.team===t.team;})};});
+  // Teams whose four players already pass the layout proof are installed
+  // (earlier poll, or an unchanged returning team in its own placeholder).
+  var pre={ss:ss},installed=[],teams=report.teams.map(function(t){return {team:t.team,logoUrl:t.logoUrl,players:report.roster.filter(function(p){return p.team===t.team;})};})
+    .filter(function(t){if(t.players.every(function(e){return !newAmLayoutProof_(pre,e);})){installed.push(t.team);return false;}return true;});
+  if(!teams.length)return {status:'STAGING_LAYOUT_INSTALLED',failures:[],players:0,teams:[],installedTeams:installed,requests:0};
   var score=ss.getSheetByName(period.id);
   if(!score)throw Error('Missing target scoring tab');
   var lay=statsLayout_(score);
@@ -223,8 +275,9 @@ function newAmInstallStructure_(ss,apply,report,route,guard) {
   var grids={score:newAmStructureGrid_(score,420,160),avg:newAmStructureGrid_(ss.getSheetByName('average2.0'),220,85),
     list:newAmStructureGrid_(ss.getSheetByName('List2.0'),165,24),mapping:newAmStructureGrid_(ss.getSheetByName('Matchup Center'),199,11),
     logos:newAmStructureGrid_(ss.getSheetByName('Season Setup'),60,4),blocks:lay.teams,points:points,
-    period:period.id,placeholders:route.placeholders,priorPeriods:periods.filter(function(p){return p.start<period.start&&String(p.status).toLowerCase()==='final';}).map(function(p){return p.id;})};
+    period:period.id,placeholders:route.placeholders,installedTeams:installed,priorPeriods:periods.filter(function(p){return p.start<period.start&&String(p.status).toLowerCase()==='final';}).map(function(p){return p.id;})};
   var plan=newAmStructurePlan_(grids,teams);
+  if(plan.status==='STAGING_LAYOUT_DEFERRED')return {status:plan.status,failures:[],players:0,teams:[],deferred:plan.deferred,installedTeams:installed};
   if(apply){
     var props=PropertiesService.getScriptProperties();
     if(props.getProperty(guard))throw Error('Previous layout write needs reconciliation');
@@ -232,7 +285,7 @@ function newAmInstallStructure_(ss,apply,report,route,guard) {
     Sheets.Spreadsheets.batchUpdate({requests:plan.requests},ss.getId());
     SpreadsheetApp.flush();
     var proofCtx={ss:ss};
-    var failures=report.roster.map(function(e){return {player:e.player,error:newAmLayoutProof_(proofCtx,e)};}).filter(function(x){return x.error;});
+    var failures=report.roster.filter(function(e){return plan.teams.indexOf(e.team)>=0;}).map(function(e){return {player:e.player,error:newAmLayoutProof_(proofCtx,e)};}).filter(function(x){return x.error;});
     var av=ss.getSheetByName('average2.0'),list=ss.getSheetByName('List2.0');
     function same(x,y){return typeof x==='number'&&typeof y==='number'?Math.abs(x-y)<1e-8:String(x==null?'':x)===String(y==null?'':y);}
     plan.historyChecks.forEach(function(h){
@@ -242,9 +295,9 @@ function newAmInstallStructure_(ss,apply,report,route,guard) {
         failures.push({player:h.player,error:'Historical average/series formula or score parity mismatch'});
     });
     if(!failures.length)props.deleteProperty(guard);
-    return {status:failures.length?'STAGING_READBACK_FAILED':'STAGING_LAYOUT_INSTALLED',failures:failures,players:report.roster.length};
+    return {status:failures.length?'STAGING_READBACK_FAILED':'STAGING_LAYOUT_INSTALLED',failures:failures,players:plan.teams.length*4,teams:plan.teams,placeholders:plan.placeholders,deferred:plan.deferred,installedTeams:installed};
   }
-  return {status:plan.status,requests:plan.requests.length,teams:plan.teams};
+  return {status:plan.status,requests:plan.requests.length,teams:plan.teams,placeholders:plan.placeholders,deferred:plan.deferred};
 }
 function newAmStagingStructure_(apply,report) {
   var ss=newAmStagingWorkbook_(),props=PropertiesService.getScriptProperties();
@@ -285,7 +338,7 @@ function runNewAmStagingIntake() {
   var ss=newAmStagingWorkbook_(),props=PropertiesService.getScriptProperties();
   if(props.getProperty('NEW_AM_STAGING_STRUCTURE_ENABLED')!=='true'||props.getProperty('NEW_AM_STAGING_LAYOUT_UNCONFIRMED'))throw Error('Staging intake disabled or prior layout needs reconciliation');
   var report=previewNewAmQualification();
-  if(!report.roster||report.roster.length!==16)return report;
+  if(!report.roster||!report.teams||!report.teams.length||report.roster.length!==report.teams.length*4)return report;
   var lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
     var proofCtx={ss:ss};

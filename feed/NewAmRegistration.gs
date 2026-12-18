@@ -157,7 +157,10 @@ function newAmDiscoveryPoll_(io) {
   var routes=newAmRoutes_(props),target=newAmScheduledTarget_(periods,routes,today);
   if(!target)return;
   var route=newAmRoute_(target,routes),key='newAm:lastDiscovery:'+target.id;
-  if(+now-Number(props.getProperty(key)||0)<15*60000)return;
+  // Qualifiers finish a few days before a Minor, so poll on every 5-minute
+  // tick inside that window (fast registration) and every 15 minutes before it.
+  var fast=Date.parse(target.start)-Date.parse(today)<=4*86400000;
+  if(+now-Number(props.getProperty(key)||0)<(fast?5:15)*60000-30000)return;
   props.setProperty(key,String(+now));
   var report,manual=JSON.parse(props.getProperty('NEW_AM_REVIEWED_QUALIFICATION')||'null');
   try{report=io.automatic(periods,target,route);}
@@ -165,7 +168,9 @@ function newAmDiscoveryPoll_(io) {
     if(!manual||manual.period!==target.id||String(manual.eventId)!==String(target.ev))throw sourceError;
     report=io.manual();
   }
-  if(!report.roster||report.roster.length!==16||report.period!==target.id)throw Error('No verified full event roster');
+  // Incremental: one to four confirmed teams, each with four verified identities.
+  if(!report.teams||!report.teams.length||report.teams.length>4||!report.roster||report.roster.length!==report.teams.length*4||report.period!==target.id)
+    throw Error('No verified team roster');
   var user=io.userLock(),script=io.scriptLock();
   function retrySoon(){if(props.getProperty(key)===String(+now))props.deleteProperty(key);}
   if(!user.tryLock(0)){retrySoon();return;}
@@ -174,22 +179,29 @@ function newAmDiscoveryPoll_(io) {
     try{
       var ss=io.sheet(props.getProperty('SHEET_ID')),guard='newAm:structureUnconfirmed:'+ss.getId()+':'+target.id;
       if(props.getProperty(guard))throw Error('Previous structural transaction requires reconciliation');
-      var ctx=io.context();
+      var ctx=io.context(),layout=null;
       if(ctx.ss.getId()!==ss.getId()||ctx.phase.kind==='unknown')throw Error('Workbook or waiver phase unverified');
       if(report.roster.some(function(e){return !!io.proof(ctx,e);})){
         if(props.getProperty('NEW_AM_STRUCTURE_ENABLED')!=='true')throw Error('Automatic structural installation disabled');
-        var layout=io.install(ss,true,report,route,guard);
-        if(layout.status!=='STAGING_LAYOUT_INSTALLED')throw Error('Structural readback failed: '+JSON.stringify(layout.failures));
-        ctx=io.context();
+        layout=io.install(ss,true,report,route,guard);
+        if(layout.status!=='STAGING_LAYOUT_INSTALLED'&&layout.status!=='STAGING_LAYOUT_DEFERRED')throw Error('Structural readback failed: '+JSON.stringify(layout.failures));
+        if(layout.status==='STAGING_LAYOUT_INSTALLED')ctx=io.context();
       }
-      // Require all layouts, including returning AMs, before exposing any player.
-      report.roster.forEach(function(e){var err=io.proof(ctx,e);if(err)throw Error(e.player+': '+err);});
-      if(report.candidates.some(function(e){return !newAmRecords_(ctx.rows).some(function(r){return newAmKey_(r.add)===newAmKey_(e.player);});})&&ctx.phase.kind!=='locked'&&ctx.phase.kind!=='form'&&(!ctx.phase.firstKnown||!ctx.phase.lockAt))
+      // A team is exposed only when all four of its players (returning ones
+      // included) pass the layout proof. Other teams wait for a later poll.
+      var ready=report.teams.filter(function(t){
+        var players=report.roster.filter(function(e){return e.team===t.team;});
+        return players.length===4&&players.every(function(e){return !io.proof(ctx,e);});
+      }).map(function(t){return t.team;});
+      var waiting=report.teams.map(function(t){return t.team;}).filter(function(n){return ready.indexOf(n)<0;});
+      if(!ready.length)return {status:'INTAKE_WAITING_FOR_LAYOUT',period:target.id,waiting:waiting,deferred:layout&&layout.deferred||[]};
+      var candidates=report.candidates.filter(function(e){return ready.indexOf(e.team)>=0;});
+      if(candidates.some(function(e){return !newAmRecords_(ctx.rows).some(function(r){return newAmKey_(r.add)===newAmKey_(e.player);});})&&ctx.phase.kind!=='locked'&&ctx.phase.kind!=='form'&&(!ctx.phase.firstKnown||!ctx.phase.lockAt))
         throw Error('First match time unverified; waiver not registered');
-      var result=io.register(ctx,report.candidates,false);
+      var result=io.register(ctx,candidates,false);
       if(result.requests)ctx=io.context();
       io.publish(ctx);
-      return {status:"INTAKE_COMPLETE",period:target.id,registrations:result.results,requests:result.requests};
+      return {status:ready.length===4?'INTAKE_COMPLETE':'INTAKE_PARTIAL',period:target.id,teams:ready,waiting:waiting,registrations:result.results,requests:result.requests};
     }finally{script.releaseLock();}
   }finally{user.releaseLock();}
 }

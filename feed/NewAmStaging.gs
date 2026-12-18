@@ -347,3 +347,48 @@ function runNewAmStagingTimedFixture(event) {
     PropertiesService.getScriptProperties().deleteProperty('newAm:stageFixtureTrigger');
   }
 }
+
+// Native whole-installer exercise on a SECOND disposable private workbook
+// (Appendix A of the Dec 17 handoff, reviewed). Runs the incremental path the
+// real scheduler uses: one team first (it carries returning DiamondCon, so it
+// must take the Gentle Green placeholder), then the other three. Structure
+// only: no ledger/pool writes, owner Moves/Lineup code or notifications.
+// Never switches SHEET_ID. A result other than MIXED_STAGING_PASS is not a pass.
+function runNewAmMixedStructureStaging() {
+  newAmSyntheticStagingReport_(); // proves this is the isolated Issue 146 project
+  var props=PropertiesService.getScriptProperties(),id=props.getProperty('NEW_AM_MIXED_STAGE_SHEET_ID');
+  if(!id||id==='16wbxrZbeQEJnjivgmYhmzOSRuZexzwawpEf-R5X0Wps'||id===props.getProperty('SHEET_ID'))throw Error('Configure a separate disposable mixed staging workbook');
+  var ss=SpreadsheetApp.openById(id);
+  if(ss.getName()!=='FGBF 2027 — Issue 146 MIXED STAGING (disposable synthetic test)')throw Error('Mixed staging copy mismatch');
+  var period='min1.2',route=AM_INTAKE_ROUTES[period],guard='newAm:structureUnconfirmed:'+ss.getId()+':'+period;
+  if(props.getProperty(guard))throw Error('Previous mixed staging write needs inspection before any retry');
+  var logo='https://dfpiiufxcciujugzjvgx.supabase.co/storage/v1/object/public/teams/Team%20Logos/Open/Huntsmenlogo_square.webp',roster=[],teams=[];
+  for(var t=1;t<=4;t++){
+    var name='MIX ONLY '+t;teams.push({team:name,logoUrl:logo});
+    for(var p=1;p<=4;p++){
+      var returning=t===1&&p===1;
+      roster.push({player:returning?'DiamondCon':'MIXSTAGE'+t+'P'+p,playerId:returning?'67':String(991000+t*10+p),team:name,period:period,
+        classification:'AM',qualificationVerified:true,activeRosterVerified:true,seasonHistoryComplete:true,priorAppearances:returning?1:0,returning:returning});
+    }
+  }
+  function part(n){var names=teams.slice(0,n).map(function(x){return x.team;});
+    var r=roster.filter(function(e){return names.indexOf(e.team)>=0;});
+    return {period:period,teams:teams.slice(0,n),roster:r,candidates:r.filter(function(e){return !e.returning;})};}
+  var lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    var hist=ss.getSheetByName('min1.1').getRange('A1:ET420');
+    function hash(){return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([hist.getFormulas(),hist.getValues()])));}
+    var before=hash(),t0=Date.now();
+    var first=newAmInstallStructure_(ss,true,part(1),route,guard),t1=Date.now();
+    var second=first.status==='STAGING_LAYOUT_INSTALLED'?newAmInstallStructure_(ss,true,part(4),route,guard):null,t2=Date.now();
+    var proof={ss:ss},failures=roster.map(function(e){return {player:e.player,error:newAmLayoutProof_(proof,e)};}).filter(function(x){return x.error;});
+    var parity=before===hash();
+    var pass=first.status==='STAGING_LAYOUT_INSTALLED'&&String(first.placeholders)==='Gentle Green'&&
+      second&&second.status==='STAGING_LAYOUT_INSTALLED'&&second.teams.length===3&&!failures.length&&parity&&!props.getProperty(guard);
+    var summary={status:pass?'MIXED_STAGING_PASS':'MIXED_STAGING_FAIL',
+      step1:{status:first.status,teams:first.teams,placeholders:first.placeholders,failures:first.failures,seconds:(t1-t0)/1000},
+      step2:second&&{status:second.status,teams:second.teams,placeholders:second.placeholders,installedSkipped:second.installedTeams,failures:second.failures,seconds:(t2-t1)/1000},
+      layoutProofs:16-failures.length,proofFailures:failures,returningTransfer:'DiamondCon',historicalScoreParity:parity,guardSet:!!props.getProperty(guard),fixtureOnly:true};
+    console.log(JSON.stringify(summary));return summary;
+  }finally{lock.releaseLock();}
+}

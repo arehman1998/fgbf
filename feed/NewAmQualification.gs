@@ -14,7 +14,7 @@ function newAmEvidenceUrl_(url,kind) {
 function newAmReviewedCandidates_(manifest,target,scheduled,history,includeReturning,verifiedProIds,automatic) {
   if(!manifest || manifest.period!==target.id || String(manifest.eventId)!==String(target.ev) ||
      (!automatic && (manifest.reviewed!==true || !manifest.reviewer)) || !newAmEvidenceUrl_(manifest.qualificationUrl,'cdl') ||
-     !Array.isArray(manifest.teams) || manifest.teams.length!==4) throw Error('Four commissioner-reviewed CDL qualifiers required');
+     !Array.isArray(manifest.teams) || manifest.teams.length<1 || manifest.teams.length>4) throw Error('One to four commissioner-reviewed CDL qualifiers required');
   var pro=verifiedProIds||AM_VERIFIED_PRO_IDS[String(target.ev)];
   if(!pro) throw Error('Missing verified pro-team classification for event');
   if(!history || history.complete!==true) throw Error('Incomplete season history');
@@ -120,8 +120,11 @@ function newAmQualificationReport_(periods,target,manifest,scheduled,pro,automat
   var history=verifiedHistory||newAmVerifiedHistory_(periods,target);
   var roster=newAmReviewedCandidates_(manifest,target,scheduled,history,true,pro,automatic);
   var candidates=roster.filter(function(p){return !p.returning;});
-  var result={status:'VERIFIED_CANDIDATES_LAYOUT_PENDING',period:target.id,candidates:candidates,roster:roster,teams:manifest.teams,faceitOptional:true};
-  console.log(JSON.stringify({status:result.status,period:result.period,rosterCount:roster.length,candidateCount:candidates.length}));return result;
+  // Incremental intake: each confirmed team is complete on its own (four
+  // verified identities). fieldComplete is informational only.
+  if(roster.length!==manifest.teams.length*4)throw Error('Every confirmed team needs four verified identities');
+  var result={status:'VERIFIED_CANDIDATES_LAYOUT_PENDING',period:target.id,candidates:candidates,roster:roster,teams:manifest.teams,fieldComplete:manifest.teams.length===4,faceitOptional:true};
+  console.log(JSON.stringify({status:result.status,period:result.period,teams:manifest.teams.length,rosterCount:roster.length,candidateCount:candidates.length}));return result;
 }
 
 // Public CDL schedule monitoring. These are discovery leads, not results.
@@ -246,9 +249,12 @@ function newAmBracketTeams_(target,scheduled,officialPros) {
     });
   });
   Object.keys(teams).forEach(function(id){var t=teams[id];(officialPros.indexOf(newAmTeamKey_(t.name))>=0?pros:ams).push(t);});
-  if(pros.length!==12||new Set(pros.map(function(t){return newAmTeamKey_(t.name);})).size!==12||ams.length!==4||
-    new Set(ams.map(function(t){return newAmTeamKey_(t.name);})).size!==4)throw Error('Awaiting full 12-pro / four-AM BP event field');
-  return {pro:pros.map(function(t){return t.id;}),am:ams};
+  // All 12 official pros must be present (so any other named team is a
+  // non-pro berth). AM berths are accepted one at a time as BP fills them.
+  if(pros.length!==12||new Set(pros.map(function(t){return newAmTeamKey_(t.name);})).size!==12)throw Error('Awaiting full 12-pro BP event field');
+  if(!ams.length)throw Error('Awaiting first AM berth in BP event field');
+  if(ams.length>4||new Set(ams.map(function(t){return newAmTeamKey_(t.name);})).size!==ams.length)throw Error('Unexpected AM field: more than four or duplicate names');
+  return {pro:pros.map(function(t){return t.id;}),am:ams,complete:ams.length===4};
 }
 function newAmCdlBracketProof_(html,heading,teams) {
   var clean=String(html).replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,' ');
@@ -258,8 +264,9 @@ function newAmCdlBracketProof_(html,heading,teams) {
   var h=found[0],end=clean.length;
   headings.forEach(function(n){if(n.index>h.index&&Number(n[1])<=Number(h[1]))end=Math.min(end,n.index);});
   var section=clean.slice(h.index+h[0].length,end),texts=Array.from(section.matchAll(/>([^<>]+)</g)).map(function(x){return newAmTeamKey_(newAmPlain_(x[1]));});
-  if(!teams.every(function(t){return texts.indexOf(newAmTeamKey_(t.name))>=0;}))throw Error('Official CDL target bracket does not confirm all four AM berths');
-  return true;
+  // Returns only the BP AM teams the official bracket section names. A team
+  // missing from the section is simply not confirmed yet (never inferred).
+  return teams.filter(function(t){return texts.indexOf(newAmTeamKey_(t.name))>=0;});
 }
 function newAmBpActiveRoster_(html,team) {
   var clean=String(html).replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,' ');
@@ -303,7 +310,11 @@ function newAmAutomaticQualification_(periods,target,route,adapters) {
     try{io.history(periods,target);}catch(warm){console.log('New AM history warmup: '+warm.message);}
     throw e;
   }
-  newAmCdlBracketProof_(io.html(route.cdlUrl),route.heading,bracket.am);
-  var teams=bracket.am.map(function(t){return newAmBpActiveRoster_(io.html('https://breakingpoint.gg/teams/'+t.id),t);});
+  // Per-team confirmation: a team is registered as soon as BP lists it in
+  // the target event AND the official CDL bracket names it. The other berths
+  // follow on later polls; nothing is inferred for teams not yet named.
+  var confirmed=newAmCdlBracketProof_(io.html(route.cdlUrl),route.heading,bracket.am);
+  if(!confirmed.length)throw Error('Official CDL target bracket does not confirm any BP AM berth yet');
+  var teams=confirmed.map(function(t){return newAmBpActiveRoster_(io.html('https://breakingpoint.gg/teams/'+t.id),t);});
   return newAmQualificationReport_(periods,target,{period:target.id,eventId:target.ev,qualificationUrl:route.cdlUrl,teams:teams},scheduled,bracket.pro,true,io.history(periods,target));
 }

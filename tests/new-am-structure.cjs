@@ -79,3 +79,27 @@ assert.ok(future.requests.some(x=>x.updateCells?.rows[0].values[0].userEnteredVa
 assert.equal(future.historyChecks[0].series.length,2);
 assert.ok(future.historyChecks[0].series.some(x=>x.formula==='=min1.2!G301'));
 console.log('PASS later-event multi-period transfer planning preserves both played periods');
+// Incremental intake: one team at a time into the right free placeholder.
+{
+ const names=p=>p.requests.filter(x=>x.updateCells&&x.updateCells.start.sheetId===1&&x.updateCells.start.columnIndex===1).length;
+ const one=c.newAmStructurePlan_(g,[teams[1]]);
+ assert.deepEqual(Array.from(one.placeholders),['Huntsmen']);assert.equal(names(one),12);
+ const pink=c.newAmStructurePlan_(g,[{...structuredClone(teams[2]),team:'Gentle Pink'}]);
+ assert.deepEqual(Array.from(pink.placeholders),['Gentle Pink']);
+ assert.equal(pink.requests.filter(x=>x.updateCells&&x.updateCells.start.sheetId===5).length,0); // existing logo row reused
+ g.installedTeams=['Huntsmen'];
+ assert.deepEqual(Array.from(c.newAmStructurePlan_(g,[teams[1]]).placeholders),['OMiT Brooklyn']);
+ // Purj is still listed in the Huntsmen placeholder: his new team must take that block, or wait.
+ g.installedTeams=[];
+ assert.deepEqual(Array.from(c.newAmStructurePlan_(g,[transfer[0]]).placeholders),['Huntsmen']);
+ const split=structuredClone(transfer[0]);split.players[1]={...split.players[1],player:'DiamondCon',playerId:'67',priorAppearances:1};
+ const wait=c.newAmStructurePlan_(g,[split]);
+ assert.equal(wait.status,'STAGING_LAYOUT_DEFERRED');assert.deepEqual(Array.from(wait.deferred),['New transfer team']);assert.equal(wait.requests.length,0);
+ // A team that already owns an installed block but changed its roster: fail closed.
+ put(g.logos,45,1,'Installed X');put(g.logos,45,2,'=IMAGE("x")',true);
+ const gg=g.blocks[3].sections.HP.header-1;put(g.score,gg,13,logo(45),true);
+ assert.throws(()=>c.newAmStructurePlan_(g,[{...structuredClone(teams[0]),team:'Installed X'}]),/roster changed/);
+ assert.deepEqual(Array.from(c.newAmStructurePlan_(g,[teams[1],teams[2],teams[3]]).placeholders),['Huntsmen','OMiT Brooklyn','Gentle Pink']);
+ put(g.score,gg,13,logo(32),true);put(g.logos,45,1,'');put(g.logos,45,2,'',true);
+ console.log('PASS incremental placement: single team, same-name requalifier, installed-team skip, returning-player block, deferral, changed-roster guard');
+}
