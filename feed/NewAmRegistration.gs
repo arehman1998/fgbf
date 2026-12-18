@@ -139,43 +139,57 @@ function newAmScheduledTarget_(periods,routes,today) {
   }).sort(function(a,b){return a.start.localeCompare(b.start);})[0]||null;
 }
 function newAmDiscoveryTick_() {
-  var props=PropertiesService.getScriptProperties();
+  return newAmDiscoveryPoll_({
+    props:PropertiesService.getScriptProperties(),now:new Date(),
+    periods:seasonPeriods_,today:function(now){return Utilities.formatDate(now,PERIOD_TZ,'yyyy-MM-dd');},
+    automatic:newAmAutomaticQualification_,manual:previewNewAmQualification,
+    userLock:function(){return LockService.getUserLock();},scriptLock:function(){return LockService.getScriptLock();},
+    sheet:function(id){return SpreadsheetApp.openById(id);},context:function(){return movesCtx_(new Date(),true);},
+    proof:newAmLayoutProof_,install:newAmInstallStructure_,register:newAmRegisterBatch_,publish:newAmPublish_
+  });
+}
+// Explicit dependency boundary permits a native, isolated timed fixture to
+// exercise exactly the scheduler orchestration without touching league data.
+function newAmDiscoveryPoll_(io) {
+  var props=io.props;
   if(props.getProperty('NEW_AM_DISCOVERY_ENABLED')!=='true')return;
-  var now=new Date(),periods=seasonPeriods_(),today=Utilities.formatDate(now,PERIOD_TZ,'yyyy-MM-dd');
+  var now=io.now,periods=io.periods(),today=io.today(now);
   var routes=newAmRoutes_(props),target=newAmScheduledTarget_(periods,routes,today);
   if(!target)return;
   var route=newAmRoute_(target,routes),key='newAm:lastDiscovery:'+target.id;
   if(+now-Number(props.getProperty(key)||0)<15*60000)return;
   props.setProperty(key,String(+now));
   var report,manual=JSON.parse(props.getProperty('NEW_AM_REVIEWED_QUALIFICATION')||'null');
-  try{report=newAmAutomaticQualification_(periods,target,route);}
+  try{report=io.automatic(periods,target,route);}
   catch(sourceError){
     if(!manual||manual.period!==target.id||String(manual.eventId)!==String(target.ev))throw sourceError;
-    report=previewNewAmQualification();
+    report=io.manual();
   }
   if(!report.roster||report.roster.length!==16||report.period!==target.id)throw Error('No verified full event roster');
-  var user=LockService.getUserLock(),script=LockService.getScriptLock();
-  if(!user.tryLock(0))return;
+  var user=io.userLock(),script=io.scriptLock();
+  function retrySoon(){if(props.getProperty(key)===String(+now))props.deleteProperty(key);}
+  if(!user.tryLock(0)){retrySoon();return;}
   try{
-    if(!script.tryLock(0))return;
+    if(!script.tryLock(0)){retrySoon();return;}
     try{
-      var ss=SpreadsheetApp.openById(props.getProperty('SHEET_ID')),guard='newAm:structureUnconfirmed:'+ss.getId()+':'+target.id;
+      var ss=io.sheet(props.getProperty('SHEET_ID')),guard='newAm:structureUnconfirmed:'+ss.getId()+':'+target.id;
       if(props.getProperty(guard))throw Error('Previous structural transaction requires reconciliation');
-      var ctx=movesCtx_(new Date(),true);
+      var ctx=io.context();
       if(ctx.ss.getId()!==ss.getId()||ctx.phase.kind==='unknown')throw Error('Workbook or waiver phase unverified');
-      if(report.roster.some(function(e){return !!newAmLayoutProof_(ctx,e);})){
+      if(report.roster.some(function(e){return !!io.proof(ctx,e);})){
         if(props.getProperty('NEW_AM_STRUCTURE_ENABLED')!=='true')throw Error('Automatic structural installation disabled');
-        var layout=newAmInstallStructure_(ss,true,report,route,guard);
+        var layout=io.install(ss,true,report,route,guard);
         if(layout.status!=='STAGING_LAYOUT_INSTALLED')throw Error('Structural readback failed: '+JSON.stringify(layout.failures));
-        ctx=movesCtx_(new Date(),true);
+        ctx=io.context();
       }
       // Require all layouts, including returning AMs, before exposing any player.
-      report.roster.forEach(function(e){var err=newAmLayoutProof_(ctx,e);if(err)throw Error(e.player+': '+err);});
+      report.roster.forEach(function(e){var err=io.proof(ctx,e);if(err)throw Error(e.player+': '+err);});
       if(report.candidates.some(function(e){return !newAmRecords_(ctx.rows).some(function(r){return newAmKey_(r.add)===newAmKey_(e.player);});})&&ctx.phase.kind!=='locked'&&ctx.phase.kind!=='form'&&(!ctx.phase.firstKnown||!ctx.phase.lockAt))
         throw Error('First match time unverified; waiver not registered');
-      var result=newAmRegisterBatch_(ctx,report.candidates,false);
-      if(result.requests)ctx=movesCtx_(new Date(),true);
-      newAmPublish_(ctx);
+      var result=io.register(ctx,report.candidates,false);
+      if(result.requests)ctx=io.context();
+      io.publish(ctx);
+      return {status:"INTAKE_COMPLETE",period:target.id,registrations:result.results,requests:result.requests};
     }finally{script.releaseLock();}
   }finally{user.releaseLock();}
 }
