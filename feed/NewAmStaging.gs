@@ -286,3 +286,64 @@ function runNewAmSyntheticFreshBatchStaging() {
     }finally{script.releaseLock();}
   }finally{user.releaseLock();}
 }
+
+// Exactly one isolated time-driven execution. No production trigger, real
+// source call, workbook mutation, private lineup access or provider delivery.
+function scheduleNewAmStagingFixture() {
+  newAmSyntheticStagingReport_(); // exact workbook ID AND name guard
+  var handler='runNewAmStagingTimedFixture';
+  if(ScriptApp.getProjectTriggers().some(function(t){return t.getHandlerFunction()===handler;}))
+    throw Error('Staging fixture trigger already pending');
+  var trigger=ScriptApp.newTrigger(handler).timeBased().after(60000).create();
+  PropertiesService.getScriptProperties().setProperty('newAm:stageFixtureTrigger',trigger.getUniqueId());
+  console.log('STAGING_FIXTURE_SCHEDULED '+trigger.getUniqueId());
+}
+function runNewAmStagingTimedFixture(event) {
+  var x=newAmSyntheticStagingReport_(),handler='runNewAmStagingTimedFixture';
+  try {
+    if(!event||!event.triggerUid||String(event.triggerUid)!==PropertiesService.getScriptProperties().getProperty('newAm:stageFixtureTrigger'))
+      throw Error('Run this fixture using scheduleNewAmStagingFixture only');
+    var period={id:'min1.2',ev:'1246',start:'2027-01-08',end:'2027-01-10',status:'Upcoming'};
+    var now=new Date('2027-01-06T16:00:00Z'),route=AM_INTAKE_ROUTES[period.id],pro=[],ams=[],matches=[],pages={};
+    for(var i=0;i<16;i++){
+      var name=i<12?'Fixture Pro '+i:'Fixture AM '+i;
+      (i<12?pro:ams).push(name);
+      matches.push({event_id:1246,team_1_id:i+1,team1:{name:name},team_2_id:1,team2:{name:'Fixture Pro 0'}});
+      if(i>=12){
+        var roster=[];
+        for(var j=0;j<4;j++){
+          var tag=i===12&&j===0?'Purj':'Fixture'+i+'P'+j,id=tag==='Purj'?'98':String(990000+i*4+j);
+          roster.push('<a href="/players/'+id+'/'+tag+'">'+tag+'</a>');
+        }
+        pages['https://breakingpoint.gg/teams/'+(i+1)]='<img alt="'+name+' logo" src="https://dfpiiufxcciujugzjvgx.supabase.co/storage/v1/object/public/teams/fixture.png"><h1>'+name+'</h1>'+roster.join('')+'<p>Last 5 Matches</p>';
+      }
+    }
+    pages['https://www.callofdutyleague.com/en-us/standings']='<script id="__NEXT_DATA__">'+JSON.stringify({props:{pageProps:{blocks:[{cdlContainerBlockList:{items:[{key:'2027',blocks:[{tabs:{tabs:[{title:'Regular Season',blocks:[{cdlProStandings:{standings:pro.map(function(n){return {teamCard:{name:n}};})}}]}]}}]}]}}]}}})+'</script>';
+    pages[route.cdlUrl]='<h2>'+route.heading+'</h2>'+ams.map(function(n){return '<div>'+n+'</div>';}).join('');
+    var history={complete:true,ids:{98:true},tags:{purj:true},byTag:{purj:'98'},byId:{98:{purj:true}}};
+    var data={NEW_AM_DISCOVERY_ENABLED:'true',NEW_AM_STRUCTURE_ENABLED:'true',SHEET_ID:x.ss.getId()},rows=[],installed=false,installCount=0,registrationCount=0,publishCount=0;
+    var props={getProperty:function(k){return data[k]||null;},setProperty:function(k,v){data[k]=v;},deleteProperty:function(k){delete data[k];}};
+    var fakeContext=function(){return {ss:x.ss,rows:rows,phase:{kind:'fa',firstKnown:true,lockAt:new Date('2027-01-08T16:00:00Z')},now:now};};
+    var io={props:props,now:now,periods:function(){return [period];},today:function(){return '2027-01-06';},
+      automatic:function(p,t,r){return newAmAutomaticQualification_(p,t,r,{schedule:function(){return matches;},html:function(url){if(!pages[url])throw Error('Unexpected fixture URL');return pages[url];},history:function(){return history;}});},
+      manual:function(){throw Error('Unexpected manual fallback');},userLock:function(){return LockService.getUserLock();},scriptLock:function(){return LockService.getScriptLock();},
+      sheet:function(){return x.ss;},context:fakeContext,proof:function(){return installed?null:'fixture missing layout';},
+      install:function(ss,apply,report){if(report.roster.length!==16||report.candidates.length!==15||!report.roster.some(function(p){return p.player==='Purj'&&p.returning;}))throw Error('Mixed roster mismatch');installed=true;installCount++;return {status:'STAGING_LAYOUT_INSTALLED'};},
+      register:function(ctx,candidates){if(rows.length)return {requests:0,results:[]};var requests=[];candidates.forEach(function(e,i){
+        var plan=newAmRegistrationPlan_(Object.assign({},e,{layoutVerified:true}),rows,[],now,ctx.phase);
+        if(!plan.ok||plan.status!=='AM open'||plan.until.toISOString()!=='2027-01-08T10:00:00.000Z')throw Error('Fixture waiver timing mismatch');
+        var id='N-fixture-'+i;requests=requests.concat(newAmAtomicPlan_(plan,1,2,i+2,i+2,id));rows.push({id:id,add:e.player,status:plan.status});
+      });registrationCount++;return {requests:requests.length,results:rows};},
+      publish:function(){publishCount++;}};
+    var first=newAmDiscoveryPoll_(io);
+    if(!first||first.requests!==45||rows.length!==15||installCount!==1||registrationCount!==1)throw Error('Fixture intake did not complete');
+    if(newAmDiscoveryPoll_(io)!==undefined)throw Error('Fixture throttle did not hold');
+    delete data['newAm:lastDiscovery:min1.2'];
+    var retry=newAmDiscoveryPoll_(io);
+    if(!retry||retry.requests!==0||registrationCount!==1||installCount!==1||publishCount!==2)throw Error('Fixture retry was not idempotent');
+    console.log(JSON.stringify({status:'STAGING_TIMED_FIXTURE_PASS',triggered:true,verifiedRoster:16,newWaivers:rows.length,returning:1,plannedRequests:first.requests,retryRequests:retry.requests,fixtureOnly:true,nativeSheetWrites:0,providerSends:0}));
+  } finally {
+    ScriptApp.getProjectTriggers().filter(function(t){return t.getHandlerFunction()===handler;}).forEach(function(t){ScriptApp.deleteTrigger(t);});
+    PropertiesService.getScriptProperties().deleteProperty('newAm:stageFixtureTrigger');
+  }
+}
