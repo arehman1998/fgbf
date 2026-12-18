@@ -147,7 +147,13 @@ window.FGBF_ADAPTER = (() => {
       if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
       d = merge(d, st);
     } else {
-      d = await getJson(cfg.snapshotUrl);
+      const [snapshot, st] = await Promise.all([
+        getJson(cfg.snapshotUrl), cfg.staticUrl ? getJson(cfg.staticUrl, 20000, opts.signal).catch(() => ({})) : {}
+      ]);
+      d = snapshot;
+      // Staging and offline snapshots must also expose the archived draft.
+      // Preserve a draft already embedded in a snapshot; static data is fallback.
+      if (d && !d.draft?.picks?.length && window.FGBF_DRAFT) d.draft = window.FGBF_DRAFT(st?.draft);
       const errs = validate(d);
       if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
     }
