@@ -78,3 +78,13 @@ console.log('PASS independent notices, sanitized public snapshot, atomic registr
   missing=true;assert.throws(()=>c.newAmRegisterBatch_(ctx,roster,false),/Native registration readback mismatch/);assert.equal(writes,2);
   console.log('PASS atomic 16-player batch, unique pool slots, ambiguous response, durable ledger retry and duplicate guard');
 }
+
+{
+ const ctx={ss:{getId:()=> 'waiver-stage'},now:t,rows:[{id:'N-fail',add:'Rookie',status:'AM open'}],phase:{kind:'fa'},rosters:{ar:Array.from({length:6},(_,i)=>({name:'P'+i}))}};
+ let attempts=0,cleared=0;
+ c.newAmDue_=()=>['N-fail'];c.runClaims_=()=>{attempts++;throw Error('partial legacy award')};c.clearNewAm_=()=>{cleared++};
+ assert.throws(()=>c.settleNewAm_(ctx),/partial legacy award/);assert.ok(store.get('newAm:claimUnconfirmed:waiver-stage'));
+ assert.throws(()=>c.settleNewAm_(ctx),/requires reconciliation/);assert.equal(attempts,1);assert.equal(cleared,0);
+ store.delete('newAm:claimUnconfirmed:waiver-stage');c.runClaims_=()=>({ok:true});c.settleNewAm_(ctx);assert.equal(cleared,1);assert.equal(store.has('newAm:claimUnconfirmed:waiver-stage'),false);
+ console.log('PASS durable guard prevents a blind retry following an ambiguous individual AM claim award');
+}
