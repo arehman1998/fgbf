@@ -118,21 +118,51 @@ function clearNewAm_(ctx, ids) {
   snapDrop_('moves:v2:snap');
   CacheService.getScriptCache().remove('raw:n');
 }
+// Use the same durable guard for standalone and regular-window AM claims.
+function newAmClaimGuard_(ctx) {
+  return 'newAm:claimUnconfirmed:'+ctx.ss.getId();
+}
+function newAmAssertClaimClear_(ctx) {
+  if(PropertiesService.getScriptProperties().getProperty(newAmClaimGuard_(ctx)))
+    throw Error('Prior individual AM claim award requires reconciliation');
+}
+// Only resume the idempotent clearance phase after the complete legacy award
+// call returned successfully. An ambiguous award still requires human review.
+function newAmRecoverClearance_(ctx) {
+  var props=PropertiesService.getScriptProperties(),key=newAmClaimGuard_(ctx),raw=props.getProperty(key);
+  if(!raw)return false;
+  var saved=JSON.parse(raw);
+  if(saved.stage!=='awardsComplete'||!Array.isArray(saved.amIds)||!saved.amIds.length||
+    saved.amIds.some(function(id){return !newAmRecords_(ctx.rows).some(function(r){return r.id===id;});}))
+    throw Error('Prior individual AM claim award requires reconciliation');
+  var remaining=saved.amIds.filter(function(id){return newAmRecords_(ctx.rows).some(function(r){return r.id===id&&r.status!=='AM cleared';});});
+  if(remaining.length)clearNewAm_(ctx,remaining);
+  props.deleteProperty(key);
+  return true;
+}
+function newAmRunGuardedClaims_(ctx, ids, due) {
+  if(!due.length)return runClaims_(ctx,false,ids);
+  var props=PropertiesService.getScriptProperties(),guard=newAmClaimGuard_(ctx);
+  newAmAssertClaimClear_(ctx);
+  // Guard includes the regular period when the two types settle together.
+  props.setProperty(guard,JSON.stringify({ids:ids,amIds:due,startedAt:ctx.now.toISOString()}));
+  var r=runClaims_(ctx,false,ids);
+  if(r.ok){
+    props.setProperty(guard,JSON.stringify({ids:ids,amIds:due,stage:'awardsComplete',startedAt:ctx.now.toISOString()}));
+    clearNewAm_(ctx,due);
+  }
+  // A thrown/timeout write leaves the guard; a documented preflight failure
+  // made no writes. Never infer cross-workbook/private-lineup completion.
+  props.deleteProperty(guard);
+  return r;
+}
 function settleNewAm_(ctx) {
   if(!newAmRecords_(ctx.rows).length) return;
+  newAmRecoverClearance_(ctx);
   var due=newAmDue_(ctx,true);
   if(!due.length || ['claims','fa'].indexOf(ctx.phase.kind)<0) return;
   if(Object.keys(OWNER_NAMES).some(function(t){return !ctx.rosters[t] || ctx.rosters[t].length!==6;})) return;
-  // The legacy award path performs several writes (roster, claim, priority).
-  // A crash may have performed only some of them. Never blindly re-award.
-  var props=PropertiesService.getScriptProperties(),guard='newAm:claimUnconfirmed:'+ctx.ss.getId();
-  if(props.getProperty(guard))throw Error('Prior individual AM claim award requires reconciliation');
-  props.setProperty(guard,JSON.stringify({ids:due,startedAt:ctx.now.toISOString()}));
-  var r=runClaims_(ctx,false,due);
-  if(r.ok)clearNewAm_(ctx,due);
-  // Explicit unsuccessful results are preflight failures with no award write.
-  // A thrown or timed-out write deliberately leaves the guard durable.
-  props.deleteProperty(guard);
+  return newAmRunGuardedClaims_(ctx,due,due);
 }
 // Public notifications contain only registration or clearance status and
 // actual awarded players (never pending or losing claims).
