@@ -30,3 +30,26 @@ assert.deepEqual(Array.from(report.candidates,x=>x.player),['P6','P7']);
 assert.throws(()=>c.newAmSourceReport_([prior,target],target,t,(_,status)=>({data:status==='completed'?[m]:[]}),()=>[]),/earlier/);
 assert.equal(c.newAmSourceReport_([prior],prior,t,()=>{},()=>{}).status,'BLOCKED');
 console.log('PASS independent notices, sanitized public snapshot, atomic registration plan, strict pagination, appearance/identity checks and event classification');
+
+{
+  // One bounded per-context read is reusable for all players, but a new
+  // context observes new errors (no process-wide or persistent sheet cache).
+  let reads=0,bad=false;
+  const roster=['Alpha','Beta','Gamma','Delta'],players=roster.map(name=>({key:name.toLowerCase()}));
+  const block={names:Object.fromEntries(players.map(p=>[p.key,true])),sections:{HP:{header:10,players},SnD:{header:20,players},HJ:{header:30,players}}};
+  c.statsLayout_=()=>{reads++;return {teams:[block]}};
+  c.statsLogoRows_=()=>({'test team':29});
+  const rows=(n,m,f)=>Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>f(i,j)));
+  const sheet=(name)=>({getMaxRows:()=>420,getRange:(a,b,n,m)=>({
+    getFormulas:()=>rows(n,m,(i,j)=>name==='score'&&[8,18,28].includes(i)?"='Season Setup'!$B$29":name==='logos'&&i===28?'=IMAGE("test")':name==='avg'&&i<4&&j===1?'=1':name==='list'&&i<4&&[1,2].includes(j)?'=1':''),
+    getDisplayValues:()=>rows(n,m,(i,j)=>name==='mapping'&&i<4?(j===0?roster[i]:'Test Team'):name==='avg'&&i<4&&j===0?roster[i]:name==='list'&&i<4&&[1,10].includes(j)?roster[i]:name==='list'&&i<4&&j===13?'AM':name==='logos'&&i===28&&bad?'#REF!':'')
+  })});
+  const sheets={'min1.2':sheet('score'),'average2.0':sheet('avg'),'List2.0':sheet('list'),'Matchup Center':sheet('mapping'),'Season Setup':sheet('logos')};
+  const ss={getSheetByName:n=>sheets[n]},ctx2={ss};
+  for(const player of roster)assert.equal(c.newAmLayoutProof_(ctx2,{period:'min1.2',team:'Test Team',player}),null);
+  assert.equal(reads,1);
+  bad=true;
+  assert.equal(c.newAmLayoutProof_({ss},{period:'min1.2',team:'Test Team',player:'Alpha'}),'Season Setup logo formula unavailable or external-image access blocked');
+  assert.equal(reads,2);
+  console.log('PASS per-context structural snapshot reused and fresh contexts detect logo failure');
+}
