@@ -225,3 +225,64 @@ function runNewAmSyntheticStaging() {
     }finally{script.releaseLock();}
   }finally{user.releaseLock();}
 }
+
+// Isolated fresh-write regression for the new batch engine. Reset only the
+// 16 exact synthetic fixture records/pool cells, never scoring/average
+// ranges, actual players, owner rosters or any live workbook. No dispatch.
+function runNewAmSyntheticFreshBatchStaging() {
+  var x=newAmSyntheticStagingReport_(),ss=x.ss,props=PropertiesService.getScriptProperties(),
+      user=LockService.getUserLock(),script=LockService.getScriptLock();
+  user.waitLock(10000);
+  try{
+    script.waitLock(10000);
+    try{
+      var ctx=movesCtx_(new Date(),false),keys={};
+      x.report.roster.forEach(function(e){keys[newAmKey_(e.player)]=true;});
+      if(ctx.ss.getId()!==ss.getId()||ctx.phase.kind==='unknown')throw Error('Synthetic workbook/phase mismatch');
+      x.report.roster.forEach(function(e){var err=newAmLayoutProof_(ctx,e);if(err)throw Error(e.player+': '+err);});
+      var records=newAmRecords_(ctx.rows).filter(function(r){return keys[newAmKey_(r.add)];});
+      if(records.length!==16||new Set(records.map(function(r){return newAmKey_(r.add);})).size!==16||
+         records.some(function(r){return r.status!=='AM open'||r.team||r.drop;})||
+         ctx.rows.some(function(r){return (keys[newAmKey_(r.add)]||keys[newAmKey_(r.drop)])&&records.indexOf(r)<0;})||
+         Object.keys(ctx.rosters).some(function(t){return ctx.rosters[t].some(function(p){return keys[newAmKey_(p.name)];});}))
+        throw Error('Synthetic reset preconditions failed');
+      var req=[],pool=ss.getSheetByName('Rosters 2.0');
+      function clear(id,row,col,width){
+        req.push({repeatCell:{range:{sheetId:id,startRowIndex:row-1,endRowIndex:row,startColumnIndex:col-1,endColumnIndex:col-1+width},cell:{},fields:'userEnteredValue'}});
+      }
+      [18,21].forEach(function(col){
+        var range=pool.getRange(2,col,199,1),v=range.getDisplayValues(),f=range.getFormulas(),seen={};
+        v.forEach(function(row,i){
+          var k=newAmKey_(row[0]);if(!keys[k])return;
+          if(seen[k]||f[i][0])throw Error('Synthetic pool reset requires literal unique names');
+          seen[k]=true;clear(pool.getSheetId(),i+2,col,1);
+        });
+        if(Object.keys(seen).length!==16)throw Error('Synthetic pool entries incomplete');
+      });
+      records.forEach(function(r){clear(ctx.tab.getSheetId(),r.row,1,11);});
+      function snapshot(){
+        return [ss.getSheetByName('min1.1').getRange('A1:ET420'),ss.getSheetByName('average2.0').getRange('A1:CG148')].map(function(r){
+          return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([r.getFormulas(),r.getValues()])));
+        });
+      }
+      var before=snapshot(),started=Date.now(),flag=props.getProperty('NEW_AM_STAGING_STRUCTURE_ENABLED');
+      Sheets.Spreadsheets.batchUpdate({requests:req},ss.getId());
+      SpreadsheetApp.flush();
+      var result;
+      try{
+        props.setProperty('NEW_AM_STAGING_STRUCTURE_ENABLED','true');
+        result=newAmRegisterStagingReport_(ss,x.report);
+      }finally{
+        if(flag===null)props.deleteProperty('NEW_AM_STAGING_STRUCTURE_ENABLED');
+        else props.setProperty('NEW_AM_STAGING_STRUCTURE_ENABLED',flag);
+      }
+      SpreadsheetApp.flush();
+      var after=snapshot(),fresh=movesCtx_(new Date(),false),
+          registered=newAmRecords_(fresh.rows).filter(function(r){return keys[newAmKey_(r.add)];});
+      var summary={status:result.status,registrations:result.results,ledgerCount:registered.length,
+        historicalScoreFormulaParity:before[0]===after[0],historicalAverageFormulaParity:before[1]===after[1],
+        batchAndVerificationMs:Date.now()-started,fixtureOnly:true};
+      console.log(JSON.stringify(summary));return summary;
+    }finally{script.releaseLock();}
+  }finally{user.releaseLock();}
+}
