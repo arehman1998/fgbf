@@ -572,3 +572,13 @@ recognized real future bracket, native mixed-roster and future-period whole
 installer verification, updated website/PWA integration regression. Do not merge
 or deploy production until these are verified. iPhone OneSignal sender/receipt
 previously confirmed; do not repeat. Usage preference recorded in CHATGPT_HANDOFF.md.
+
+### Isolated Discord webhook — Dec 17, 2026, 9:28 PM ET
+
+Commissioner configured private test-only Discord webhook directly in isolated Apps
+Script properties. One-time Discord-only sender executed at 9:28:08 PM; at
+9:28:19 both start and clear returned HTTP 204, execution completed 9:28:20.
+Staging test labels, mentions disabled, no iPhone push or production league
+webhook used. Provider acceptance verified; await commissioner confirmation of
+both messages appearing in the private channel. Do not repeat the test unless
+there is a discrepancy. One-time authorization flag consumed by sender.
