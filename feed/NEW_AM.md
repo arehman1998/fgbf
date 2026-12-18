@@ -498,3 +498,20 @@ The dedicated existing synthetic workbook passed all 16 native newAmLayoutProof_
 OneSignal REST sender: created staging-only API credential and stored it in isolated script properties (never committed). Extended staging sender to independently select push or Discord without mixing credentials; default combined mode remains fail-closed. Added isolated per-provider tests; suite passed. Native sendNewAmStagingPushOnlyTest ran at 7:04 PM ET: both start and clear returned HTTP 200 with provider IDs accepted, consumed the enable flag, and targeted exactly the previously verified commissioner iPhone subscription. Commissioner confirmed both notification receipt in chat. First staging key was accidentally visible in a tool output during configuration; it was invalidated by rotation after the send, with replacement securely saved to the same isolated script property. No production credential used; no new test delivery needed to repeat transport proof. Discord web app still showed connection problem, so isolated webhook creation/delivery is outstanding.
 
 Production remains untouched. Keep PR draft; no merge or production deployment.
+
+### Native synthetic registration completion checkpoint — Dec 17, 2026
+
+Recovered the actual execution record after the prior chat stopped. Native
+`runNewAmSyntheticStaging` started at 7:09:43 PM ET and completed in 310.192 s.
+At 7:10:25 the log reported SYNTHETIC_LAYOUT_VERIFIED with 16/16 null errors.
+At 7:14:53 it reported STAGING_REGISTRATION_COMPLETE, all 16 registrations
+ok (AM open), ledgerCount=16, historicalScoreFormulaParity=true and
+historicalAverageFormulaParity=true, phase=running, fixtureOnly=true.
+This verifies native synthetic registration and the audited historical formula
+parity, not future real qualifiers, exhaustive workbook statistics/value parity,
+claim recovery, trigger execution or mixed-roster whole-installer behavior.
+Runtime remains close to the six-minute execution limit; optimize/bound and
+verify retry/idempotence before production. No test was repeated, no owner was
+notified and no production change was made in this continuation. Actual CDL
+schedule parsing/qualification is still blocked on source evidence; isolated
+Discord delivery remains outstanding. Keep draft and do not deploy.
