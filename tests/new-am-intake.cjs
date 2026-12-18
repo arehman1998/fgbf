@@ -37,6 +37,7 @@ c.PropertiesService={getScriptProperties:()=>({getProperty:k=>state.get(k),setPr
 c.Utilities={formatDate:()=> '2027-03-15'};c.PERIOD_TZ='America/New_York';
 c.seasonPeriods_=()=>[target];c.LockService={getUserLock:()=>lock,getScriptLock:()=>lock};
 c.SpreadsheetApp={openById:()=>fakeSheet};
+const realAutomatic=c.newAmAutomaticQualification_;
 c.newAmAutomaticQualification_=()=>{sourceCalls++;return {period:target.id,roster,candidates:[roster[0]],teams:[]};};
 c.movesCtx_=()=>({ss:fakeSheet,rows,phase:{kind:'fa',firstKnown:true,lockAt:new Date('2027-04-01T19:00:00Z')}});
 c.newAmLayoutProof_=()=>layoutReady?null:'missing';
@@ -52,3 +53,39 @@ state.delete('newAm:lastDiscovery:'+target.id);c.newAmDiscoveryTick_();assert.eq
 state.delete('newAm:lastDiscovery:'+target.id);state.set('newAm:structureUnconfirmed:isolated-copy:'+target.id,'true');
 assert.throws(()=>c.newAmDiscoveryTick_(),/reconciliation/);assert.equal(registrations,1);
 console.log('PASS scheduler opt-in, pre-event structural install, registration, idempotent retry and unreconciled-write guard');
+// Exercise the real source pipeline, not a prebuilt qualification report.
+// Four published teams, no played maps; historical identities from the
+// verified Kickoff audit mixed with synthetic first-appearance players.
+{
+ c.newAmAutomaticQualification_=realAutomatic;
+ const historical={player:'Purj',id:'98'}, rosterNames=ams.map((_,i)=>Array.from({length:4},(_,j)=>i===0&&j===0?historical.player:'Synthetic'+i+j));
+ const rosterIds=ams.map((_,i)=>Array.from({length:4},(_,j)=>i===0&&j===0?historical.id:String(90000+i*4+j)));
+ const history={complete:true,ids:{98:true},tags:{purj:true},byTag:{purj:'98'},byId:{98:{purj:true}}};
+ let warmed=0,rosterReads=0,fixtureMatches=matches.slice(0,-1),officialHtml=official;
+ const adapters={schedule:()=>fixtureMatches,history:()=>{warmed++;return history;},html:url=>{
+   if(url.endsWith('/standings'))return html;
+   if(url===route.cdlUrl)return officialHtml;
+   const i=Number(url.split('/').pop())-13;assert.ok(i>=0&&i<4);rosterReads++;
+   return '<img alt="'+ams[i]+' logo" src="https://dfpiiufxcciujugzjvgx.supabase.co/storage/v1/object/public/teams/am'+i+'.png"><h1>'+ams[i]+'</h1>'+rosterNames[i].map((n,j)=>'<a href="/players/'+rosterIds[i][j]+'/'+n+'">'+n+'</a>').join('')+'<p>Last 5 Matches</p>';
+ }};
+ assert.throws(()=>c.newAmAutomaticQualification_([],target,route,adapters),/Awaiting/);
+ assert.equal(warmed,1);assert.equal(rosterReads,0);
+ fixtureMatches=matches;
+ let result=c.newAmAutomaticQualification_([],target,route,adapters);
+ assert.equal(result.roster.length,16);assert.equal(result.candidates.length,15);
+ assert.equal(result.roster.find(p=>p.player==='Purj').returning,true);
+ assert.equal(result.candidates.some(p=>p.player==='Purj'),false);
+ assert.equal(rosterReads,4);
+ // Actual orchestration with real source adapters, simulated native writer.
+ rows=[];layoutReady=false;installs=0;registrations=0;publishes=0;
+ c.newAmAutomaticQualification_=((real)=>function(p,t,r){return real(p,t,r,adapters)})(c.newAmAutomaticQualification_);
+ state.delete('newAm:structureUnconfirmed:isolated-copy:'+target.id);
+ state.delete('newAm:lastDiscovery:'+target.id);
+ c.newAmRegisterBatch_=(_,es)=>{assert.equal(es.length,15);assert.ok(es.every(p=>p.priorAppearances===0));if(rows.length)return{requests:0};rows=es.map((e,i)=>({id:'N-'+i,add:e.player,status:'AM open'}));registrations++;return{requests:45};};
+ c.newAmDiscoveryTick_();assert.equal(installs,1);assert.equal(registrations,1);assert.equal(rows.length,15);
+ state.delete('newAm:lastDiscovery:'+target.id);c.newAmDiscoveryTick_();assert.equal(registrations,1);
+ officialHtml='<h2>OTHER EVENT</h2>'+ams.join(' ');
+ state.delete('newAm:lastDiscovery:'+target.id);
+ assert.throws(()=>c.newAmDiscoveryTick_(),/target bracket/);assert.equal(registrations,1);
+ console.log('PASS pre-match automatic source-to-scheduler run, mixed historical/synthetic roster, 15 fresh waivers, returning exclusion, repeat poll and missing CDL bracket');
+}
