@@ -60,9 +60,11 @@ console.log('PASS independent notices, sanitized public snapshot, atomic registr
   let writes=0,reads=0,last=[],fail=false,uuid=0;
   const values=Array.from({length:199},(_,i)=>[i===0?'Existing':'']);
   const sh={getSheetId:()=>3,getRange:()=>({getDisplayValues:()=>{reads++;return values;},getFormulas:()=>values.map(()=>['']),canEdit:()=>true,isPartOfMerge:()=>false})};
-  const ctx={ss:{getSheetByName:()=>sh,getId:()=> 'isolated'},tab:{getSheetId:()=>4},rosters:{ar:Array.from({length:6},(_,i)=>({name:'Owner'+i}))},rows:[],now:t,phase:{kind:'fa',firstKnown:true,lockAt:new Date(+t+7*86400000)}};
+  const ctx={ss:{getSheetByName:()=>sh,getId:()=> 'isolated'},tab:{getSheetId:()=>4,getMaxRows:()=>1000},rosters:{ar:Array.from({length:6},(_,i)=>({name:'Owner'+i}))},rows:[],now:t,phase:{kind:'fa',firstKnown:true,lockAt:new Date(+t+7*86400000)}};
   c.newAmLayoutProof_=()=>null;c.Utilities={getUuid:()=>String(++uuid)};
-  c.Sheets={Spreadsheets:{batchUpdate:({requests})=>{writes++;last=requests;if(fail)throw Error('ambiguous response');}}};
+  let missing=false;
+  c.Sheets={Spreadsheets:{batchUpdate:({requests})=>{writes++;last=requests;if(fail)throw Error('ambiguous response');},
+    Values:{get:(_,range)=>({values:range.includes('Rosters')?names.slice(missing?1:0).map(n=>[n,'','',n]):names.map((n,i)=>['N-'+i,'','','','',''+n,'','AM open'])})}}};
   c.snapDrop_=()=>{};c.CacheService={getScriptCache:()=>({removeAll(){}})};
   assert.throws(()=>c.newAmRegisterBatch_(ctx,[...roster,{...roster[0]}],false),/Duplicate/);assert.equal(writes,0);
   fail=true;assert.throws(()=>c.newAmRegisterBatch_(ctx,roster,false),/ambiguous/);assert.equal(writes,1);
@@ -73,5 +75,6 @@ console.log('PASS independent notices, sanitized public snapshot, atomic registr
   const addresses=last.filter(x=>x.updateCells).map(x=>JSON.stringify(x.updateCells.start));assert.equal(new Set(addresses).size,32);
   ctx.rows=names.map((add,i)=>({id:'N-'+i,add,status:'AM open'}));reads=0;
   assert.equal(c.newAmRegisterBatch_(ctx,roster,false).requests,0);assert.equal(writes,2);assert.equal(reads,0);
+  missing=true;assert.throws(()=>c.newAmRegisterBatch_(ctx,roster,false),/Native registration readback mismatch/);assert.equal(writes,2);
   console.log('PASS atomic 16-player batch, unique pool slots, ambiguous response, durable ledger retry and duplicate guard');
 }
