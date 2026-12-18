@@ -667,3 +667,8 @@ players at DiamondCon's relocated row. Fixed: template = a verified live player 
 with its own unique List2.0 helper (prefers 123, else nearest valid row; never a row
 moved in the same batch); row/label numbers come from that row. Helper made
 resume-safe (a rerun sees MIX ONLY 1 as already installed).
+Run #3 (3:38–3:39 PM ET) failed closed before writing: "No verified average2.0/List2.0
+template row". Real Kickoff rows name the player by formula (`=min1.1!B359`), which
+the new template check wrongly rejected. Fixed; formulas read via Sheets API from the
+mixed copy to confirm the real shape (C uses `$M124:$CG124` + `$M121:$CG121`, D–G
+`M$121:CG$121`, List helper `=average2.0!B124` + `average2.0!$M124`).

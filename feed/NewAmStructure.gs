@@ -167,7 +167,8 @@ function newAmStructurePlan_(g,teams) {
     var skip={};Object.keys(transfers).forEach(function(k){skip[transfers[k].ar]=true;});
     function ok(r){
       var name=v(a,r,2),head=r-1;
-      if(skip[r]||!name||f(a,r,2)||/^AM transfer archive/i.test(String(name)))return null;
+      // Kickoff rows name the player by formula (=min1.1!B359); that's fine.
+      if(skip[r]||!name||/^AM transfer archive/i.test(String(name)))return null;
       while(head>1&&v(a,head,2)&&v(a,head,3)!=='Avg')head--;
       if(v(a,head,3)!=='Avg')return null;
       for(var c=3;c<=11;c++)if(c!==8&&c!==9&&!String(f(a,r,c)||'').startsWith('='))return null;

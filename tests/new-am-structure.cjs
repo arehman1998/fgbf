@@ -111,7 +111,7 @@ console.log('PASS Season Setup "Complete" counts as a finished prior period');
 // Template row archived by an earlier transfer: fall back to another verified row.
 {
  put(g.avg,123,2,'AM transfer archive: Tmpl');for(let col=3;col<=11;col++)put(g.avg,123,col,'',true);
- put(g.avg,126,2,'Tmpl2');put(g.list,63,12,'=average2.0!B126',true);
+ put(g.avg,126,2,'Tmpl2');put(g.avg,126,2,'=min1.1!B361',true);put(g.list,63,12,'=average2.0!B126',true);
  for(let col=3;col<=11;col++)put(g.avg,126,col,'=IFERROR(AVERAGE(FILTER($M126:$CG126,$M121:$CG121<>"")),"")',true);
  for(let col=13;col<=19;col++)put(g.list,63,col,'=IFERROR(AVERAGE(FILTER(average2.0!$M126:$CG126,average2.0!$M121:$CG121<>"")),"")',true);
  const p2=c.newAmStructurePlan_(g,[teams[1]]),w=p2.requests.filter(x=>x.updateCells).map(x=>x.updateCells);
