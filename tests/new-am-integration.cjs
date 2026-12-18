@@ -88,3 +88,21 @@ console.log('PASS independent notices, sanitized public snapshot, atomic registr
  store.delete('newAm:claimUnconfirmed:waiver-stage');c.runClaims_=()=>({ok:true});c.settleNewAm_(ctx);assert.equal(cleared,1);assert.equal(store.has('newAm:claimUnconfirmed:waiver-stage'),false);
  console.log('PASS durable guard prevents a blind retry following an ambiguous individual AM claim award');
 }
+{
+ const ctx={ss:{getId:()=> 'combined-stage'},now:t,rows:[{id:'N-recover',add:'Rookie',status:'AM open'}],phase:{kind:'running'},rosters:{}};
+ let awards=0,clear=0;
+ c.runClaims_=(_,dry,ids)=>{awards++;assert.deepEqual(Array.from(ids),['min1.1','N-recover']);return {ok:true};};
+ c.clearNewAm_=()=>{clear++;throw Error('interrupted clearance');};
+ assert.throws(()=>c.newAmRunGuardedClaims_(ctx,['min1.1','N-recover'],['N-recover']),/interrupted clearance/);
+ assert.equal(JSON.parse(store.get('newAm:claimUnconfirmed:combined-stage')).stage,'awardsComplete');
+ c.clearNewAm_=()=>clear++;
+ assert.equal(c.newAmRecoverClearance_(ctx),true);
+ assert.equal(awards,1);assert.equal(clear,2);
+ assert.equal(c.newAmRecoverClearance_(ctx),false);
+ c.runClaims_=()=>{awards++;throw Error('uncertain regular award');};
+ assert.throws(()=>c.newAmRunGuardedClaims_(ctx,['min1.1','N-recover'],['N-recover']),/uncertain regular award/);
+ assert.throws(()=>c.newAmRecoverClearance_(ctx),/requires reconciliation/);
+ assert.equal(awards,2);assert.equal(clear,2);
+ store.delete('newAm:claimUnconfirmed:combined-stage');
+ console.log('PASS combined regular/AM claims: interrupted clearance resumes without re-award; ambiguous award stays blocked');
+}
