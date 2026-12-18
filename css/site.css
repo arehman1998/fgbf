@@ -1693,3 +1693,21 @@ body[data-view="draft"] main.wrap>#view{grid-column:1/-1;width:100%}
 .draft-empty{color:var(--mute)}
 @media(max-width:1000px){.draft-swipe{display:inline}.draft-board{min-width:950px}}
 @media(max-width:600px){.draft-hero{padding:17px 15px}.draft-board{min-width:866px;border-spacing:4px}.draft-board th:first-child{width:58px}.draft-pick{min-height:112px}.draft-avatar,.draft-avatar .portrait{width:55px;height:55px}.draft-owner{font-size:13px}.draft-help{font-size:11px}}
+  header.top .wrap{column-gap:12px}
+/* Calmer Christmas look (2026-12-15, review feedback): decorations stay in the header and page background and keep
+   away from action buttons. Buttons are plain solid colours; snow falls behind cards and buttons, never over them. */
+body.xmas h1::after{content:none}
+body.xmas .waiver{background:#b3122e;border:1px solid #ffffff33;box-shadow:none}
+body.xmas .waiver:hover{background:#c8102e;filter:none}
+body.xmas .waiver::before,body.xmas .waiver[data-kind]::before{content:none}
+body.xmas header.top::before,body.xmas header.top::after{animation-duration:5s}
+@keyframes xl{0%,100%{opacity:.45}50%{opacity:.8}}
+body.xmas::before,body.xmas::after{z-index:-1}
+body.xmas::before{opacity:.55}body.xmas::after{opacity:.4}
+body.xmas section{border-top-width:2px}
+@media (min-width:760px){
+  /* desktop: the calendar button keeps its label and colour but no longer stretches across the header */
+  .topbtns{justify-content:flex-end}
+  .topbtns .waiver{flex:0 1 auto;padding:0 22px;font-size:16px}
+  .topbtns .waiver{box-shadow:none}
+}
