@@ -45,6 +45,11 @@ function handleMoves(req) {
   if (!ownerLock_(guard, req.action)) return {ok:false,error:'League busy. Nothing submitted. Try again shortly.'};
   try {
     if (pickup) {
+      if (typeof newAmAssertClaimClear_ === 'function') {
+        var claimProps=PropertiesService.getScriptProperties();
+        if(claimProps.getProperty('newAm:claimUnconfirmed:'+claimProps.getProperty('SHEET_ID')))
+          return {ok:false,error:'Waiver recovery pending commissioner review. No move was submitted.'};
+      }
       var done=pickupReceipt_(team,req);
       if (done) return done;
       var fast=pickupSnapshot_();
@@ -448,11 +453,14 @@ function previewFreeAgentSetup() {
 
 // Caller holds the script lock. Runs the claims when the window has closed, then clears expired waivers.
 function settleMoves_(ctx, scheduled) {
+  if (scheduled && typeof newAmRecoverClearance_ === 'function') newAmRecoverClearance_(ctx);
+  else if (typeof newAmAssertClaimClear_ === 'function') newAmAssertClaimClear_(ctx);
   var props = PropertiesService.getScriptProperties();
   if (ctx.phase.kind === 'running' && !ctx.phase.form) {
     var due = typeof newAmDue_ === 'function' ? newAmDue_(ctx,!!scheduled) : [];
     if (due.length && !scheduled) return; // settle simultaneously on the existing transaction tick
-    var r = runClaims_(ctx, false, [ctx.phase.periodId].concat(due));
+    var ids = [ctx.phase.periodId].concat(due);
+    var r = due.length ? newAmRunGuardedClaims_(ctx,ids,due) : runClaims_(ctx,false,ids);
     if (r.ok) {
       if (due.length) clearNewAm_(ctx,due);
       props.setProperty('claimsRun:' + ctx.phase.periodId, iso_(ctx.now));
