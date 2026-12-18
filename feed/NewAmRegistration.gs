@@ -73,16 +73,33 @@ function newAmPoolAllocator_(sh,col) {
     reserved[free]=true;return free;
   };
 }
+// Use native Sheets readback, not a possibly cached SpreadsheetApp range,
+ // before calling a ledger registration complete. Open/deferred registrations
+ // must occur exactly once in both pool columns and the durable ledger.
+function newAmVerifyNativeBatch_(ctx,players) {
+  if(!players.length)return;
+  var id=ctx.ss.getId(),pool=Sheets.Spreadsheets.Values.get(id,"'Rosters 2.0'!R2:U200").values||[],
+      ledger=Sheets.Spreadsheets.Values.get(id,"'Waiver Claims'!A2:K"+ctx.tab.getMaxRows()).values||[];
+  players.forEach(function(player){
+    var k=newAmKey_(player);
+    if([0,3].some(function(col){return pool.filter(function(r){return newAmKey_(r[col])===k;}).length!==1;})||
+       ledger.filter(function(r){return /^N-/.test(String(r[0]))&&newAmKey_(r[5])===k&&/^AM (open|deferred)$/.test(String(r[7]));}).length!==1)
+      throw Error(player+': Native registration readback mismatch; reconciliation required');
+  });
+}
 function newAmRegisterBatch_(ctx,candidates,dryRun) {
   if(Object.keys(OWNER_NAMES).some(function(t){return !ctx.rosters[t]||ctx.rosters[t].length!==6;}))
     throw Error('Incomplete owner rosters');
   var owners=[];Object.keys(ctx.rosters).forEach(function(t){ctx.rosters[t].forEach(function(p){owners.push(p.name);});});
-  var existing=newAmRecords_(ctx.rows),seen={},requests=[],results=[],sh=ctx.ss.getSheetByName('Rosters 2.0'),allocateR,allocateU;
+  var existing=newAmRecords_(ctx.rows),seen={},requests=[],results=[],verify=[],sh=ctx.ss.getSheetByName('Rosters 2.0'),allocateR,allocateU;
   candidates.forEach(function(e){
     var k=newAmKey_(e.player);
     if(!k||seen[k])throw Error('Duplicate or missing candidate identity');
     seen[k]=true;
-    if(existing.some(function(r){return newAmKey_(r.add)===k;})){
+    var previous=existing.filter(function(r){return newAmKey_(r.add)===k;});
+    if(previous.length>1)throw Error(e.player+': Duplicate registration ledger entries');
+    if(previous.length){
+      if(previous[0].status!=='AM cleared')verify.push(e.player);
       results.push({player:e.player,status:'already registered'});return;
     }
     if(ctx.rows.some(function(r){return r.status==='Pending'&&newAmKey_(r.add)===k;}))
@@ -98,6 +115,7 @@ function newAmRegisterBatch_(ctx,candidates,dryRun) {
     if(!allocateR){allocateR=newAmPoolAllocator_(sh,18);allocateU=newAmPoolAllocator_(sh,21);}
     var r=allocateR(p.add),u=allocateU(p.add),id='N-'+Utilities.getUuid();
     requests=requests.concat(newAmAtomicPlan_(p,sh.getSheetId(),ctx.tab.getSheetId(),r,u,id));
+    verify.push(p.add);
     results.push({ok:true,player:p.add,status:p.status});
   });
   if(!dryRun&&requests.length){
@@ -108,6 +126,7 @@ function newAmRegisterBatch_(ctx,candidates,dryRun) {
     snapDrop_('moves:v2:snap');
     CacheService.getScriptCache().removeAll(['raw:n','fgbf:am']);
   }
+  if(!dryRun)newAmVerifyNativeBatch_(ctx,verify);
   return {results:results,requests:requests.length};
 }
 // Reuses the existing Discord scheduler. Source I/O takes place before locks;
