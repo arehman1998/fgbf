@@ -582,3 +582,5 @@ Staging test labels, mentions disabled, no iPhone push or production league
 webhook used. Provider acceptance verified; await commissioner confirmation of
 both messages appearing in the private channel. Do not repeat the test unless
 there is a discrepancy. One-time authorization flag consumed by sender.
+
+Commissioner confirmed both private Discord messages appeared. Discord delivery is fully verified. Do not repeat Discord or iPhone notification tests. Commissioner clarified release goal: validate automated qualification and registration using controlled historical/synthetic cases before the January qualifier; do not require actual January matches to be played. Real future-source compatibility remains a known limitation; certify the fail-closed handling and monitored qualification-to-registration path before production.
