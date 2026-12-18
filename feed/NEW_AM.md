@@ -515,3 +515,60 @@ verify retry/idempotence before production. No test was repeated, no owner was
 notified and no production change was made in this continuation. Actual CDL
 schedule parsing/qualification is still blocked on source evidence; isolated
 Discord delivery remains outstanding. Keep draft and do not deploy.
+
+### Final native registration repair and current release checkpoint — Dec 17, 2026
+
+The 7:09 PM run's ledger alone was misleading. Direct staging workbook
+readback later found only STAGE4P4 in Rosters 2.0 R/U (1/16 in each), despite
+16 ledger rows. Per-player sequential writes were susceptible to stale pool
+slot reads. Replaced them with one guarded, atomic batch with reserved unique
+slots, one bounded pool snapshot per column, native Sheets Values readback of
+both pool columns plus the durable ledger, and idempotent retry that fails
+closed on incomplete or duplicate registration records. Local tests cover
+16-player/48-request planning, unique addresses, duplicate inputs, ambiguous
+response, retries and missing pool readback. At 9:03:21–9:05:17 PM ET native
+retry recognized all 16 records and preserved historical value/formula hashes;
+this was a retry, not proof of fresh writes. At 9:12:35–9:15:12 PM ET the exact
+isolated synthetic fixture reset/repair ran successfully; all 16 NEW registrations
+returned ok, ledgerCount 16, historicalScoreFormulaParity=true,
+historicalAverageFormulaParity=true, priorPoolCounts=[1,1], batch plus verification
+97,398 ms, total 157 s (compared with original 310 s). Separate native Sheets
+connector reads confirmed 16 distinct synthetic players in both Rosters 2.0 R/U,
+and 16 unique AM open ledger records. No owner rosters, real player/scoring cells,
+production data, or notifications changed. This certifies the fresh all-new
+synthetic native registration path and the audited historical range hashes.
+
+CDL schedule monitor now reads bounded official Next.js pageProps in addition to
+visible HTML, never arbitrary scripts. Native 9:05:56–9:05:58 PM test returned
+REVIEW_LEADS from all 3 official sources: season announcement, homepage, Elite
+page. The actual records include Minor I Qualifier, NA and regional Cups through
+#12, Elite qualifiers and Open leads. qualificationVerified=false is intentional:
+no January outcome exists yet and the exact official Pro-Am bracket/active roster
+qualification proof remains unverified against future real participants. No
+registration from schedule alone. BP Huntsmen roster and 12 CDL pro standings
+already passed native source validation; FACEIT remains optional.
+
+Individual AM claim settlement now stores a durable reconciliation guard before
+calling the legacy multi-write award path and retains it on an ambiguous failure.
+Local injection confirms it blocks blind re-award and clears on confirmed success;
+actual isolated native claim-award/recovery and real scheduler-trigger execution
+are still unverified. NewAm.gs synchronized into isolated script with exact editor
+readback. All updated registration, structure, staging and qualification modules
+were also synchronized. No production switches/triggers enabled.
+
+Merged the six latest main commits into the draft branch only (merge 46ead75),
+retaining the 48-pick draft board, CSS, AM countdown and league functionality;
+resolved only the two app/service-worker cache-version conflicts. Local syntax,
+new-AM countdown and draft-board render assertions passed; logo path existence
+checked against actual untruncated GitHub tree instead of a local binary copy.
+Compare after merge: 0 behind main. The current isolated frontend preview has not
+been refreshed to this merged commit; native backend test was on isolated script.
+
+Remaining release gates: isolated Discord webhook actual start/clear delivery
+(Discord web client still connection-problem screen; commissioner asked to create
+private test webhook and save URL only in NEW_AM_STAGE_DISCORD_WEBHOOK in isolated
+script); native claim recovery and automatic source/trigger integration against
+recognized real future bracket, native mixed-roster and future-period whole
+installer verification, updated website/PWA integration regression. Do not merge
+or deploy production until these are verified. iPhone OneSignal sender/receipt
+previously confirmed; do not repeat. Usage preference recorded in CHATGPT_HANDOFF.md.
