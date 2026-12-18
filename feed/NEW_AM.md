@@ -648,3 +648,11 @@ BP team page; complete prior history. `route.evidence:'cdl-html'` keeps the old
 official-HTML proof as an option. Report source label: "BP event field (stable
 across polls) and BP active roster". Timed staging fixture adapters updated
 (simulated BP sightings pre-aged); its earlier native PASS predates this change.
+
+**Native mixed run #1 (Dec 18, 3:27–3:29 PM ET, isolated project, mixed workbook):**
+failed closed in the planner before any write ("Transferred returning player requires
+verified historical formula migration: DiamondCon"; no guard set, no batchUpdate).
+Cause: Season Setup marks the finished Kickoff period **"Complete"** (Audit.gs), but
+the NewAm modules only accepted "final", so the prior-period list was empty. Fixed
+with `newAmPeriodDone_` (Final or Complete) in Structure, Qualification history cache,
+scheduler target selection and staging preview. Real bug for production too.

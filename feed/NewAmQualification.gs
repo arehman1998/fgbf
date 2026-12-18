@@ -99,7 +99,7 @@ function newAmVerifiedHistory_(periods,target) {
   var prior=periods.filter(function(p){return p.id!==target.id&&p.start<target.start;});
   var cache=CacheService.getScriptCache(),calls=0;
   var key='newAm:verifiedHistory:'+target.id+':'+prior.map(function(p){return p.id+':'+p.ev+':'+p.end;}).join('|');
-  var cacheable=prior.every(function(p){return String(p.status).toLowerCase()==='final';})&&key.length<=250;
+  var cacheable=prior.every(newAmPeriodDone_)&&key.length<=250;
   if(cacheable){
     var hit=cache.get(key);
     if(hit){var parsed=JSON.parse(hit);if(parsed.complete===true)return parsed;}

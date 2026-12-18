@@ -103,3 +103,6 @@ console.log('PASS later-event multi-period transfer planning preserves both play
  put(g.score,gg,13,logo(32),true);put(g.logos,45,1,'');put(g.logos,45,2,'',true);
  console.log('PASS incremental placement: single team, same-name requalifier, installed-team skip, returning-player block, deferral, changed-roster guard');
 }
+assert.equal(c.newAmPeriodDone_({status:'Complete'}),true);assert.equal(c.newAmPeriodDone_({status:'Final'}),true);
+assert.equal(c.newAmPeriodDone_({status:'Active'}),false);assert.equal(c.newAmPeriodDone_({status:'Ready'}),false);
+console.log('PASS Season Setup "Complete" counts as a finished prior period');

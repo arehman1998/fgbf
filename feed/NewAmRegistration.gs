@@ -134,7 +134,7 @@ function newAmRegisterBatch_(ctx,candidates,dryRun) {
 function newAmScheduledTarget_(periods,routes,today) {
   return periods.filter(function(p){
     return routes[p.id]&&String(routes[p.id].eventId)===String(p.ev)&&
-      String(p.status).toLowerCase()!=='final'&&p.end>=today&&
+      !newAmPeriodDone_(p)&&p.end>=today&&
       (Date.parse(p.start)-Date.parse(today))<=21*86400000;
   }).sort(function(a,b){return a.start.localeCompare(b.start);})[0]||null;
 }

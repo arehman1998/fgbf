@@ -275,7 +275,7 @@ function newAmInstallStructure_(ss,apply,report,route,guard) {
   var grids={score:newAmStructureGrid_(score,420,160),avg:newAmStructureGrid_(ss.getSheetByName('average2.0'),220,85),
     list:newAmStructureGrid_(ss.getSheetByName('List2.0'),165,24),mapping:newAmStructureGrid_(ss.getSheetByName('Matchup Center'),199,11),
     logos:newAmStructureGrid_(ss.getSheetByName('Season Setup'),60,4),blocks:lay.teams,points:points,
-    period:period.id,placeholders:route.placeholders,installedTeams:installed,priorPeriods:periods.filter(function(p){return p.start<period.start&&String(p.status).toLowerCase()==='final';}).map(function(p){return p.id;})};
+    period:period.id,placeholders:route.placeholders,installedTeams:installed,priorPeriods:periods.filter(function(p){return p.start<period.start&&newAmPeriodDone_(p);}).map(function(p){return p.id;})};
   var plan=newAmStructurePlan_(grids,teams);
   if(plan.status==='STAGING_LAYOUT_DEFERRED')return {status:plan.status,failures:[],players:0,teams:[],deferred:plan.deferred,installedTeams:installed};
   if(apply){

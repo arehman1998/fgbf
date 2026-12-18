@@ -151,7 +151,7 @@ function previewNewAmAutomaticStaging() {
   });
   // Also exercise the next configured period at the beginning of its watch
   // window, without changing wall clock, properties, or running a trigger.
-  var next=periods.filter(function(p){return routes[p.id]&&String(routes[p.id].eventId)===String(p.ev)&&String(p.status).toLowerCase()!=='final'&&p.end>=today;}).sort(function(a,b){return a.start.localeCompare(b.start);})[0];
+  var next=periods.filter(function(p){return routes[p.id]&&String(routes[p.id].eventId)===String(p.ev)&&!newAmPeriodDone_(p)&&p.end>=today;}).sort(function(a,b){return a.start.localeCompare(b.start);})[0];
   if(!target&&next){
     var watchDate=new Date(Date.parse(next.start)-21*86400000).toISOString().slice(0,10);
     target=newAmScheduledTarget_(periods,routes,watchDate);

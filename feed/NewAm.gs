@@ -14,6 +14,10 @@ function newAmKey_(name) {
   var k=typeof statsKey_ === 'function' ? statsKey_(name) : key_(name);
   return k==='prodah'?'prodahh':k; // BP Kickoff tag vs the FGBF sheet spelling
 }
+// Season Setup marks a finished period "Complete" (Audit.gs finalize);
+// accept "Final" too. Found natively Dec 18: a 'final'-only check left the
+// completed Kickoff out of the prior history and blocked returning transfers.
+function newAmPeriodDone_(p) { return /^(final|complete)$/i.test(String(p && p.status || '').trim()); }
 function newAmRecords_(rows) {
   return (rows || []).filter(function(r){return /^N-/.test(r.id) && /^AM (open|deferred|cleared)$/.test(r.status);});
 }
