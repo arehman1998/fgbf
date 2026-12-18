@@ -41,7 +41,7 @@ c.newAmAutomaticQualification_=()=>{sourceCalls++;return {period:target.id,roste
 c.movesCtx_=()=>({ss:fakeSheet,rows,phase:{kind:'fa',firstKnown:true,lockAt:new Date('2027-04-01T19:00:00Z')}});
 c.newAmLayoutProof_=()=>layoutReady?null:'missing';
 c.newAmInstallStructure_=()=>{installs++;layoutReady=true;return {status:'STAGING_LAYOUT_INSTALLED'};};
-c.newAmRegisterPrepared_=(_,e)=>{registrations++;rows=[{id:'N-1',add:e.player,status:'AM open'}];return {ok:true};};
+c.newAmRegisterBatch_=(_,es)=>{if(rows.length)return {requests:0,results:[]};registrations++;rows=[{id:'N-1',add:es[0].player,status:'AM open'}];return {requests:3,results:[{ok:true}]};};
 c.newAmPublish_=()=>publishes++;
 state.set('NEW_AM_EVENT_ROUTES',JSON.stringify(routes));state.set('SHEET_ID','isolated-copy');
 c.newAmDiscoveryTick_();assert.equal(sourceCalls,0);
