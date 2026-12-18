@@ -90,6 +90,11 @@ function toFeed(s) {
   var num = function (v) { if (/#/.test(String(v))) return null; var t = String(v || '').replace(/[^0-9.\-]/g, ''); var n = Number(t); return t === '' || !isFinite(n) ? null : n; };
   var slug = function (v) { return key(v).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); };
   var teamId = function (owner) { return key(owner); };
+  var teamAssets=Object.create(null);
+  (s.teamAssets||[]).forEach(function(r){
+    if(r&&r[0]&&/^https:\/\/(?:dfpiiufxcciujugzjvgx\.supabase\.co\/storage\/v1\/object\/public\/teams\/|images\.blz-contentstack\.com\/v3\/assets\/)[A-Za-z0-9_./%()@?&=+~-]+$/i.test(r[1]||'')) teamAssets[key(r[0])]=r[1];
+  });
+  var proLogo=function(n){return n?(teamAssets[key(n)]||'logos/pro/'+slug(n)+'.png'):null;};
 
   // Period: Lineup Center A2 "Kickoff Pro-Am  •  min1.1"; A5 starts with 🔒 when locked.
   var head = String(s.lineupSheet[1][0] || '').split('•');
@@ -140,7 +145,7 @@ function toFeed(s) {
     var pro = pros[key(name)] || null;
     if (asRole(sheetRole)) lineupRoles[key(name)] = asRole(sheetRole);
     return { player: canon(name), role: asRole(sheetRole) || roles[key(name)] || null,
-             proTeam: pro, proTeamLogo: pro ? 'logos/pro/' + slug(pro) + '.png' : null,
+             proTeam: pro, proTeamLogo: proLogo(pro),
              score: num(score), avg: num(avg), seriesLeft: seriesLeft(pro) };
   };
 
@@ -241,16 +246,16 @@ function toFeed(s) {
     for (var r2 = h + 1; r2 < av.length; r2++) {
       var row = av[r2], nm = String(row[1] || '').trim();
       if (!nm || key(row[2]) === 'avg') break;  // blank row or the next block's tag row
-      if (/\(bench\)/i.test(nm) || num(row[2]) === null) continue;  // no games yet, or a bench note
+      if (/^AM transfer archive:/i.test(nm) || /\(bench\)/i.test(nm) || num(row[2]) === null) continue;  // no games yet, or a bench note
       var series = [];
       for (var c2 = 12; c2 < row.length; c2++) {
         if (num(row[c2]) === null || !String(tags[c2] || '').trim()) continue;  // only period-tagged series columns
         var opp = proFromFormula(af[h] && af[h][c2]);
         series.push({ periodId: String(tags[c2] || '').trim() || null, opp: opp,
-                      oppLogo: opp ? 'logos/pro/' + slug(opp) + '.png' : null, score: num(row[c2]) });
+                      oppLogo: proLogo(opp), score: num(row[c2]) });
       }
       var pro = team || pros[key(nm)] || null;
-      stats.push({ player: nm, role: lineupRoles[key(nm)] || roles[key(nm)] || null, proTeam: pro, proTeamLogo: pro ? 'logos/pro/' + slug(pro) + '.png' : null,
+      stats.push({ player: nm, role: lineupRoles[key(nm)] || roles[key(nm)] || null, proTeam: pro, proTeamLogo: proLogo(pro),
         avg: num(row[2]), s1: num(row[3]), s2: num(row[4]), s3: num(row[5]), s4: num(row[6]),
         win: num(row[7]), loss: num(row[8]), online: num(row[9]), lan: num(row[10]), series: series });
     }
@@ -278,6 +283,7 @@ function toFeed(s) {
     // Trade Proposals tab, public rows only (Code.gs drops offers that aren't accepted yet), newest first.
     // ID | Proposed | From | To | From gives | To gives | Status | Accepted | Review ends | Vetoes | Note
     amPlayers: amPlayers,
+    teamAssets: teamAssets, playerTeams: pros,
     // Projections, power rankings and playoff odds, worked out by the feed script (Estimates.gs). Passed through as is.
     estimates: s.estimates || null,
     // Weekly manager grades (feed/Grades.gs): finished values for Final weeks, for fun. Only player spellings change here.
@@ -292,6 +298,7 @@ function toFeed(s) {
     // All-play records and schedule luck, worked out by the feed script (AllPlay.gs) from Final weeks. Not official.
     allPlay: s.allPlay || null,
     // Rosters col U (commissioner's Waivers list); null when the feed script doesn't send it yet.
+    newAm: (Array.isArray(s.newAm) ? s.newAm : []).filter(function(x){return x && x.name && ['claim','locked','due'].indexOf(x.phase)>=0;}).map(function(x){return {name:canon(x.name),phase:x.phase,deadline:x.deadline||null,reason:x.reason||null};}),
     waivers: s.waivers == null ? null : s.waivers.map(function (n) { return canon(String(n || '').trim()); }).filter(String),
     // Lineup Submissions: owner → last save time as the sheet shows it ("Sat Dec 12, 3:10 PM ET"). No picks. null = script not updated yet.
     lineupSaved: s.lineupSaved == null ? null : s.lineupSaved.reduce(function (o, r) { if (r[0] && r[1]) o[teamId(r[0])] = String(r[1]).trim(); return o; }, {}),

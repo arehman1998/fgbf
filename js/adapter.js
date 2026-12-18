@@ -147,7 +147,13 @@ window.FGBF_ADAPTER = (() => {
       if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
       d = merge(d, st);
     } else {
-      d = await getJson(cfg.snapshotUrl);
+      const [snapshot, st] = await Promise.all([
+        getJson(cfg.snapshotUrl), cfg.staticUrl ? getJson(cfg.staticUrl, 20000, opts.signal).catch(() => ({})) : {}
+      ]);
+      d = snapshot;
+      // Staging and offline snapshots must also expose the archived draft.
+      // Preserve a draft already embedded in a snapshot; static data is fallback.
+      if (d && !d.draft?.picks?.length && window.FGBF_DRAFT) d.draft = window.FGBF_DRAFT(st?.draft);
       const errs = validate(d);
       if (errs.length) { const e = new Error("Missing fields: " + errs.join(", ")); e.updatedAt = d && d.updatedAt; throw e; }
     }
@@ -157,7 +163,7 @@ window.FGBF_ADAPTER = (() => {
       teams: d.teams.slice(), // keep Standings 2.0 order
       matchups: d.matchups || [], lineups: d.lineups || [],
       periodNames: d.periodNames || {}, proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || [], transactions: d.transactions || null,
-      draft: d.draft || null, trades: d.trades || null, tradeInbox: d.tradeInbox || {}, lineupSaved: d.lineupSaved || null, amPlayers: d.amPlayers || null, waivers: d.waivers || null, periods, transfers: d.transfers || [], playerStatus: d.playerStatus || [],
+      draft: d.draft || null, trades: d.trades || null, tradeInbox: d.tradeInbox || {}, lineupSaved: d.lineupSaved || null, amPlayers: d.amPlayers || null, waivers: d.waivers || null, newAm: d.newAm || [], periods, transfers: d.transfers || [], playerStatus: d.playerStatus || [],
       eventResults: d.eventResults || d.bp || [],
       estimates: d.estimates && d.estimates.v ? d.estimates : null,
       grades: d.grades && d.grades.v ? d.grades : null,

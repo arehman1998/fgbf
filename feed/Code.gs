@@ -136,7 +136,17 @@ function buildRaw() {
       proRows: read('Matchup Center', 2, 10, 199, 2),
       status: read('FGBF Status', 1, 1, 60, 4),
       avgVals: trim(avgVals), avgForms: trim(avgForms),
-      proNames: read('Season Setup', 29, 1, 16, 1).map(function (r) { return r[0]; }),
+      proNames: read('Season Setup', 29, 1, 32, 1).map(function (r) { return r[0]; }),
+      // Newly qualified AM logos use approved direct BP/CDL asset URLs. Never
+      // publish arbitrary formulas or unrelated workbook data.
+      teamAssets: (function(){
+        if(typeof newAmTrustedLogo_!=='function')return [];
+        var z=ss.getSheetByName('Season Setup'),r=z.getRange(29,1,32,2),v=r.getDisplayValues(),f=r.getFormulas();
+        return v.map(function(row,i){
+          var match=String(f[i][1]||'').match(/^=IMAGE\("([^"]+)"\)$/i);
+          return row[0]&&match&&newAmTrustedLogo_(match[1])?[row[0],match[1]]:null;
+        }).filter(Boolean);
+      })(),
       // Periods (approved 2026-12-10): name | BP event id | start | end | tab | status. Rows 2–24 only.
       seasonPeriods: read('Season Setup', 2, 1, 23, 8).map(function (r) { return [r[0], r[1], r[2], r[3], r[4], r[7]].map(function (v) { return v == null ? '' : v; }); }),
       scoring: periodTab ? read(String(periodTab).trim(), 1, 1, 420, 160) : [],
@@ -157,6 +167,7 @@ function buildRaw() {
       // Waivers list (Rosters 2.0 col U, maintained by Moves): players on waivers right now. Names only.
       // Draft board (Draft tab rows 26–32: owner header row + one row per round, names only). History page draft recap.
       draft: read('Draft', 26, 1, 7, 20),
+      newAm: typeof readNewAmPublic_ === 'function' ? readNewAmPublic_() : [],
       waivers: read('Rosters 2.0', 2, 21, 199, 1).map(function (r) { return r[0]; }).filter(String),
       updatedAt: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"),
       // When this copy was read from the sheet (the site uses it to decide whether to ask for a fresher one).
