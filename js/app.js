@@ -1197,7 +1197,8 @@
   "ethan": "2026/ethanpf.png",
   "decieves": "2026/m1/JoeDeceives.webp",
   "vik": "2026/vikpf.png",
-  "iconz": "2026/iconzpf.png"
+  "iconz": "2026/iconzpf.png",
+  "flames": "2024/Photos/LAG_Flames_2024.webp"
 };
   // Official roster headshot IDs from https://callofdutyleague.com/en-us/teams.
   const cdlPortraits = {
@@ -1560,7 +1561,7 @@
         <td class="num wv">${dash(t.waiver)}</td><td class="num">${ownerPoints(t.pf)}</td><td class="num">${ownerPoints(t.pa)}</td></tr>`).join("")}</tbody></table>
       <p class="fine">Teams are ranked by record, then points scored, then head-to-head. Arrows show the change since last week. The top four qualify for the playoffs.</p></section>
       ${bracket()}
-      <p class="lnext"><a href="#power">Power Rankings ›</a><a href="#odds">Playoff Odds ›</a></p>
+      <p class="lnext"><a href="#power">Power Rankings ›</a><a href="#odds">Playoff Odds ›</a><a href="#draft">Draft Board ›</a></p>
       <section aria-labelledby="txh"><div class="mhead"><h2 id="txh">Transactions</h2><span class="sub">adds, drops, waivers</span></div>${txList(30, myTeam())}</section>`;
     h += `<section aria-labelledby="mu"><div class="mhead"><h2 id="mu">${esc(D.period.label)} matchups</h2><span class="sub">${preEvent() ? "Not started" : "Team totals"}</span></div>${D.matchups.filter(m => m.periodId === D.period.id).map(m => {
       const row = s => { const x = team(s.teamId), ld = m.status === "final" ? m.winnerTeamId === x.id : !preEvent() && m.leaderTeamId === x.id;
@@ -1571,6 +1572,53 @@
     return h;
   }
 
+
+  // The archived 2027 draft clubs are from the original draft board, not today's rosters.
+  const draftClubs2027 = {
+    FV: ["Hydra","Scrap","Simp","Alluka"], TX: ["Mercules","Shotzzy","Dashy","Huke"],
+    M8: ["Decieves","Abuzah","O4","Drazah"], TOR: ["Renkor","Ethan","Kips","CleanX"],
+    C9NY: ["Lurqxx","Pred","Cammy"], LAT: ["Abezy","Ghosty","Envoy","DK"],
+    RYD: ["Cellium","Kremp","Kismet","Sib"], MIA: ["Super","Reeal","Snoopy"],
+    HOU: ["Abe","Teej"], M80: ["Neptune","Estreal","Nastie"], CAR: ["Owake","Nejra","Skyz"],
+    GP: ["Manny","KB"], OMTB: ["IconZ"], HUNT: ["Mince","Swooty"],
+    M8G: ["Gwinn","Flames","Craze"], VAN: ["Nemi","Vik"]
+  };
+  const draftClubByPlayer = new Map(Object.entries(draftClubs2027).flatMap(([code,names]) =>
+    names.map(name => [name.toLowerCase(), code])));
+  function draftView() {
+    $("#picker").innerHTML = "";
+    const d = D.draft;
+    if (!d?.picks?.length || !d.owners?.length) return `<section><h2>Draft board</h2><p class="empty">The draft board isn't available yet.</p></section>`;
+    const rounds = [...new Set(d.picks.map(p => p.round))].sort((a,b) => a-b);
+    const byCell = new Map(d.picks.map(p => [p.round + ":" + p.slot, p]));
+    const is2027 = /2027/.test(String(D.season || C.leagueName));
+    const card = p => {
+      if (!p) return '<span class="draft-empty">—</span>';
+      const code = is2027 ? draftClubByPlayer.get(canonName(p.player).toLowerCase()) : null;
+      const club = code ? C.proCodes[code] : null;
+      const teamInfo = club ? {name:club,logo:"logos/pro/" + proSlug(club) + ".png"} : playerTeamInfo(p.player);
+      return `<button type="button" class="draft-pick" data-player="${esc(p.player)}" aria-label="Pick ${esc(p.pick)}: ${esc(p.player)}, drafted by ${esc(p.owner)}${teamInfo ? ", " + esc(teamInfo.name) : ""}">
+        <span class="draft-number">#${esc(p.pick)}</span>
+        <span class="draft-avatar">${portrait(p)}${teamInfo ? `<span class="draft-club" role="img" aria-label="${esc(teamInfo.name)}">${proBadge(teamInfo.name,teamInfo.logo)}</span>` : ""}</span>
+        <strong class="draft-player">${esc(p.player)}</strong>
+      </button>`;
+    };
+    const header = d.owners.map((name,i) => {
+      const ownerTeam = team(ownerId(name));
+      return `<th scope="col"><span class="draft-owner">${ownerTeam ? crest(ownerTeam) : ""}<strong>${esc(name)}</strong></span><span class="draft-slot">Slot ${i+1}</span></th>`;
+    }).join("");
+    const rows = rounds.map(round => {
+      const reverse = round % 2 === 0;
+      return `<tr class="${reverse ? "draft-reverse" : "draft-forward"}"><th scope="row"><span>Round ${esc(round)}</span><span class="draft-arrow" aria-label="${reverse ? "right to left" : "left to right"}">${reverse ? "←" : "→"}</span></th>
+        ${d.owners.map((_,i) => `<td>${card(byCell.get(round + ":" + (i+1)))}</td>`).join("")}</tr>`;
+    }).join("");
+    return `<section class="draft-section" aria-labelledby="draft-heading">
+      <header class="draft-hero"><div><p class="draft-kicker">${esc(/FGBF/i.test(String(D.season)) ? D.season : "FGBF " + (D.season || "2027"))}</p><h2 id="draft-heading">Draft board</h2><p>Snake draft · ${d.owners.length} owners · ${rounds.length} rounds · ${d.picks.length} picks</p></div><a href="#history">Draft recap ↗</a></header>
+      <p class="draft-help"><span>Odd rounds → &nbsp; Even rounds ←</span><span class="draft-swipe">Swipe to see all owners →</span></p>
+      <div class="draft-scroll" role="region" tabindex="0" aria-label="Snake draft board, scroll horizontally for all owners"><table class="draft-board"><thead><tr><th scope="col">Round</th>${header}</tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="fine">Original draft picks and draft-day teams. Select a player for their profile.</p>
+    </section>`;
+  }
 
   // League history page: past seasons (data/history.json, typed from what the commissioner gives), this season's record
   // book and head-to-head (Standings 2.0 Final rows: points and Result as the sheet gives them; the site only sorts, counts
@@ -3131,8 +3179,8 @@
   const rdot = on => on ? `<span class="rdot" aria-label="new"></span>` : "";
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
   // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
-  const GROUPS = { home: "home", myteam: "manage", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", hof: "league", scoring: "league", lineup: "manage", trades: "manage", moves: "manage" };
-  const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["power", "Power rankings"], ["odds", "Playoff odds"], ["allplay", "All-play"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["history", "History"], ["scoring", "Scoring"]],
+  const GROUPS = { home: "home", myteam: "manage", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", draft: "league", hof: "league", scoring: "league", lineup: "manage", trades: "manage", moves: "manage" };
+  const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["power", "Power rankings"], ["odds", "Playoff odds"], ["allplay", "All-play"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["history", "History"], ["draft", "Draft board"], ["scoring", "Scoring"]],
                  manage: [["lineup", "Lineup"], ["moves", "Add or drop"], ["trades", "Trades"]] };
   const lastSub = {};
   // Labels are escaped team names or fixed navigation strings.
@@ -3179,7 +3227,7 @@
     const hash = location.hash.slice(1);
     // Older installs launch #home. Keep that route as an alias for the new home.
     const k = !hash || hash === "home" ? "matchup" : hash;
-    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "home" : k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "signin", "myteam", "alerts", "league", "power", "odds", "allplay", "recap", "history", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "home" : k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "signin", "myteam", "alerts", "league", "power", "odds", "allplay", "recap", "history", "draft", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     if (TR.view) reconcileVotes(TR.view.reviews);
     applyVoteTotals(D.trades);
     checkVoteTotals();
@@ -3188,7 +3236,7 @@
     const accountLink = $("#owner-account-link"); if (accountLink) accountLink.textContent = owner?.ready ? "Account" : "Sign in";
     sideView();
     bellRender();
-    $("#view").innerHTML = tab === "home" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "myteam" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    $("#view").innerHTML = tab === "home" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "myteam" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "draft" ? draftView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
     const pushSettings = document.querySelector("#push-settings");
     if (pushSettings && window.FGBFPush) window.FGBFPush.mount(pushSettings, () => owner, C.lineupUrl);
     const pinInput = document.querySelector("#owner-login input[name=pin]");
