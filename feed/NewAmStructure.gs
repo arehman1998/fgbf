@@ -268,16 +268,10 @@ function newAmRegisterStagingReport_(ss,report) {
   var ctx=movesCtx_(new Date(),false),results=[];
   if(ctx.ss.getId()!==ss.getId())throw Error('Workbook changed');
   report.roster.forEach(function(e){var err=newAmLayoutProof_(ctx,e);if(err)throw Error(e.player+': '+err);});
-  var proofCache=ctx._newAmLayoutCache;
-  report.candidates.forEach(function(e){
-    if(newAmRecords_(ctx.rows).some(function(r){return newAmKey_(r.add)===newAmKey_(e.player);})) {results.push({player:e.player,status:'already registered'});return;}
-    var r=newAmRegisterPrepared_(ctx,e,false);results.push(r);
-    if(!r.ok)throw Error(e.player+': '+r.error);
-    ctx=movesCtx_(new Date(),false);
-    ctx._newAmLayoutCache=proofCache;
-  });
+  results=newAmRegisterBatch_(ctx,report.candidates,false);
+  if(results.requests)ctx=movesCtx_(new Date(),false);
   newAmPublish_(ctx);
-  return {status:'STAGING_REGISTRATION_COMPLETE',results:results};
+  return {status:'STAGING_REGISTRATION_COMPLETE',results:results.results};
 }
 function registerNewAmStaging() {
   var ss=newAmStagingWorkbook_(),report=previewNewAmQualification(),lock=LockService.getScriptLock();
