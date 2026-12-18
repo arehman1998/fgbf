@@ -246,7 +246,7 @@ function runNewAmSyntheticFreshBatchStaging() {
          ctx.rows.some(function(r){return (keys[newAmKey_(r.add)]||keys[newAmKey_(r.drop)])&&records.indexOf(r)<0;})||
          Object.keys(ctx.rosters).some(function(t){return ctx.rosters[t].some(function(p){return keys[newAmKey_(p.name)];});}))
         throw Error('Synthetic reset preconditions failed');
-      var req=[],pool=ss.getSheetByName('Rosters 2.0');
+      var req=[],pool=ss.getSheetByName('Rosters 2.0'),poolCounts=[];
       function clear(id,row,col,width){
         req.push({repeatCell:{range:{sheetId:id,startRowIndex:row-1,endRowIndex:row,startColumnIndex:col-1,endColumnIndex:col-1+width},cell:{},fields:'userEnteredValue'}});
       }
@@ -257,7 +257,7 @@ function runNewAmSyntheticFreshBatchStaging() {
           if(seen[k]||f[i][0])throw Error('Synthetic pool reset requires literal unique names');
           seen[k]=true;clear(pool.getSheetId(),i+2,col,1);
         });
-        if(Object.keys(seen).length!==16)throw Error('Synthetic pool entries incomplete');
+        poolCounts.push(Object.keys(seen).length); // repair only observed synthetic cells
       });
       records.forEach(function(r){clear(ctx.tab.getSheetId(),r.row,1,11);});
       function snapshot(){
@@ -281,7 +281,7 @@ function runNewAmSyntheticFreshBatchStaging() {
           registered=newAmRecords_(fresh.rows).filter(function(r){return keys[newAmKey_(r.add)];});
       var summary={status:result.status,registrations:result.results,ledgerCount:registered.length,
         historicalScoreFormulaParity:before[0]===after[0],historicalAverageFormulaParity:before[1]===after[1],
-        batchAndVerificationMs:Date.now()-started,fixtureOnly:true};
+        priorPoolCounts:poolCounts,batchAndVerificationMs:Date.now()-started,fixtureOnly:true};
       console.log(JSON.stringify(summary));return summary;
     }finally{script.releaseLock();}
   }finally{user.releaseLock();}
