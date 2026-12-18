@@ -231,7 +231,8 @@ function newAmInstallStructure_(ss,apply,report,route,guard) {
     props.setProperty(guard,'true');
     Sheets.Spreadsheets.batchUpdate({requests:plan.requests},ss.getId());
     SpreadsheetApp.flush();
-    var failures=report.roster.map(function(e){return {player:e.player,error:newAmLayoutProof_({ss:ss},e)};}).filter(function(x){return x.error;});
+    var proofCtx={ss:ss};
+    var failures=report.roster.map(function(e){return {player:e.player,error:newAmLayoutProof_(proofCtx,e)};}).filter(function(x){return x.error;});
     var av=ss.getSheetByName('average2.0'),list=ss.getSheetByName('List2.0');
     function same(x,y){return typeof x==='number'&&typeof y==='number'?Math.abs(x-y)<1e-8:String(x==null?'':x)===String(y==null?'':y);}
     plan.historyChecks.forEach(function(h){
@@ -267,11 +268,13 @@ function newAmRegisterStagingReport_(ss,report) {
   var ctx=movesCtx_(new Date(),false),results=[];
   if(ctx.ss.getId()!==ss.getId())throw Error('Workbook changed');
   report.roster.forEach(function(e){var err=newAmLayoutProof_(ctx,e);if(err)throw Error(e.player+': '+err);});
+  var proofCache=ctx._newAmLayoutCache;
   report.candidates.forEach(function(e){
     if(newAmRecords_(ctx.rows).some(function(r){return newAmKey_(r.add)===newAmKey_(e.player);})) {results.push({player:e.player,status:'already registered'});return;}
     var r=newAmRegisterPrepared_(ctx,e,false);results.push(r);
     if(!r.ok)throw Error(e.player+': '+r.error);
     ctx=movesCtx_(new Date(),false);
+    ctx._newAmLayoutCache=proofCache;
   });
   newAmPublish_(ctx);
   return {status:'STAGING_REGISTRATION_COMPLETE',results:results};
@@ -291,7 +294,8 @@ function runNewAmStagingIntake() {
   if(!report.roster||report.roster.length!==16)return report;
   var lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
-    if(report.roster.some(function(e){return !!newAmLayoutProof_({ss:ss},e);})){
+    var proofCtx={ss:ss};
+    if(report.roster.some(function(e){return !!newAmLayoutProof_(proofCtx,e);})){
       var layout=newAmStagingStructure_(true,report);
       if(layout.status!=='STAGING_LAYOUT_INSTALLED')return layout;
     }
