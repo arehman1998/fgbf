@@ -35,3 +35,8 @@ let requests=0;
 const report=c.newAmPrimarySourceReport_(()=>{requests++;return {getResponseCode:()=>requests===2?503:200,getContentText:()=>html};});
 assert.equal(requests,3);assert.equal(report.status,'REVIEW_LEADS');assert.equal(report.sources[1].status,'UNAVAILABLE');assert.equal(report.qualificationVerified,false);
 console.log('PASS CDL public schedule discovery, four competition categories, bounded sources, partial outage and no schedule-based qualifications');
+
+const jsonOnly='<script id="__NEXT_DATA__" type="application/json">'+JSON.stringify({props:{pageProps:{schedule:[{heading:'Minor I Qualifier (NA only)'},{title:'Challengers Cup #5 - NA'}]}}})+'</script>';
+assert.deepEqual(Array.from(c.newAmCdlScheduleLeads_(jsonOnly),x=>x.type).sort(),['cup','minor-qualifier']);
+assert.throws(()=>c.newAmCdlScheduleLeads_('<script>Challengers Cup #999</script>'),/No recognizable/);
+console.log('PASS bounded official Next.js data schedule leads; arbitrary scripts ignored');
