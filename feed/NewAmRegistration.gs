@@ -3,12 +3,25 @@
  * scoring formulas, or historical team blocks. A missing structural row blocks
  * this transaction, with a diagnostic. No user-facing intake action.
  */
+function newAmLayoutSnapshot_(ctx,period) {
+  var ss=ctx.ss,cache=ctx._newAmLayoutCache||(ctx._newAmLayoutCache={});
+  if(cache[period])return cache[period];
+  var sh=ss.getSheetByName(period),avg=ss.getSheetByName('average2.0'),list=ss.getSheetByName('List2.0'),mc=ss.getSheetByName('Matchup Center'),logo=ss.getSheetByName('Season Setup');
+  if(!sh||!avg||!list||!mc||!logo)return null;
+  var logoRows=statsLogoRows_(ss),lastLogo=Math.max(1,...Object.keys(logoRows).map(function(k){return logoRows[k];})),
+    logos=logo.getRange(1,2,lastLogo,1),ar=avg.getRange(1,2,Math.min(220,avg.getMaxRows()),2),lr=list.getRange(2,11,164,14);
+  // Per-context snapshot: no shared/persistent cache. Rebuild after a
+  // structural transaction; subsequent pool/ledger writes do not edit these ranges.
+  return cache[period]={blocks:statsLayout_(sh).teams,mapping:mc.getRange(2,10,Math.min(199,mc.getMaxRows()-1),2).getDisplayValues(),
+    logoRows:logoRows,scoreLogos:sh.getRange(1,13,Math.min(420,sh.getMaxRows()),1).getFormulas(),
+    logoFormulas:logos.getFormulas(),logoValues:logos.getDisplayValues(),avgValues:ar.getDisplayValues(),avgFormulas:ar.getFormulas(),
+    listValues:lr.getDisplayValues(),listFormulas:lr.getFormulas()};
+}
 function newAmLayoutProof_(ctx,e) {
-  var ss=ctx.ss, sh=ss.getSheetByName(e.period), avg=ss.getSheetByName('average2.0'),
-      list=ss.getSheetByName('List2.0'), mc=ss.getSheetByName('Matchup Center');
-  if(!sh || !avg || !list || !mc) return 'Required structural tabs missing';
-  var k=newAmKey_(e.player), team=String(e.team).trim().toLowerCase();
-  var blocks=statsLayout_(sh).teams.filter(function(b){return !!b.names[k];});
+  var snap=newAmLayoutSnapshot_(ctx,e.period);
+  if(!snap)return 'Required structural tabs missing';
+  var k=newAmKey_(e.player),team=String(e.team).trim().toLowerCase();
+  var blocks=snap.blocks.filter(function(b){return !!b.names[k];});
   if(blocks.length!==1 || !['HP','SnD','HJ'].every(function(mode){
     var s=blocks[0].sections[mode];return s && s.players.length===4 && s.players.filter(function(p){return p.key===k;}).length===1;
   })) return 'Missing or inconsistent event scoring rows';
@@ -16,24 +29,20 @@ function newAmLayoutProof_(ctx,e) {
   var names=header.players.map(function(p){return p.key;}).sort();
   if(!['SnD','HJ'].every(function(mode){return blocks[0].sections[mode].players.map(function(p){return p.key;}).sort().join('|')===names.join('|');}))
     return 'Event roster mismatch across scoring modes';
-  var mapping=mc.getRange(2,10,Math.min(199,mc.getMaxRows()-1),2).getDisplayValues();
-  if(!names.every(function(n){return mapping.filter(function(r){return newAmKey_(r[0])===n && String(r[1]).trim().toLowerCase()===team;}).length===1;}))
+  if(!names.every(function(n){return snap.mapping.filter(function(r){return newAmKey_(r[0])===n && String(r[1]).trim().toLowerCase()===team;}).length===1;}))
     return 'Missing or inconsistent Matchup Center team mapping';
-  var logoRow=statsLogoRows_(ss)[team];
+  var logoRow=snap.logoRows[team];
   if(!logoRow) return 'Missing Season Setup logo mapping';
   var expectedLogo="='Season Setup'!$B$"+logoRow;
-  if(!['HP','SnD','HJ'].every(function(mode){return sh.getRange(blocks[0].sections[mode].header-1,13).getFormula()===expectedLogo;}))
+  if(!['HP','SnD','HJ'].every(function(mode){return (snap.scoreLogos[blocks[0].sections[mode].header-2]||[])[0]===expectedLogo;}))
     return 'Event own-team logo mapping does not match verified roster';
-  var logoCell=ss.getSheetByName('Season Setup').getRange(logoRow,2);
-  if(!logoCell.getFormula() || /^#(?:REF!|ERROR!|N\/A|VALUE!|NAME\?)/.test(String(logoCell.getDisplayValue())))
+  if(!(snap.logoFormulas[logoRow-1]||[])[0] || /^#(?:REF!|ERROR!|N\/A|VALUE!|NAME\?)/.test(String((snap.logoValues[logoRow-1]||[])[0])))
     return 'Season Setup logo formula unavailable or external-image access blocked';
-  var ar=avg.getRange(1,2,Math.min(220,avg.getMaxRows()),2).getDisplayValues(), matches=[];
-  ar.forEach(function(r,i){if(newAmKey_(r[0])===k) matches.push(i+1);});
+  var matches=[];
+  snap.avgValues.forEach(function(r,i){if(newAmKey_(r[0])===k)matches.push(i);});
   if(matches.length!==1) return 'Missing or duplicate average2.0 player';
-  var avgForm=avg.getRange(matches[0],3).getFormula();
-  if(!avgForm) return 'Missing average2.0 formula';
-  var lr=list.getRange(2,11,164,14), lv=lr.getDisplayValues(), lf=lr.getFormulas();
-  var cls=lv.filter(function(r){return newAmKey_(r[10])===k;});
+  if(!snap.avgFormulas[matches[0]][1])return 'Missing average2.0 formula';
+  var lv=snap.listValues,lf=snap.listFormulas,cls=lv.filter(function(r){return newAmKey_(r[10])===k;});
   if(cls.length!==1 || !/^AM$/i.test(String(cls[0][13]).trim())) return 'Missing or ambiguous List2.0 AM classification';
   if(lv.filter(function(r,i){return newAmKey_(r[1])===k && !!lf[i][1] && !!lf[i][2];}).length!==1)
     return 'Missing List2.0 formula-backed player';
@@ -130,6 +139,7 @@ function newAmDiscoveryTick_() {
       }
       // Require all layouts, including returning AMs, before exposing any player.
       report.roster.forEach(function(e){var err=newAmLayoutProof_(ctx,e);if(err)throw Error(e.player+': '+err);});
+      var proofCache=ctx._newAmLayoutCache;
       for(var i=0;i<report.candidates.length;i++){
         var e=report.candidates[i];
         if(newAmRecords_(ctx.rows).some(function(r){return newAmKey_(r.add)===newAmKey_(e.player);}))continue;
@@ -138,6 +148,7 @@ function newAmDiscoveryTick_() {
         var result=newAmRegisterPrepared_(ctx,e,false);
         if(!result.ok)throw Error(e.player+': '+result.error);
         ctx=movesCtx_(new Date(),true);
+        ctx._newAmLayoutCache=proofCache;
       }
       newAmPublish_(ctx);
     }finally{script.releaseLock();}
