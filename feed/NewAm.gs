@@ -123,8 +123,16 @@ function settleNewAm_(ctx) {
   var due=newAmDue_(ctx,true);
   if(!due.length || ['claims','fa'].indexOf(ctx.phase.kind)<0) return;
   if(Object.keys(OWNER_NAMES).some(function(t){return !ctx.rosters[t] || ctx.rosters[t].length!==6;})) return;
+  // The legacy award path performs several writes (roster, claim, priority).
+  // A crash may have performed only some of them. Never blindly re-award.
+  var props=PropertiesService.getScriptProperties(),guard='newAm:claimUnconfirmed:'+ctx.ss.getId();
+  if(props.getProperty(guard))throw Error('Prior individual AM claim award requires reconciliation');
+  props.setProperty(guard,JSON.stringify({ids:due,startedAt:ctx.now.toISOString()}));
   var r=runClaims_(ctx,false,due);
-  if(r.ok) clearNewAm_(ctx,due);
+  if(r.ok)clearNewAm_(ctx,due);
+  // Explicit unsuccessful results are preflight failures with no award write.
+  // A thrown or timed-out write deliberately leaves the guard durable.
+  props.deleteProperty(guard);
 }
 // Public notifications contain only registration or clearance status and
 // actual awarded players (never pending or losing claims).
