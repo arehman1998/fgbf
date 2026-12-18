@@ -635,3 +635,16 @@ Local tests (simulated, Node): new-am-intake (adds incremental source-to-schedul
 1 → 3 → 4 teams), new-am-structure (adds incremental placement/deferral/changed
 roster), new-am-mixed-helper (new), plus the other new-am suites and draft-snapshot
 re-run because shared files changed. All pass. No native run yet for these changes.
+
+**Decision (commissioner, Dec 18, 2026 3:21 PM ET): "Breaking Point only, seen twice."**
+Three read-only probes in the isolated project showed the CDL schedule page carries
+only a Contentstack reference per tab (minor `blt74b9dcb6113a0c08`); the browser
+loads the bracket from AWS AppSync/API Gateway endpoints whose keys live in the
+site JavaScript. Not a supported public source, so not used. Default automatic
+evidence is now: all 12 official pros in the BP event field; the AM team listed in
+the target BP event on two polls at least 10 minutes apart (`newAm:bpSeen:<period>`
+script property; a listing that disappears resets); four stable player IDs on its
+BP team page; complete prior history. `route.evidence:'cdl-html'` keeps the old
+official-HTML proof as an option. Report source label: "BP event field (stable
+across polls) and BP active roster". Timed staging fixture adapters updated
+(simulated BP sightings pre-aged); its earlier native PASS predates this change.

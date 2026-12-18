@@ -66,29 +66,36 @@ console.log('PASS scheduler opt-in, pre-event structural install, registration, 
  const historical={player:'Purj',id:'98'}, rosterNames=ams.map((_,i)=>Array.from({length:4},(_,j)=>i===0&&j===0?historical.player:'Synthetic'+i+j));
  const rosterIds=ams.map((_,i)=>Array.from({length:4},(_,j)=>i===0&&j===0?historical.id:String(90000+i*4+j)));
  const history={complete:true,ids:{98:true},tags:{purj:true},byTag:{purj:'98'},byId:{98:{purj:true}}};
- let warmed=0,rosterReads=0,fixtureMatches=matches.slice(0,-4),officialHtml=official;
- const adapters={schedule:()=>fixtureMatches,history:()=>{warmed++;return history;},html:url=>{
+ let warmed=0,rosterReads=0,fixtureMatches=matches.slice(0,-4),clock=Date.parse('2027-01-05T20:00:00Z'),seenStore={};
+ const adapters={schedule:()=>fixtureMatches,history:()=>{warmed++;return history;},now:()=>clock,seen:v=>v===undefined?seenStore:(seenStore=v),html:url=>{
    if(url.endsWith('/standings'))return html;
-   if(url===route.cdlUrl)return officialHtml;
+   assert.ok(!url.includes('callofdutyleague.com/en-us/schedule'),'CDL bracket not used by default');
    const i=Number(url.split('/').pop())-13;assert.ok(i>=0&&i<4);rosterReads++;
    return '<img alt="'+ams[i]+' logo" src="https://dfpiiufxcciujugzjvgx.supabase.co/storage/v1/object/public/teams/am'+i+'.png"><h1>'+ams[i]+'</h1>'+rosterNames[i].map((n,j)=>'<a href="/players/'+rosterIds[i][j]+'/'+n+'">'+n+'</a>').join('')+'<p>Last 5 Matches</p>';
  }};
+ const auto=()=>c.newAmAutomaticQualification_([],target,route,adapters);
  // No AM berth on BP yet: prewarm history only, no team calls.
- assert.throws(()=>c.newAmAutomaticQualification_([],target,route,adapters),/Awaiting first AM/);
- assert.equal(warmed,1);assert.equal(rosterReads,0);
- // Three berths on BP, official bracket names only AM 0 so far: one team, no guessing.
- fixtureMatches=matches.slice(0,-1);officialHtml='<h2>FUTURE PRO-AM</h2><div>AM 0</div><div>TBD</div><h2>Other event</h2>';
- let result=c.newAmAutomaticQualification_([],target,route,adapters);
+ assert.throws(auto,/Awaiting first AM/);assert.equal(warmed,1);assert.equal(rosterReads,0);
+ // AM 0 appears: first sighting only, then confirmed 10 minutes later.
+ fixtureMatches=matches.slice(0,-3);assert.throws(auto,/stable/);assert.equal(rosterReads,0);
+ clock+=9*60000;assert.throws(auto,/stable/);
+ clock+=60000;let result=auto();
  assert.equal(result.teams.length,1);assert.equal(result.roster.length,4);assert.equal(result.candidates.length,3);assert.equal(result.fieldComplete,false);
  assert.equal(result.roster.find(p=>p.player==='Purj').returning,true);assert.equal(rosterReads,1);
- // Official bracket names AM 0 but BP has not listed it: still nothing.
- fixtureMatches=matches.slice(0,-4);assert.throws(()=>c.newAmAutomaticQualification_([],target,route,adapters),/Awaiting first AM/);
- fixtureMatches=matches;officialHtml=official;rosterReads=0;
- result=c.newAmAutomaticQualification_([],target,route,adapters);
+ assert.equal(result.roster[0].source,'BP event field (stable across polls) and BP active roster');
+ // A listing that vanishes resets: it must be seen twice again.
+ fixtureMatches=matches.slice(0,-4);assert.throws(auto,/Awaiting first AM/);assert.equal(Object.keys(seenStore).length,0);
+ fixtureMatches=matches.slice(0,-3);assert.throws(auto,/stable/);
+ // Full field: AM 0 already stable, the other three need their second poll.
+ clock+=10*60000;fixtureMatches=matches;rosterReads=0;
+ result=auto();assert.equal(result.teams.length,1);
+ clock+=10*60000;rosterReads=0;result=auto();
  assert.equal(result.roster.length,16);assert.equal(result.candidates.length,15);assert.equal(result.fieldComplete,true);
- assert.equal(result.candidates.some(p=>p.player==='Purj'),false);
- assert.equal(rosterReads,4);
+ assert.equal(result.candidates.some(p=>p.player==='Purj'),false);assert.equal(rosterReads,4);
+ // Optional official-HTML route still fails closed on a wrong bracket.
+ assert.throws(()=>c.newAmAutomaticQualification_([],target,{...route,evidence:'cdl-html'},{...adapters,html:u=>u===route.cdlUrl?'<h2>OTHER</h2>':adapters.html(u)}),/target bracket/);
  // Scheduler with real source adapters, simulated per-team native writer.
+ seenStore={};fixtureMatches=matches.slice(0,-4);
  rows=[];installs=0;registrations=0;publishes=0;const installed=new Set(),registered=[];
  c.newAmLayoutProof_=(_,e)=>installed.has(e.team)?null:'missing';
  c.newAmInstallStructure_=(ss,apply,report)=>{installs++;report.teams.forEach(t=>installed.add(t.team));return {status:'STAGING_LAYOUT_INSTALLED',teams:report.teams.map(t=>t.team)};};
@@ -96,22 +103,19 @@ console.log('PASS scheduler opt-in, pre-event structural install, registration, 
  state.delete('newAm:structureUnconfirmed:isolated-copy:'+target.id);
  c.newAmRegisterBatch_=(_,es)=>{assert.ok(es.every(p=>p.priorAppearances===0));const fresh=es.filter(e=>!rows.some(r=>r.add===e.player));
    fresh.forEach(e=>rows.push({id:'N-'+rows.length,add:e.player,status:'AM open'}));if(fresh.length)registrations++;registered.push(fresh.length);return{requests:fresh.length*3,results:[]};};
- function tick(){state.delete('newAm:lastDiscovery:'+target.id);return c.newAmDiscoveryTick_();}
- fixtureMatches=matches.slice(0,-3);officialHtml='<h2>FUTURE PRO-AM</h2><div>AM 0</div><h2>Other event</h2>';
+ function tick(){state.delete('newAm:lastDiscovery:'+target.id);clock+=10*60000;return c.newAmDiscoveryTick_();}
+ fixtureMatches=matches.slice(0,-3);assert.throws(tick,/stable/);
  let run=tick();assert.equal(run.status,'INTAKE_PARTIAL');assert.deepEqual(Array.from(run.teams),['AM 0']);assert.equal(rows.length,3);
- fixtureMatches=matches.slice(0,-1);officialHtml='<h2>FUTURE PRO-AM</h2><div>AM 0</div><div>AM 1</div><div>AM 2</div><h2>Other event</h2>';
- run=tick();assert.equal(run.status,'INTAKE_PARTIAL');assert.equal(run.teams.length,3);assert.equal(rows.length,11);
- fixtureMatches=matches;officialHtml=official;
- run=tick();assert.equal(run.status,'INTAKE_COMPLETE');assert.equal(rows.length,15);assert.deepEqual(registered,[3,8,4]);assert.equal(installs,3);
- run=tick();assert.equal(run.status,'INTAKE_COMPLETE');assert.equal(registrations,3);assert.equal(installs,3);
+ fixtureMatches=matches.slice(0,-1);run=tick();assert.equal(run.status,'INTAKE_PARTIAL');assert.equal(rows.length,3);
+ run=tick();assert.equal(run.teams.length,3);assert.equal(rows.length,11);
+ fixtureMatches=matches;run=tick();assert.equal(run.status,'INTAKE_PARTIAL');
+ run=tick();assert.equal(run.status,'INTAKE_COMPLETE');assert.equal(rows.length,15);assert.deepEqual(registered,[3,0,8,0,4]);
+ run=tick();assert.equal(run.status,'INTAKE_COMPLETE');assert.equal(registrations,3);
  // Throttle: 15 min before the 4-day window; 5 min inside it.
  state.set('newAm:lastDiscovery:'+target.id,String(Date.now()-6*60000));assert.equal(c.newAmDiscoveryTick_(),undefined);
  c.Utilities.formatDate=()=> '2027-03-29';
  state.set('newAm:lastDiscovery:'+target.id,String(Date.now()-2*60000));assert.equal(c.newAmDiscoveryTick_(),undefined);
  state.set('newAm:lastDiscovery:'+target.id,String(Date.now()-5*60000));assert.equal(c.newAmDiscoveryTick_().status,'INTAKE_COMPLETE');
- officialHtml='<h2>OTHER EVENT</h2>'+ams.join(' ');
- state.delete('newAm:lastDiscovery:'+target.id);
- assert.throws(()=>c.newAmDiscoveryTick_(),/target bracket/);assert.equal(registrations,3);
- console.log('PASS pre-match automatic source-to-scheduler run, mixed historical/synthetic roster, 15 fresh waivers, returning exclusion, repeat poll and missing CDL bracket');
+ console.log('PASS pre-match automatic source-to-scheduler run (BP seen twice), mixed historical/synthetic roster, 15 fresh waivers, returning exclusion, vanished-listing reset, repeat poll, optional CDL route');
  console.log('PASS incremental intake: team 1 registered alone (3 fresh + returning Purj kept), then 2 more, then the last; no re-registration, no install for installed teams');
 }

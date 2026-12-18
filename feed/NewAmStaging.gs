@@ -325,7 +325,7 @@ function runNewAmStagingTimedFixture(event) {
     var props={getProperty:function(k){return data[k]||null;},setProperty:function(k,v){data[k]=v;},deleteProperty:function(k){delete data[k];}};
     var fakeContext=function(){return {ss:x.ss,rows:rows,phase:{kind:'fa',firstKnown:true,lockAt:new Date('2027-01-08T16:00:00Z')},now:now};};
     var io={props:props,now:now,periods:function(){return [period];},today:function(){return '2027-01-06';},
-      automatic:function(p,t,r){return newAmAutomaticQualification_(p,t,r,{schedule:function(){return matches;},html:function(url){if(!pages[url])throw Error('Unexpected fixture URL');return pages[url];},history:function(){return history;}});},
+      automatic:function(p,t,r){return newAmAutomaticQualification_(p,t,r,{schedule:function(){return matches;},html:function(url){if(!pages[url])throw Error('Unexpected fixture URL');return pages[url];},history:function(){return history;},now:function(){return Date.now();},seen:function(v){if(v===undefined){var o={};ams.forEach(function(n,j){o[(13+j)+':'+newAmTeamKey_(n)]=1;});return o;}}});},
       manual:function(){throw Error('Unexpected manual fallback');},userLock:function(){return LockService.getUserLock();},scriptLock:function(){return LockService.getScriptLock();},
       sheet:function(){return x.ss;},context:fakeContext,proof:function(){return installed?null:'fixture missing layout';},
       install:function(ss,apply,report){if(report.roster.length!==16||report.candidates.length!==15||!report.roster.some(function(p){return p.player==='Purj'&&p.returning;}))throw Error('Mixed roster mismatch');installed=true;installCount++;return {status:'STAGING_LAYOUT_INSTALLED'};},

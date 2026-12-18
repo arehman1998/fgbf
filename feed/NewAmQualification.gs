@@ -13,7 +13,7 @@ function newAmEvidenceUrl_(url,kind) {
 }
 function newAmReviewedCandidates_(manifest,target,scheduled,history,includeReturning,verifiedProIds,automatic) {
   if(!manifest || manifest.period!==target.id || String(manifest.eventId)!==String(target.ev) ||
-     (!automatic && (manifest.reviewed!==true || !manifest.reviewer)) || !newAmEvidenceUrl_(manifest.qualificationUrl,'cdl') ||
+     (!automatic && (manifest.reviewed!==true || !manifest.reviewer)) || !newAmEvidenceUrl_(manifest.qualificationUrl,automatic?'bp':'cdl') ||
      !Array.isArray(manifest.teams) || manifest.teams.length<1 || manifest.teams.length>4) throw Error('One to four commissioner-reviewed CDL qualifiers required');
   var pro=verifiedProIds||AM_VERIFIED_PRO_IDS[String(target.ev)];
   if(!pro) throw Error('Missing verified pro-team classification for event');
@@ -44,7 +44,7 @@ function newAmReviewedCandidates_(manifest,target,scheduled,history,includeRetur
       if(returning && !includeReturning) return;
       out.push({player:p.player,playerId:pid,team:name,period:target.id,classification:'AM',
         qualificationVerified:true,activeRosterVerified:true,seasonHistoryComplete:true,priorAppearances:returning?1:0,returning:returning,
-        layoutVerified:false,source:automatic?'Official CDL event bracket and BP active roster':'Commissioner-reviewed CDL qualification and BP roster',evidenceMode:automatic?'automatic-cross-source':'manual-reviewed'});
+        layoutVerified:false,source:automatic?'BP event field (stable across polls) and BP active roster':'Commissioner-reviewed CDL qualification and BP roster',evidenceMode:automatic?'automatic-cross-source':'manual-reviewed'});
     });
   });
   return out;
@@ -296,9 +296,11 @@ function newAmFetchPublicHtml_(url) {
   if(!html||html.length>5000000)throw Error('Unexpected public source response');
   return html;
 }
+var AM_BP_STABLE_MS=10*60000;
 function newAmAutomaticQualification_(periods,target,route,adapters) {
   // Optional adapters are used only by deterministic staging fixtures.
-  var io=adapters||{schedule:newAmTargetSchedule_,html:newAmFetchPublicHtml_,history:newAmVerifiedHistory_};
+  var io=adapters||{schedule:newAmTargetSchedule_,html:newAmFetchPublicHtml_,history:newAmVerifiedHistory_,now:function(){return Date.now();},
+    seen:function(v){var p=PropertiesService.getScriptProperties(),k='newAm:bpSeen:'+target.id;if(v===undefined)return JSON.parse(p.getProperty(k)||'{}');p.setProperty(k,JSON.stringify(v));}};
   var scheduled=io.schedule(periods,target);
   // Complete BP field first; no per-team calls until all four slots are named.
   var pros=newAmOfficialPros_(io.html('https://www.callofdutyleague.com/en-us/standings'));
@@ -308,13 +310,26 @@ function newAmAutomaticQualification_(periods,target,route,adapters) {
     // While bracket slots are unresolved, prewarm final history in bounded
     // slices. Source error is still authoritative; never register from leads.
     try{io.history(periods,target);}catch(warm){console.log('New AM history warmup: '+warm.message);}
+    if(/Awaiting first AM/.test(e.message)&&io.seen)io.seen({});
     throw e;
   }
-  // Per-team confirmation: a team is registered as soon as BP lists it in
-  // the target event AND the official CDL bracket names it. The other berths
-  // follow on later polls; nothing is inferred for teams not yet named.
-  var confirmed=newAmCdlBracketProof_(io.html(route.cdlUrl),route.heading,bracket.am);
-  if(!confirmed.length)throw Error('Official CDL target bracket does not confirm any BP AM berth yet');
+  // Per-team confirmation (commissioner decision Dec 18, 2026): the official
+  // CDL bracket is loaded client-side from private endpoints, not a supported
+  // public source. Default evidence is BP: all 12 pros present, the AM team
+  // listed in the target event on two polls at least 10 minutes apart, then
+  // four stable player IDs on its BP team page. route.evidence==='cdl-html'
+  // keeps the old official-HTML proof for a future source that serves it.
+  var confirmed;
+  if(route.evidence==='cdl-html'){
+    confirmed=newAmCdlBracketProof_(io.html(route.cdlUrl),route.heading,bracket.am);
+    if(!confirmed.length)throw Error('Official CDL target bracket does not confirm any BP AM berth yet');
+  } else {
+    var now=io.now(),before=io.seen()||{},seen={};
+    bracket.am.forEach(function(t){var k=t.id+':'+newAmTeamKey_(t.name);seen[k]=Number(before[k])||now;});
+    io.seen(seen);
+    confirmed=bracket.am.filter(function(t){return now-seen[t.id+':'+newAmTeamKey_(t.name)]>=AM_BP_STABLE_MS;});
+    if(!confirmed.length)throw Error('Awaiting stable BP AM berth (second poll)');
+  }
   var teams=confirmed.map(function(t){return newAmBpActiveRoster_(io.html('https://breakingpoint.gg/teams/'+t.id),t);});
-  return newAmQualificationReport_(periods,target,{period:target.id,eventId:target.ev,qualificationUrl:route.cdlUrl,teams:teams},scheduled,bracket.pro,true,io.history(periods,target));
+  return newAmQualificationReport_(periods,target,{period:target.id,eventId:target.ev,qualificationUrl:route.evidence==='cdl-html'?route.cdlUrl:'https://breakingpoint.gg/events/'+target.ev,teams:teams},scheduled,bracket.pro,true,io.history(periods,target));
 }
