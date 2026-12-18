@@ -187,8 +187,8 @@ function newAmSyntheticStagingReport_() {
   return {ss:ss,report:{period:'min1.2',roster:roster,candidates:roster}};
 }
 function previewNewAmSyntheticStaging() {
-  var x=newAmSyntheticStagingReport_(),checks=x.report.roster.map(function(e){
-    return {player:e.player,error:newAmLayoutProof_({ss:x.ss},e)};
+  var x=newAmSyntheticStagingReport_(),ctx={ss:x.ss},checks=x.report.roster.map(function(e){
+    return {player:e.player,error:newAmLayoutProof_(ctx,e)};
   });
   var result={status:checks.every(function(c){return !c.error;})?'SYNTHETIC_LAYOUT_VERIFIED':'SYNTHETIC_LAYOUT_BLOCKED',players:checks};
   console.log(JSON.stringify(result));return result;
