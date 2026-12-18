@@ -672,3 +672,16 @@ template row". Real Kickoff rows name the player by formula (`=min1.1!B359`), wh
 the new template check wrongly rejected. Fixed; formulas read via Sheets API from the
 mixed copy to confirm the real shape (C uses `$M124:$CG124` + `$M121:$CG121`, D–G
 `M$121:CG$121`, List helper `=average2.0!B124` + `average2.0!$M124`).
+
+**Native mixed run #4 (3:41:53–3:44:58 PM ET): MIXED_STAGING_PASS.** Step 1 saw MIX
+ONLY 1 already installed (26.9 s, no write). Step 2 installed MIX ONLY 2/3/4 into the
+Huntsmen, OMiT Brooklyn and Gentle Pink placeholders in one batch (109.9 s), skipping
+MIX ONLY 1. 16 layout proofs, no failures; DiamondCon historical score parity true;
+min1.1 A1:ET420 hash unchanged across run 4; no structure guard set. Step 1's own
+DiamondCon parity was proven by installer readback in run #2. Spot check via Sheets
+API: List2.0 helper rows for new players point at their own average2.0 rows (e.g.
+List 69 `=average2.0!B162` with `$M162`/`$M160`; List 80 `=average2.0!B181` with
+`$M181`/`$M176`), so no stale refs to DiamondCon's old or relocated row.
+Still open natively: future-event template routing/parity, isolated waiver
+award/recovery (dummy owner files), desktop + installed-PWA owner regression; optional
+re-run of the timed scheduler fixture (its adapters changed).
