@@ -116,6 +116,22 @@ function newAmCdlScheduleLeads_(html) {
   var plain=html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,' ')
     .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ')
     .replace(/&amp;/gi,'&').replace(/&#35;/gi,'#').replace(/\s+/g,' ');
+  // CDL uses Next.js for some public competition pages: the rendered HTML
+  // may omit schedule labels while the official pageProps carries them.
+  // Only inspect that bounded JSON document, never arbitrary script text.
+  var next=String(html).match(/<script\b[^>]*\bid=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
+  if(next){
+    try{
+      var data=JSON.parse(next[1]),stack=[data.props&&data.props.pageProps],texts=[],nodes=0,total=0;
+      while(stack.length&&nodes++<40000&&total<1000000){
+        var v=stack.pop();
+        if(typeof v==='string'){
+          if(v.length<=200000){texts.push(newAmPlain_(v));total+=v.length;}
+        }else if(v&&typeof v==='object')Object.keys(v).forEach(function(k){stack.push(v[k]);});
+      }
+      if(!stack.length&&total<=1000000)plain+=' '+texts.join(' ');
+    }catch(ignored){/* HTML-only lead extraction remains available */}
+  }
   var re=/(?:Challengers\s+Cup\s*#?\s*\d+(?:\s*-\s*(?:NA|EU|APAC|MENA|LATAM))?|(?:Challengers\s+)?Elite\s+(?:Season\s+\d+\s+)?Qualifier(?:\s*#?\s*\d+)?(?:\s*-\s*(?:NA|EU|APAC|MENA|LATAM))?|Minor\s+(?:[IVX]+|\d+)\s+Qualifier(?:\s*\(NA only\))?|Challengers\s+Open(?:\s*#?\s*\d+)?)/gi;
   var seen={},out=[],m;
   while((m=re.exec(plain))!==null && out.length<80) {
