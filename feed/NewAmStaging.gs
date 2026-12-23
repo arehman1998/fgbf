@@ -412,7 +412,7 @@ function runNewAmClaimAwardStaging() {
 }
 function newAmClaimAwardStaging_(ss,props) {
   var saved={files:LINEUP_FILES,notify:notify_,post:post_,apply:applyMove_,clear:clearNewAm_};
-  var guard='newAm:claimUnconfirmed:'+ss.getId(),sent=[],steps={},checks=[];
+  var guard='newAm:claimUnconfirmed:'+ss.getId(),sent=[],steps={},checks=[],runKey=null;
   function done(status,extra){var o=Object.assign({status:status,steps:steps,checks:checks,captured:sent.length,fixtureOnly:true},extra||{});console.log(JSON.stringify(o));return o;}
   function check(name,ok,detail){checks.push({name:name,ok:!!ok,detail:detail});}
   function hash(r){return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([r.getFormulas(),r.getValues()])));}
@@ -424,6 +424,11 @@ function newAmClaimAwardStaging_(ss,props) {
     notify_=function(t){sent.push(String(t).slice(0,200));};
     post_=function(t){sent.push(String(t).slice(0,200));};
     var ctx=fresh();
+    // The isolated project never ran the regular min1.1 claims, so it reports
+    // "running". Production has claimsRun set; mirror that for this run only.
+    if(ctx.phase.kind==='running'&&!ctx.phase.form&&ctx.phase.periodId&&props.getProperty('claimsRun:'+ctx.phase.periodId)===null){
+      runKey='claimsRun:'+ctx.phase.periodId;props.setProperty(runKey,new Date().toISOString());steps.simulatedClaimsRun=runKey;ctx=fresh();
+    }
     if(['claims','fa'].indexOf(ctx.phase.kind)<0)return done('CLAIM_STAGING_BLOCKED',{reason:'Phase '+ctx.phase.kind});
     var recs=newAmRecords_(ctx.rows),due=newAmDue_(ctx,false);
     var r1=recs.filter(function(r){return r.add==='STAGE1P1'&&r.status!=='AM cleared';})[0],r2=recs.filter(function(r){return r.add==='STAGE1P2'&&r.status!=='AM cleared';})[0];
@@ -492,6 +497,7 @@ function newAmClaimAwardStaging_(ss,props) {
   }catch(e){
     return done('CLAIM_STAGING_ERROR',{error:String(e&&e.stack||e),guardSet:!!props.getProperty(guard)});
   }finally{
+    if(runKey)props.deleteProperty(runKey);
     LINEUP_FILES=saved.files;notify_=saved.notify;post_=saved.post;applyMove_=saved.apply;clearNewAm_=saved.clear;
   }
 }
