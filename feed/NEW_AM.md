@@ -719,3 +719,37 @@ awardsComplete; next run resumed clearance only (all 16 windows AM cleared,
 no re-award, no extra Transactions row), guard cleared, idle rerun no-op,
 min1.1 hash unchanged. Whole run took 4.4 min for five settle passes plus
 setup and checks; one production pass is a fraction of that.
+
+### Desktop render check and release plan — Dec 23, 2026 (Claude)
+
+Commissioner chose (decision card): local site checks now, a 2-minute phone
+check right after release. Playwright render of this branch (360 px and
+1280 px, service worker blocked, feed replaced by the sample snapshot plus
+three `newAm` entries) showed "New AM waivers" with the open window's ET close
+time and live countdown, "Processing · claims closed" for a due window and the
+locked reason for a deferred one; no page errors. Owner claim/pickup flows are
+covered by tests/owner-actions.cjs, owner-login, owner-sessions, free-agent
+(all 27 test files pass). Merged main (Christmas CSS) into the branch.
+
+**Release (only after commissioner approval):**
+1. Mark PR 149 ready and merge it. GitHub Pages deploys the site; bump the
+   `?v=` / sw.js VERSION first if main moved since.
+2. Production Apps Script ("FGBF public feed"): replace AverageFill, Code,
+   Discord, Moves, Push; add NewAm, NewAmDiscovery, NewAmFaceit,
+   NewAmQualification, NewAmRegistration, NewAmStructure, NewAmStaging
+   (staging helpers refuse the production workbook). Save, then Deploy >
+   Manage deployments > New version (same /exec).
+3. Leave every NEW_AM_* flag off and check one discordTick run is clean.
+4. Turn on NEW_AM_DISCOVERY_ENABLED and NEW_AM_STRUCTURE_ENABLED. Minor 1 is
+   inside the 21-day window, so polling starts (15 min, 5 min from Jan 4).
+   PRIMARY and FACEIT monitors stay off.
+5. Phone check (installed app): open Manage > Add or drop, sign in, confirm
+   the page loads, no "New AM waivers" list yet, free agents still listed.
+
+**Rollback:** instant = set NEW_AM_DISCOVERY_ENABLED and
+NEW_AM_STRUCTURE_ENABLED to false (nothing new registers; existing windows
+still settle through the normal claim run). Full = Deploy > Manage
+deployments > pick the previous version, restore the five changed files
+from the pre-merge commit, delete the seven NewAm files, revert the merge
+on GitHub. If a structure guard (`newAm:structureUnconfirmed:*`) or claim
+guard (`newAm:claimUnconfirmed:*`) is ever set, stop and reconcile by hand.
