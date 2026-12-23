@@ -393,3 +393,105 @@ function runNewAmMixedStructureStaging() {
     console.log(JSON.stringify(summary));return summary;
   }finally{lock.releaseLock();}
 }
+
+// Isolated native AM claim award + recovery regression. Dedicated synthetic
+// staging workbook only. Owner Private Lineup writes are redirected to a
+// dummy "Lineup" tab inside that workbook and every Discord/notice call is
+// captured, never sent. Uses the four already-due STAGE1 fixture windows.
+// 1) ambiguous award write leaves the guard and changes no roster;
+// 2) the next run refuses (reconciliation required);
+// 3) after review, awards succeed but clearance "times out";
+// 4) the next run resumes clearance only, with no re-award; 5) idle rerun.
+function runNewAmClaimAwardStaging() {
+  var x=newAmSyntheticStagingReport_(),ss=x.ss,props=PropertiesService.getScriptProperties();
+  if(ss.getId()==='16wbxrZbeQEJnjivgmYhmzOSRuZexzwawpEf-R5X0Wps')throw Error('Production workbook forbidden');
+  var user=LockService.getUserLock(),script=LockService.getScriptLock();
+  user.waitLock(10000);
+  try{script.waitLock(10000);try{return newAmClaimAwardStaging_(ss,props);}finally{script.releaseLock();}}
+  finally{user.releaseLock();}
+}
+function newAmClaimAwardStaging_(ss,props) {
+  var saved={files:LINEUP_FILES,notify:notify_,post:post_,apply:applyMove_,clear:clearNewAm_};
+  var guard='newAm:claimUnconfirmed:'+ss.getId(),sent=[],steps={},checks=[];
+  function done(status,extra){var o=Object.assign({status:status,steps:steps,checks:checks,captured:sent.length,fixtureOnly:true},extra||{});console.log(JSON.stringify(o));return o;}
+  function check(name,ok,detail){checks.push({name:name,ok:!!ok,detail:detail});}
+  function hash(r){return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([r.getFormulas(),r.getValues()])));}
+  function fresh(){var c=movesCtx_(new Date(),false);if(c.ss.getId()!==ss.getId())throw Error('Context workbook mismatch');return c;}
+  function names(c,t){return c.rosters[t].map(function(p){return p.name;});}
+  function claim(c,id){return c.rows.filter(function(r){return r.id===id;})[0]||{};}
+  if(props.getProperty(guard))return done('CLAIM_STAGING_BLOCKED',{reason:'Claim guard already set; inspect before rerun'});
+  try{
+    notify_=function(t){sent.push(String(t).slice(0,200));};
+    post_=function(t){sent.push(String(t).slice(0,200));};
+    var ctx=fresh();
+    if(['claims','fa'].indexOf(ctx.phase.kind)<0)return done('CLAIM_STAGING_BLOCKED',{reason:'Phase '+ctx.phase.kind});
+    var recs=newAmRecords_(ctx.rows),due=newAmDue_(ctx,false);
+    var r1=recs.filter(function(r){return r.add==='STAGE1P1'&&r.status!=='AM cleared';})[0],r2=recs.filter(function(r){return r.add==='STAGE1P2'&&r.status!=='AM cleared';})[0];
+    if(!r1||!r2||due.indexOf(r1.id)<0||due.indexOf(r2.id)<0)return done('CLAIM_STAGING_BLOCKED',{reason:'STAGE1 fixture windows not due',due:due.length});
+    if(ctx.rows.some(function(c){return c.status==='Pending';}))return done('CLAIM_STAGING_BLOCKED',{reason:'Unexpected pending claims'});
+    var order=waiverOrder_(ss),am=amPlayers_();
+    if(order.length!==8||!am||!am[key_('STAGE1P1')]||!am[key_('STAGE1P2')])return done('CLAIM_STAGING_BLOCKED',{reason:'Waiver order or AM classification unreadable'});
+    if(Object.keys(OWNER_NAMES).some(function(t){return !ctx.rosters[t]||ctx.rosters[t].length!==6;}))return done('CLAIM_STAGING_BLOCKED',{reason:'Incomplete rosters'});
+    function dropFor(t){var r=ctx.rosters[t],a=r.filter(function(p){return am[key_(p.name)];});return (a[0]||r[5]).name;}
+    var A=order[0],B=order[1],dA=dropFor(A),dB=dropFor(B),beforeA=names(ctx,A),beforeB=names(ctx,B);
+    // Dummy owner lineup file: A's roster in column B, B's in column C.
+    var lu=ss.getSheetByName('Lineup')||ss.insertSheet('Lineup');
+    lu.getRange('B7:D12').setValues(beforeA.map(function(n,i){return [n,beforeB[i],''];}));
+    var files={};Object.keys(OWNER_NAMES).forEach(function(t){files[t]=ss.getId();});LINEUP_FILES=files;
+    var tx=ss.getSheetByName('Transactions'),txBefore=tx?tx.getLastRow():0,scoreHash=hash(ss.getSheetByName('min1.1').getRange('A1:ET420'));
+    var ids=[];
+    [[A,1,'STAGE1P1',dA,r1.id],[B,1,'STAGE1P1',dB,r1.id],[B,2,'STAGE1P2',dB,r2.id]].forEach(function(q){
+      var id=nextId_(ctx,'W');ids.push(id);
+      logClaim_(ctx,q[0],{id:id,rank:q[1],add:q[2],drop:q[3],status:'Pending',note:'ISSUE146 STAGING',period:q[4]});
+    });
+    SpreadsheetApp.flush();
+    steps.setup={A:OWNER_NAMES[A],B:OWNER_NAMES[B],dropA:dA,dropB:dB,claims:ids};
+    // 1) Ambiguous award failure.
+    applyMove_=function(){throw Error('SIMULATED_AMBIGUOUS_WRITE');};
+    try{settleNewAm_(fresh());steps.ambiguous='no error';}catch(e){steps.ambiguous=String(e.message);}
+    applyMove_=saved.apply;
+    var c1=fresh();
+    check('ambiguous failure surfaced',steps.ambiguous==='SIMULATED_AMBIGUOUS_WRITE',steps.ambiguous);
+    check('guard kept after ambiguous failure',!!props.getProperty(guard));
+    check('no roster change after ambiguous failure',names(c1,A).join()===beforeA.join()&&names(c1,B).join()===beforeB.join());
+    check('claims still pending',ids.every(function(id){return claim(c1,id).status==='Pending';}));
+    // 2) Next run must refuse.
+    try{settleNewAm_(c1);steps.blocked='no error';}catch(e){steps.blocked=String(e.message);}
+    check('rerun refused pending reconciliation',/requires reconciliation/.test(steps.blocked),steps.blocked);
+    // Commissioner review: nothing was written, so the guard is released.
+    props.deleteProperty(guard);
+    // 3) Awards complete, clearance times out once.
+    clearNewAm_=function(){throw Error('SIMULATED_TIMEOUT_AFTER_AWARDS');};
+    try{settleNewAm_(fresh());steps.awarded='no error';}catch(e){steps.awarded=String(e.message);}
+    clearNewAm_=saved.clear;
+    var c3=fresh(),g3=JSON.parse(props.getProperty(guard)||'null'),afterA=names(c3,A),afterB=names(c3,B);
+    check('clearance timeout surfaced',steps.awarded==='SIMULATED_TIMEOUT_AFTER_AWARDS',steps.awarded);
+    check('guard marks awards complete',!!g3&&g3.stage==='awardsComplete');
+    check('A won STAGE1P1',claim(c3,ids[0]).status==='Won'&&afterA.indexOf('STAGE1P1')>=0&&afterA.indexOf(dA)<0);
+    check('B lost STAGE1P1',claim(c3,ids[1]).status==='Lost');
+    check('B won STAGE1P2 after rolling order',claim(c3,ids[2]).status==='Won'&&afterB.indexOf('STAGE1P2')>=0&&afterB.indexOf(dB)<0);
+    var order3=waiverOrder_(ss);
+    check('winners moved to the back',order3[6]===B&&order3[7]===A,order3.map(function(t){return OWNER_NAMES[t];}).join());
+    check('drops on waivers',onWaivers_(c3,dA)&&onWaivers_(c3,dB));
+    var luv=lu.getRange('B7:C12').getDisplayValues();
+    check('dummy lineup swapped',luv.some(function(r){return r[0]==='STAGE1P1';})&&luv.some(function(r){return r[1]==='STAGE1P2';})&&!luv.some(function(r){return r[0]===dA||r[1]===dB;}));
+    check('two transactions logged',tx&&tx.getLastRow()===txBefore+2);
+    // 4) Resume clearance only.
+    var txMid=tx?tx.getLastRow():0;
+    try{settleNewAm_(c3);steps.recovered='ok';}catch(e){steps.recovered=String(e.message);}
+    var c4=fresh(),stage=newAmRecords_(c4.rows).filter(function(r){return /^STAGE[1-4]P[1-4]$/.test(r.add);});
+    check('recovery completed',steps.recovered==='ok',steps.recovered);
+    check('guard cleared',!props.getProperty(guard));
+    check('all 16 fixture windows cleared',stage.length===16&&stage.every(function(r){return r.status==='AM cleared';}));
+    check('no re-award on recovery',names(c4,A).join()===afterA.join()&&names(c4,B).join()===afterB.join()&&(!tx||tx.getLastRow()===txMid));
+    // 5) Idle rerun.
+    try{settleNewAm_(c4);steps.idle='ok';}catch(e){steps.idle=String(e.message);}
+    check('idle rerun no-op',steps.idle==='ok'&&(!tx||tx.getLastRow()===txMid)&&!props.getProperty(guard));
+    check('scoring tab unchanged',hash(ss.getSheetByName('min1.1').getRange('A1:ET420'))===scoreHash);
+    return done(checks.every(function(c){return c.ok;})?'CLAIM_STAGING_PASS':'CLAIM_STAGING_FAIL');
+  }catch(e){
+    return done('CLAIM_STAGING_ERROR',{error:String(e&&e.stack||e),guardSet:!!props.getProperty(guard)});
+  }finally{
+    LINEUP_FILES=saved.files;notify_=saved.notify;post_=saved.post;applyMove_=saved.apply;clearNewAm_=saved.clear;
+  }
+}
