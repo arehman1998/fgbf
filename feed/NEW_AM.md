@@ -685,3 +685,37 @@ List 69 `=average2.0!B162` with `$M162`/`$M160`; List 80 `=average2.0!B181` with
 Still open natively: future-event template routing/parity, isolated waiver
 award/recovery (dummy owner files), desktop + installed-PWA owner regression; optional
 re-run of the timed scheduler fixture (its adapters changed).
+
+### Future-event parity and native claim award/recovery — Dec 23, 2026 (Claude)
+
+**Future Pro-Am tabs.** Read-only check of the production workbook: the
+Minor 2, Major 2 and Minor 3 tabs are identical to min1.2 in A1:Z420 (all
+2,074 entered values and formulas, own-tab references normalized), including
+the same 16 team blocks and the same four AM placeholder logo rows. The native
+mixed-workbook PASS on min1.2 therefore covers their layout. Unrouted periods
+are skipped quietly by `newAmScheduledTarget_` (no route = no target, no
+error, no write); enabling one later needs an approved NEW_AM_EVENT_ROUTES
+entry and that event's 12 verified BP pro IDs in AM_VERIFIED_PRO_IDS.
+Known limit, fail-closed: new average2.0 blocks are placed only in rows
+129–220 (the public feed also reads average2.0 only to row 220). Production
+rows 151–220 are free now (70 rows); Minor 1 needs about 32 plus 4 per
+returning transfer, so Minor 2 should still fit but Major 2 / Minor 3 will
+stop with "No isolated capacity" until that window (installer and Code.gs
+together) is widened. Not needed for the Jan 5 release.
+
+**Native claim award/recovery (isolated project, staging workbook 1th4uDT…).**
+`runNewAmClaimAwardStaging` (NewAmStaging.gs) ran 6:01:56–6:06:19 PM ET:
+**CLAIM_STAGING_PASS, 20/20 checks.** Real due STAGE fixture windows, real
+`settleNewAm_` → `runClaims_` → `applyMove_` path; owner Private Lineup writes
+redirected to a dummy "Lineup" tab in the staging workbook; notify_/post_
+captured (0 messages). The isolated project never ran regular min1.1 claims,
+so the helper set `claimsRun:min1.1` for the run only (production has it).
+Shah (waiver #1) won STAGE1P1 dropping Swooty; Huq lost STAGE1P1 and then won
+STAGE1P2 dropping Nate (rolling order; winners moved to the back:
+Tan, Lij, AR, Ilya, Roho, Chin, Huq, Shah). Simulated ambiguous award write:
+guard kept, no roster change, claims still Pending, next run refused
+("requires reconciliation"). Simulated timeout after awards: guard stage
+awardsComplete; next run resumed clearance only (all 16 windows AM cleared,
+no re-award, no extra Transactions row), guard cleared, idle rerun no-op,
+min1.1 hash unchanged. Whole run took 4.4 min for five settle passes plus
+setup and checks; one production pass is a fraction of that.
