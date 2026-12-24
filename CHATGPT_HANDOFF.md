@@ -47,8 +47,8 @@ One standalone project, **FGBF public feed** (not under the workbook's Extension
 - [Editor](https://script.google.com/home/projects/1ybmyyZ7FkRbBnXk6Ov7_9AKwyCXwuQO_5hjPLXEMTOu1ZFK11z6UWbnD/edit) ·
   [Executions log](https://script.google.com/home/projects/1ybmyyZ7FkRbBnXk6Ov7_9AKwyCXwuQO_5hjPLXEMTOu1ZFK11z6UWbnD/executions)
 - The web app URL is `feedUrl` in [`js/config.js`](js/config.js). Access: Anyone. Version 45 was deployed December 23 *(notes)*.
-- GitHub `main` is the source of truth. **The commissioner pastes and deploys every script change himself.**
-- On December 23 all files from PR 149 were compared with `main` *(notes)*. `Discord.gs` was pasted again December 24, not compared.
+- GitHub `main` is the source of truth. On December 24 all 25 saved script files matched it.
+- Since December 24 the commissioner has Claude merge its own tested pull requests and paste scripts, until he says otherwise.
 - `TurnOnNewAm.gs`, a one-time switch helper, is installed live but is not in this repository *(notes)*.
 
 ### 2.1 Web app requests
@@ -72,7 +72,7 @@ One standalone project, **FGBF public feed** (not under the workbook's Extension
 | `LineupLock` | Copies saved lineups at the first match | Scoring tab R1:Z12, Standings 2.0 S, Lineup Center A5 |
 | `Audit` | Weekly checks, auto-sub, Final, handoff; `finishWeekNow()` | Standings 2.0 S, Season Setup H, Lineup Center, lineup area |
 | `Standings` | Reorders teams to match the Rank column | Standings 2.0 A2:A9, Waiver |
-| `AverageFill` | Adds each series to season averages | average2.0 (empty cells); `fixStageAverages()` once by hand |
+| `AverageFill` | Adds each series to season averages | average2.0 (empty cells); `fixStageAverages()` ran December 24 |
 | `SnD` | Plants and defuses report | SnD Objectives |
 | `Lineups` | POST router, PINs, sessions, lineup form | Private Lineup files, Lineup Submissions |
 | `Trades` | Offers, vetoes, processing, analyzer | Trade Proposals, rosters, Transactions |
@@ -254,7 +254,6 @@ The Season Playbook of December 9, 2026 is background only. Where it differs, th
 
 ## 12. Open items and limits
 
-- **After pasting the December 24 `AverageFill.gs`:** run `fixStageAverages()` once. It corrects the S1–S4 averages, which missed most periods.
 - **average2.0 may run out of columns** around late April (estimate). Old formulas in BU:CF must be cleared and the range widened.
 - **AM setup space:** new blocks fit only in average2.0 rows 129–220. `Code.gs` reads to the same row. Widen both before Major 2, April 2.
 - **AM setup is unproven with a real team.** Minor 1 (January 8) is its first live use. Watch Executions when BP lists the teams.
@@ -275,7 +274,7 @@ for t in tests/*.cjs; do node "$t"; done      # all tests
 
 - **Before merging:** tests pass, pages load at 360 px without errors, no private fields, every score has a status, times in ET.
 - **Site:** bump `?v=` in `index.html` and `VERSION` in `sw.js`, then merge. Pages updates in a few minutes.
-- **Scripts:** list only the changed files with links. The commissioner pastes each one and saves. For web app code:
+- **Scripts:** list only the changed files with links. Whoever installs them pastes each one and saves (section 2). For web app code:
   **Deploy → Manage deployments → pencil → New version → Deploy.** Trigger-only code (`Stats`, `AverageFill`, `Audit`,
   `LineupLock`, `SnD`, `Discord`) runs once saved.
 - **Script check:** `/exec` returns JSON, the matching `preview*` function looks right, and Executions shows no errors.
