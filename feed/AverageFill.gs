@@ -1,7 +1,7 @@
 /**
  * average2.0 series columns (commissioner decision 2026-12-11: scripts, not ChatGPT, keep the workbook current).
  *
- * average2.0 has one column per finished series (M:CG). Row 1 holds the period tab's name, each team block's header
+ * average2.0 has one column per finished series (M:GR). Row 1 holds the period tab's name, each team block's header
  * row (column C = "Avg") holds the opponent logo, and each player row holds a formula that reads that series'
  * points from the period's scoring tab. The older scorer added these columns by hand; this adds them.
  *
@@ -16,7 +16,7 @@
  * for any period tab, not only min1.1.
  */
 
-var AVG_TAB = 'average2.0', AVG_FIRST_COL = 13, AVG_LAST_COL = 85;   // M … CG
+var AVG_TAB = 'average2.0', AVG_FIRST_COL = 13, AVG_LAST_COL = 200;   // M … GR (widened Dec 24, 2026)
 var AVG_WIN_COL = 8, AVG_LOSS_COL = 9;   // H = Win, I = Loss
 
 function refreshAverage() { var r = averageFill_(false, runStats_(true)); logAverage_(r); return r.writes.length; }
@@ -26,7 +26,7 @@ function previewAverage() { var r = averageFill_(true, runStats_(true)); logAver
 var AVG_STAGES = ['^(min1[.]|1[.]|Major 1)', '^(Minor 2|Qualifier|Major 2)', '^(Minor 3|3[.]|Major 3)', '^(4[.]|Major 4)'];
 
 function stageAverageFormula_(row, label, stage) {
-  var pts = '$M' + row + ':$CG' + row, tags = '$M$' + label + ':$CG$' + label;
+  var pts = '$M' + row + ':$GR' + row, tags = '$M$' + label + ':$GR$' + label;
   return '=IFERROR(AVERAGE(FILTER(' + pts + ',ISNUMBER(' + pts + '),REGEXMATCH(TO_TEXT(' + tags + '),"' + AVG_STAGES[stage] + '"))),"")';
 }
 
@@ -63,7 +63,7 @@ function averageFill_(dryRun, stats) {
   var av = ss.getSheetByName(AVG_TAB);
   if (!av) { out.issues.push('no ' + AVG_TAB + ' tab'); return out; }
   var periods = seasonPeriods_();
-  var nr = Math.max(av.getLastRow(), 130), rng = av.getRange(1, 1, nr, AVG_LAST_COL);
+  var nr = Math.max(av.getLastRow(), 130), lastAllowed = Math.min(AVG_LAST_COL, av.getMaxColumns()), rng = av.getRange(1, 1, nr, lastAllowed);
   var vals = rng.getValues(), forms = rng.getFormulas(), bgs = rng.getBackgrounds();
 
   // Team blocks: header row has "Avg" in column C; player names in column B until a blank.
@@ -91,7 +91,7 @@ function averageFill_(dryRun, stats) {
   // Columns already named for each period tab: any block's label row (row above its Avg row) with the period's name.
   var colsFor = {}, lastCol = AVG_FIRST_COL - 1, colSeen = {};
   blocks.forEach(function (blk) {
-    for (var c = AVG_FIRST_COL; c <= AVG_LAST_COL; c++) {
+    for (var c = AVG_FIRST_COL; c <= lastAllowed; c++) {
       var h = String(vals[blk.header - 2][c - 1] || '').trim();
       if (!h) continue;
       if (!colSeen[h + '|' + c]) { colSeen[h + '|' + c] = 1; (colsFor[h] = colsFor[h] || []).push(c); }
@@ -137,7 +137,7 @@ function averageFill_(dryRun, stats) {
     var cols = (colsFor[p.id] || []).slice();
     while (cols.length < needed) {
       var next = lastCol + 1;
-      if (next > AVG_LAST_COL) { out.issues.push(p.id + ': average2.0 has no free column for series ' + (cols.length + 1)); break; }
+      if (next > lastAllowed) { out.issues.push(p.id + ': average2.0 has no free column for series ' + (cols.length + 1)); break; }
       cols.push(next); lastCol = next;
     }
     colsFor[p.id] = cols;

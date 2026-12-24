@@ -9,7 +9,7 @@ function newAmLayoutSnapshot_(ctx,period) {
   var sh=ss.getSheetByName(period),avg=ss.getSheetByName('average2.0'),list=ss.getSheetByName('List2.0'),mc=ss.getSheetByName('Matchup Center'),logo=ss.getSheetByName('Season Setup');
   if(!sh||!avg||!list||!mc||!logo)return null;
   var logoRows=statsLogoRows_(ss),lastLogo=Math.max(1,...Object.keys(logoRows).map(function(k){return logoRows[k];})),
-    logos=logo.getRange(1,2,lastLogo,1),ar=avg.getRange(1,2,Math.min(220,avg.getMaxRows()),2),lr=list.getRange(2,11,164,14);
+    logos=logo.getRange(1,2,lastLogo,1),ar=avg.getRange(1,2,Math.min(500,avg.getMaxRows()),2),lr=list.getRange(2,11,164,14);
   // Per-context snapshot: no shared/persistent cache. Rebuild after a
   // structural transaction; subsequent pool/ledger writes do not edit these ranges.
   return cache[period]={blocks:statsLayout_(sh).teams,mapping:mc.getRange(2,10,Math.min(199,mc.getMaxRows()-1),2).getDisplayValues(),
