@@ -12,7 +12,7 @@ function reh5Final() { reh_('final'); }
 function reh_(stage) {
   var g = (0, eval)('this');
   REH_FILES.forEach(function (f) {
-    var res = UrlFetchApp.fetch('https://raw.githubusercontent.com/arehman1998/fgbf/43ed280/feed/' + f + '.gs');
+    var res = UrlFetchApp.fetch('https://raw.githubusercontent.com/arehman1998/fgbf/' + (g.REH_REF || 'main') + '/feed/' + f + '.gs');
     (0, eval)(res.getContentText());
   });
   var props = PropertiesService.getScriptProperties(), before = props.getProperty('NEW_AM_STAGING_SHEET_ID');

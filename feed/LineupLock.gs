@@ -52,6 +52,9 @@ function lineupLockPeriod_(periods, pid, dryRun) {
   var prevArea = prev ? prev.getRange(1, 1, 12, 26).getDisplayValues() : null;
   var summary = lineupSummary_(sh), rosters = lineupRosters_(ss), subs = lineupSubmissions_(ss);
 
+  // Read everything first and write at the end. A read after a write makes Sheets recalculate the whole workbook, and doing
+  // that per owner took almost 3 minutes of the 6 a run may use (Minor 1 rehearsal, 2026-12-24).
+  var writes = [];
   LINEUP_SLOTS.forEach(function (slot) {
     var owner = String(area[slot.row - 1][slot.col - 1] || '').trim();
     if (!owner) return;
@@ -79,11 +82,14 @@ function lineupLockPeriod_(periods, pid, dryRun) {
       if (!total) out.issues.push(owner + ': ' + n + ' has no row in ' + pid + "'s player list, score cell not linked");
       if (cur !== n) o.changed.push((cur || '—') + ' → ' + n);
       if (dryRun) return;
-      sh.getRange(r, slot.col).setValue(n);
-      if (total) sh.getRange(r, slot.scoreCol).setFormula('=' + total);
+      writes.push({ row: r, col: slot.col, name: n, scoreCol: slot.scoreCol, total: total });
       out.writes++;
     });
     out.owners.push(o);
+  });
+  writes.forEach(function (w) {
+    sh.getRange(w.row, w.col).setValue(w.name);
+    if (w.total) sh.getRange(w.row, w.scoreCol).setFormula('=' + w.total);
   });
   out.ok = out.owners.length > 0;
   if (!dryRun && out.ok) {
