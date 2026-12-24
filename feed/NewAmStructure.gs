@@ -46,14 +46,15 @@ function newAmStructurePlan_(g,teams) {
   // team's returning players, else the next free one in route order. A team
   // whose player is still listed in a free placeholder that this batch does
   // not overwrite is deferred (no write) until that placeholder is used.
-  var installedNames=(g.installedTeams||[]).map(key),findLogo=function(team){
+  // A reserved placeholder belongs to a qualified team that isn't ready yet, so only that team may take it.
+  var installedNames=(g.installedTeams||[]).map(key),reservedNames=(g.reserved||[]).map(key),findLogo=function(team){
     var row=0;for(var r=29;r<=60;r++)if(key(v(z,r,1))===key(team)){if(row)throw Error('Duplicate logo');row=r;}
     if(!row)throw Error('Missing placeholder logo '+team);return row;
   };
   var free=placeholdersForEvent.filter(function(name){return installedNames.indexOf(key(name))<0;}).map(function(name){
     var row=findLogo(name),blocks=g.blocks.filter(function(b){return b.sections.HP&&isLogo(s,b.sections.HP.header-1,13,row);});
     if(blocks.length>1)throw Error('Unrecognized event placeholder '+name);
-    return blocks.length?{name:name,names:blocks[0].sections.HP.players.map(function(p){return p.key;})}:null;
+    return blocks.length?{name:name,reserved:reservedNames.indexOf(key(name))>=0,names:blocks[0].sections.HP.players.map(function(p){return p.key;})}:null;
   }).filter(Boolean);
   function assign(list){
     var out=new Array(list.length),used={};
@@ -61,10 +62,10 @@ function newAmStructurePlan_(g,teams) {
     list.forEach(function(t,i){var hit=free.filter(function(p){return !used[p.name]&&key(p.name)===key(t.team);})[0];if(hit)take(i,hit);});
     list.forEach(function(t,i){
       if(out[i])return;
-      var pk=t.players.map(function(p){return key(p.player);}),hits=free.filter(function(p){return !used[p.name]&&p.names.some(function(n){return pk.indexOf(n)>=0;});});
+      var pk=t.players.map(function(p){return key(p.player);}),hits=free.filter(function(p){return !used[p.name]&&!p.reserved&&p.names.some(function(n){return pk.indexOf(n)>=0;});});
       if(hits.length===1)take(i,hits[0]);
     });
-    list.forEach(function(t,i){if(!out[i]){var hit=free.filter(function(p){return !used[p.name];})[0];if(hit)take(i,hit);}});
+    list.forEach(function(t,i){if(!out[i]){var hit=free.filter(function(p){return !used[p.name]&&!p.reserved;})[0];if(hit)take(i,hit);}});
     return out;
   }
   // A team that already owns a block in this event (its own logo, not a free
@@ -299,7 +300,7 @@ function newAmInstallStructure_(ss,apply,report,route,guard) {
   var grids={score:newAmStructureGrid_(score,420,160),avg:newAmStructureGrid_(ss.getSheetByName('average2.0'),500,200),
     list:newAmStructureGrid_(ss.getSheetByName('List2.0'),165,24),mapping:newAmStructureGrid_(ss.getSheetByName('Matchup Center'),199,11),
     logos:newAmStructureGrid_(ss.getSheetByName('Season Setup'),60,4),blocks:lay.teams,points:points,
-    period:period.id,placeholders:route.placeholders,installedTeams:installed,priorPeriods:periods.filter(function(p){return p.start<period.start&&newAmPeriodDone_(p);}).map(function(p){return p.id;})};
+    period:period.id,placeholders:route.placeholders,installedTeams:installed,reserved:report.reserved||[],priorPeriods:periods.filter(function(p){return p.start<period.start&&newAmPeriodDone_(p);}).map(function(p){return p.id;})};
   var plan=newAmStructurePlan_(grids,teams);
   if(plan.status==='STAGING_LAYOUT_DEFERRED')return {status:plan.status,failures:[],players:0,teams:[],deferred:plan.deferred,installedTeams:installed};
   if(apply){
