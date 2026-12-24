@@ -21,7 +21,7 @@ function reh_(stage) {
   props.setProperty('SHEET_ID', REH_COPY);
   try {
     var posts = [];
-    g.post_ = function (t) { posts.push(t); };
+    g.post_ = function (t) { posts.push(t); console.log('WOULD POST: ' + t); };
     g.pushQueue_ = function () {};
     var periods = g.seasonPeriods_();
     // Real Kickoff first-weekend matches, moved 18 days later so they stand in for Minor 1 (Dec 22-24 in the copy).
@@ -61,6 +61,10 @@ function reh_(stage) {
     g.cachedBp_ = function () { return feed; };
     g.fetchBp = function () { return feed; };
     g.feedBp_ = function () { return feed; };
+    ['lineupLock_','runStats_','writeStatsReport_','averageFill_','auditPeriods_','warmFeed_','statsApply_','statsApplyMapColors_','statsDividers_','rankLeague_','gradeAfterFinal_','auditHandoff_'].forEach(function (n) {
+      var f = g[n]; if (!f) { console.log('no ' + n); return; }
+      g[n] = function () { var t = Date.now(); try { var r = f.apply(null, arguments); SpreadsheetApp.flush(); return r; } finally { var d = Date.now() - t; if (d > 500) console.log('TIME ' + n + ' ' + (d / 1000).toFixed(1) + 's' + (n === 'statsApply_' ? ' for ' + arguments[1].length + ' cells' : '')); } };
+    });
     console.log('stage ' + stage + ': ' + list.length + ' matches kept, ' + dropped.length + ' dropped (Ethan\'s team)');
     if (stage === 'lock') { props.deleteProperty('lineupsDone:min1.2'); props.deleteProperty('finalDone:min1.2'); props.deleteProperty('auditHeld:min1.2'); }
     props.setProperty('finalDone:min1.1', 'rehearsal');
@@ -69,6 +73,5 @@ function reh_(stage) {
     console.log('LOCK ' + JSON.stringify(g.lockState(new Date())));
     var raw = g.buildRaw().raw;
     console.log('FEED scoring rows ' + raw.scoring.length + ', A5 ' + JSON.stringify(raw.lineupSheet[4]) + ', A2 ' + JSON.stringify(raw.lineupSheet[1]));
-    posts.forEach(function (p) { console.log('WOULD POST: ' + p); });
   } finally { props.setProperty('SHEET_ID', before || ''); cache.removeAll(['fgbf:periods','fgbf:bp','bp:matches','raw:n','raw:at','snap:fgbf:lock']); }
 }
