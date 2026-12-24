@@ -221,6 +221,8 @@ Keep `2.0`: Rosters 2.0 reads two cells from it.
 
 - Four different players from the owner's roster, at most one AM. Five wrong PINs pause that team for 6 hours.
 - A save goes to the owner's Private Lineup file and Lineup Submissions. The site shows only the save time.
+- **Tap to swap** (2026-12-24): "Swap players" on your own current matchup uses the same sign-in, private picks, save and
+  lock as the Lineup page. Nothing is sent until Save lineup. Test: `tests/matchup-swap.cjs`.
 - Locked from the period's first match until handoff. If the lock can't be read, saving is refused.
 - No saved lineup means last period's starters. A starter no longer on the roster is replaced and reported.
 

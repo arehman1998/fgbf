@@ -666,13 +666,55 @@
       <div class="gd-sides">${sides.map(s => `<p>${starters.filter(p => p.teamId === s.id && (p.proTeam === m.t1 || p.proTeam === m.t2)).map(p => `<span class="gd-p"><span class="nm ${roleCls(p.role)}">${esc(p.player)}</span> ${roleBadge(p, p.role || "No role")}</span>`).join("") || '<span class="gd-none">No starters</span>'}</p>`).join("")}</div></li>`;
     return `<section class="gd-card${live.length ? " on" : ""}" aria-labelledby="gdh"><h2 id="gdh">${live.length ? "Playing now" : "Next series"}<small>${live.length ? "Series score, not fantasy points" : esc(etFull(next.start))}</small></h2><ul>${shown.map(row).join("")}</ul></section>`;
   }
-  function matchupCard(g, p, id, bench) {
+  // Tap-to-swap on the matchup screen (your own side only). Same private picks, save and lock as the Set lineup page:
+  // LU holds them, the data-lupick handler swaps them and the server checks the lock and the picks again on save.
+  function swapState(a, mayEdit) {
+    if (!mayEdit || !C.lineupUrl) return null;
+    const mine = owner?.ready && owner.team === a.id, d = mine ? LU.data : null;
+    return { mine, d, on: !!(LU.swap && mine), locked: !!d?.lock?.locked, ready: !!(LU.swap && d && !d.lock?.locked) };
+  }
+  function swapSides(left) {
+    const known = [...(left?.starters || []), ...(left?.bench || [])];
+    const obj = n => known.find(p => canonName(p.player).toLowerCase() === String(canonName(n)).toLowerCase()) || (n ? { player: n, flag: flagOfName(n) } : null);
+    return { starters: LU.picks.map(obj), bench: LU.data.lineup.eligible.filter(n => !LU.picks.includes(n)).map(obj),
+      keys: { starters: LU.picks.map((_, i) => "s:" + i), bench: LU.data.lineup.eligible.filter(n => !LU.picks.includes(n)).map(n => "b:" + n) } };
+  }
+  function swapBar(st) {
+    if (!st) return "";
+    const msg = LU.msg ? `<p class="lumsg ${LU.busy ? "wait" : LU.err ? "err" : "ok"}" role="status">${esc(LU.msg)}</p>` : "";
+    const L = st.d?.lineup, saved = L ? L.defaults.map((x, i) => L.changes[i] || x) : [];
+    const pending = L && L.changes.some(Boolean) && saved.join("|") !== L.defaults.join("|")
+      ? `<p class="fine">Saved change, starts at the next lock unless the commissioner overrides it: <b>${saved.map(esc).join(", ")}</b></p>` : "";
+    if (!st.on) return `<div class="mp-swapbar"><button type="button" class="mp-swapgo" data-swap="start">⇄ Swap players</button>${msg}${pending}</div>`;
+    if (!st.d) return `<div class="mp-swapbar on"><p class="fine">${LU.busy ? "Loading your lineup…" : "Your lineup didn’t load."}</p>${msg}
+      <div class="mp-swapact"><button type="button" data-swap="start"${LU.busy ? " disabled" : ""}>Try again</button><button type="button" data-swap="cancel">Cancel</button></div></div>`;
+    if (st.locked) return `<div class="mp-swapbar on"><p class="lumsg lockd">🔒 ${esc((st.d.lock.reason || "Lineups are locked.").replace(/LOCKED\s*·\s*/i, ""))}</p>
+      ${pending}<div class="mp-swapact"><button type="button" data-swap="cancel">Close</button></div></div>`;
+    const bad = LU.picks.some(p => !L.eligible.includes(p)) || new Set(LU.picks).size !== LU.picks.length;
+    return `<div class="mp-swapbar on"><p class="fine">Tap a starter, then the bench player to swap in.${st.d.lock?.locksAt ? ` Open until ${etTime(st.d.lock.locksAt)}.` : ""}</p>
+      <div class="mp-swapact"><button type="button" class="mp-swapsave" data-swap="save"${!LU.dirty || bad || LU.busy ? " disabled" : ""}>Save lineup</button><button type="button" data-swap="cancel"${LU.busy ? " disabled" : ""}>Cancel</button></div>${msg}${pending}</div>`;
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-swap]"); if (!b || b.disabled) return;
+    const what = b.dataset.swap;
+    if (what === "save") return lineupCall({ action: "save", starters: LU.picks });
+    LU.sel = ""; LU.msg = ""; LU.err = false; LU.swap = what === "start";
+    if (what === "cancel") {
+      if (LU.data) LU.picks = LU.data.lineup.defaults.map((x, i) => LU.data.lineup.changes[i] || x);
+      LU.dirty = false;
+    } else if (!owner) { loginReturn = location.hash.slice(1) || "matchup"; location.hash = "signin"; return; }
+    else if (owner.ready && !LU.data) { loadOwnerTab("lineup", owner); }
+    route();
+  });
+  function matchupCard(g, p, id, bench, swapKey) {
     if (!p) return '<div class="mp-card mp-empty">Lineup unavailable</div>';
     const info = matchupPlayerInfo(g,p), {base,phase,score,st} = info;
     const active = g.id === D.period.id && !g.final && phase !== "up";
     const scoreHtml = active ? pscoreHtml(base) : pointValue(score);
     const up = phase === "up", avg = Number.isFinite(st?.avg) ? pointValue(st.avg) : null;
-    return `<button type="button" class="mp-card${bench ? " mp-bench" : ""}" data-player="${esc(base.player)}" data-match-period="${esc(g.id)}" data-match-owner="${esc(id)}" aria-label="${esc(base.player)} · ${esc(periodName(g.id))} stats">
+    const act = swapKey ? `data-lupick="${esc(swapKey)}" aria-pressed="${LU.sel === swapKey}"${LU.busy ? " disabled" : ""} aria-label="${bench ? "Bench" : "Starter"} ${esc(base.player)}, tap to swap"`
+      : `data-player="${esc(base.player)}" data-match-period="${esc(g.id)}" data-match-owner="${esc(id)}" aria-label="${esc(base.player)} · ${esc(periodName(g.id))} stats"`;
+    return `<button type="button" class="mp-card${bench ? " mp-bench" : ""}${swapKey ? " mp-swap" : ""}" ${act}>
       ${portrait(base)}<span class="mp-player-meta"><strong class="nm ${roleCls(base.role)}">${esc(base.player)}</strong>${roleBadge(base,base.role || "—")}</span>
       <span class="mp-player-numbers"><strong class="sc">${up ? avg ?? "—" : scoreHtml}</strong><small>${up ? "season avg" : avg ? "avg " + avg : "event pts"}</small></span>
       ${g.id === D.period.id && !g.final && base.flag ? flagTag(base.flag) : ""}
@@ -684,7 +726,7 @@
     const l = left?.[part] || [], r = right?.[part] || [];
     if (!l.length && !r.length) return '<p class="empty">Lineups have not been published for this period.</p>';
     return `<div class="mp-pairs">${Array.from({length:Math.max(l.length,r.length)},(_,i) =>
-      matchupCard(g,l[i],a,part==="bench") + matchupCard(g,r[i],b,part==="bench")).join("")}</div>`;
+      matchupCard(g,l[i],a,part==="bench",left?.keys?.[part][i]) + matchupCard(g,r[i],b,part==="bench")).join("")}</div>`;
   }
   function matchupArrow(target,label,dir,cls="") {
     return target ? `<a class="mp-arrow ${cls}" href="#${esc(target)}" aria-label="${esc(label)}" title="${esc(label)}">${dir}</a>` : `<span class="mp-arrow disabled ${cls}" aria-hidden="true">${dir}</span>`;
@@ -744,6 +786,7 @@
     const mayEdit = current && a.id === myTeam() && !(D.period.locked && !(Date.parse(curLockAt()) > Date.now()));
     const cta = mayEdit ? `<a class="mp-cta" href="#lineup">Set my lineup${Date.parse(D.period.lockAt) > Date.now() ? `<small>locks ${etFull(D.period.lockAt)}</small>` : ""}</a>`
       : g.id !== D.period.id ? `<a class="mp-cta" href="#matchup">Go to ${esc(periodName(D.period.id))}</a>` : "";
+    const swap = swapState(a, mayEdit), shownLeft = swap?.ready ? swapSides(left) : left;
     return `<section class="mp-shell">${heading}${matchupStrip(g, pairings, index, phase)}
       <div class="mp-scoreboard" data-match-swipe data-prev="${esc(prior || "")}" data-next="${esc(after || "")}">
         <div class="mp-sides">${half(a,row.points,row.result,est,left)}<span class="mp-mid">${phaseBadge(g.final ? "final" : "provisional",phase)}${est ? "<small>Estimate</small>" : ""}</span>${half(b,other?.points ?? row.against,rResult,estOther,right)}</div>${forecast}
@@ -752,9 +795,10 @@
       ${g.id === D.period.id && !g.final ? gameDayCard([{ id: a.id, lineup: left }, { id: b.id, lineup: right }]) : ""}
       <div class="mp-lineups"><h2 class="sr">Starters</h2>
         ${left?.preview || right?.preview ? '<p class="mp-preview">Current roster preview · future starters are not locked.</p>' : ""}
-        ${matchupPairs(g,left,right,a.id,b.id,"starters")}
+        ${swapBar(swap)}
+        ${matchupPairs(g,shownLeft,right,a.id,b.id,"starters")}
         <h3>Bench <span class="sub">Not counted in team total</span></h3>
-        ${matchupPairs(g,left,right,a.id,b.id,"bench")}
+        ${matchupPairs(g,shownLeft,right,a.id,b.id,"bench")}
         ${cta}
         <div class="mp-owner-action">${myTeam() && focus !== myTeam() ? `<a href="#${esc(matchupRoute(g,myTeam()))}">My matchup</a>` : !myTeam() ? '<a href="#myteam">Choose my team</a>' : ""}${allScores}${C.discordUrl ? `<a href="${esc(C.discordUrl)}" target="_blank" rel="noopener">Discord</a>` : ""}</div>
         ${phase === "up" ? "" : '<p class="mp-legend"><span><i class="mp-ring w"></i> Win</span><span><i class="mp-ring l"></i> Loss</span><span><i class="mp-ring up"></i> Upcoming</span><span><i class="mp-ring neutral"></i> Unverified</span></p>'}
@@ -2226,7 +2270,7 @@
     LU.busy = true; LU.msg = "Saving…"; LU.err = false; route();
     try {
       const r = await ownerPost({ ...body, team: LU.team, session: owner.token }, false);
-      if (r.lineup) { LU.dirty=false; LU.data = r; LU.picks = r.lineup.defaults.map((x, i) => r.lineup.changes[i] || x); }
+      if (r.lineup) { if (r.saved) { LU.swap = false; LU.sel = ""; } LU.dirty=false; LU.data = r; LU.picks = r.lineup.defaults.map((x, i) => r.lineup.changes[i] || x); }
       else if (r.lock && LU.data) LU.data.lock = r.lock;
       LU.err = !r.ok; LU.msg = r.ok ? (r.saved ? r.msg : "") : r.error || "Couldn't reach the lineup service.";
       if (!r.ok && /PIN|Unknown team|set up|Session expired/.test(r.error || "")) LU.data = null;
@@ -2506,7 +2550,7 @@
     for (const s of Object.values(ownerTabs)) {
       Object.assign(s, {team:"", busy:false, reading:false, err:false, msg:"", loaded:0});
     }
-    Object.assign(LU, {data:null, picks:[], dirty:false});
+    Object.assign(LU, {data:null, picks:[], dirty:false, swap:false, sel:""});
     Object.assign(TR, {view:null, give:[], get:[], to:"", sendingVeto:null});
     Object.assign(MV, {view:null, add:"", drop:""});
     route();
@@ -2575,7 +2619,7 @@
     } finally {
       if (session === owner) {
         s.busy = s.reading = false;
-        if (location.hash === "#" + tab || location.hash === "#alerts") route();
+        if (location.hash === "#" + tab || location.hash === "#alerts" || (s === LU && LU.swap)) route();
       }
     }
   }
@@ -3581,6 +3625,7 @@
     applyVoteTotals(D.trades);
     checkVoteTotals();
     document.body.dataset.view = tab;
+    if (tab !== "team" && tab !== "signin") LU.swap = false;   // leaving the matchup ends swap mode
     navRender(tab);
     const accountLink = $("#owner-account-link"); if (accountLink) accountLink.textContent = owner?.ready ? "Account" : "Sign in";
     sideView();

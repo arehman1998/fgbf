@@ -205,3 +205,16 @@ section.fx-stand{padding:0;margin:0;overflow:hidden}
 #view .gd-sides p+p{align-items:flex-end;text-align:right}
 #view .gd-none{color:var(--mute);font-size:12px}
 #view .gd-n{color:var(--live)}
+
+/* Tap-to-swap on the matchup screen (your own side). */
+#view .mp-swapbar{margin:0 0 8px}
+#view .mp-swapbar.on{position:sticky;top:0;z-index:5;background:var(--panel);border:1px solid var(--hot);padding:8px}
+#view .mp-swapbar p{margin:4px 0}#view .mp-swapbar p.fine{border-top:0;padding-top:0}
+#view .mp-swapbar button{min-height:44px;padding:8px 14px;border:1px solid var(--hot);border-radius:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+#view .mp-swapbar button:disabled{opacity:.45;cursor:default}
+#view .mp-swapgo{width:100%}
+#view .mp-swapact{display:flex;gap:8px;margin-top:6px}
+#view .mp-swapact button{flex:1}
+#view .mp-swapact .mp-swapsave:not(:disabled){background:var(--hot);color:#160800}
+#view .mp-card.mp-swap{clip-path:none;outline:1px dashed var(--hot);outline-offset:-1px}
+#view .mp-card.mp-swap[aria-pressed="true"]{outline:3px solid var(--hot);outline-offset:-3px;background:rgba(255,106,43,.2)}
