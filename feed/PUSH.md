@@ -16,7 +16,7 @@ This is optional OneSignal **Web Push**, not native App Store push. The installe
 ## Event routing
 
 - League: hourly-before-lock reminder, trade review and veto/cancel/processed, free agency, weekly final.
-- Owner-only: incoming offer, waiver results (won/lost), pro roster status change, automatic bench substitution.
+- Owner-only: game day (once per ET day, about 15 minutes before the first series with one of that owner's starters; Discord.gs `gameDayPush_`), incoming offer, waiver results (won/lost), pro roster status change, automatic bench substitution.
 - Not sent: individual maps, provisional scores, private proposal details, draft claims, roster-rule warnings, audit holds, individual votes, daily marketing. Dedupe uses event IDs and OneSignal UUID idempotency keys; no past notification import. Subscription IDs are not exposed by the public feed. No event content contains owners' PINs, identities, player names, offers or claims.
 - All notifications open the relevant tab; the existing PIN checks still protect private details. This is coarse, all-important-events opt-in per device, not separate category toggles.
 - Device enrollment is persistent intentionally, separate from the tab-local PIN session. A shared device can change enrollment only by explicitly opting in with the new owner's PIN.
