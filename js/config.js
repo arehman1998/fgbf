@@ -39,7 +39,7 @@ window.FGBF_CONFIG = {
   discordUrl: "https://discord.gg/mdhmX47kX",
   waiverFormUrl: "https://docs.google.com/forms/d/e/1FAIpQLSdEJeuL7N28hD7y1DkRXkGt2NRun-xk6cdEVprTL2dB3OFyYg/viewform",
   // Christmas look (snow, lights, red and green). Switches itself off at the end time; set on: false to turn it off sooner.
-  christmas: { on: true, until: "2027-01-02T00:00:00-05:00" },
+  christmas: { on: false, until: "2027-01-02T00:00:00-05:00" },
   // How each mode's points are worked out, as written in the scoring tabs' own formulas (read Dec 15, 2026; Hijack changed
   // Dec 13). Shown on the player panel and the How Scoring Works page to explain the sheet's numbers; the site never uses
   // them to work out a score. If the sheet's formulas change, change these to match.
