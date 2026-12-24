@@ -1,0 +1,132 @@
+/* FGBF look (approved by Abdul, 2026-12-24): charcoal, orange, gold, cut corners, condensed italic headings.
+   Loaded after site.css so it restyles the older pages too. Dark only. */
+html:root[data-theme]{color-scheme:dark;--up:#7fc0ff;--live:#6fe3a0;--bg:#0c0c10;--panel:#17171f;--panel2:#21212c;--line:#2b2b38;--ink:#f4f1ea;--mute:#a6a3b3;
+  --ar:#7fb2ff;--smg:#5fe08f;--none:#d5d2dd;--hot:#ff6a2b;--gold:#ffc857;--prov:#ffc857;--fin:#5fe08f;--head:#0c0c10;--drop:#ff8d8d;
+  --cut:polygon(0 0,calc(100% - var(--c,12px)) 0,100% var(--c,12px),100% 100%,var(--c,12px) 100%,0 calc(100% - var(--c,12px)))}
+body{background:var(--bg)}
+h1,h2,h3,#ptitle,.bnav a,.subtabs a,.fx-name .nm,.fx-num b,.fx-val,.fx-slot,.stand .rk b{font-family:"Barlow Condensed",Inter,sans-serif;font-style:italic;text-transform:uppercase}
+main.wrap{padding-left:12px;padding-right:12px}
+a{color:#ff8d5c}
+
+/* Header */
+html body:not(#_) header.top{background:var(--bg);padding:10px 0 4px}
+html body header.top .brand{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}
+html body header.top .brand h1{margin:0;grid-column:1;font-size:13px;line-height:1.1;letter-spacing:.18em}
+html body header.top .brand h1 #league{color:var(--hot);font-size:13px;min-height:0}
+#ptitle{margin:0;grid-column:1;font-size:34px;font-weight:700;line-height:1;color:var(--ink)}
+html body:not(#_) header.top #wvlink.wvchip{grid-column:2;grid-row:1/3;display:flex!important;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:4px 14px;margin:0;
+  --c:10px;clip-path:var(--cut);border:0;border-radius:0;background:var(--panel2);color:var(--ink);font:700 12px/1.25 Inter,sans-serif;text-decoration:none}
+header .periodbar,body[data-view=team] header.top .periodbar{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px 8px;margin-top:2px;font-size:12px}
+html body header.top #updated,html body[data-view=team] header.top #updated{font-size:11px;color:var(--mute);margin:0;flex:1 0 auto;white-space:nowrap}
+header .utils{display:flex;align-items:center;gap:4px}
+header .utils>a{margin:0;min-height:32px;display:inline-flex;align-items:center}
+header .utils .dcbtn span{display:none}
+body:is([data-view=team],[data-view=home],[data-view=players],[data-view=league],[data-view=activity],[data-view=odds]) :is(#period,#pstatus){display:none}
+body:not([data-view=home]):not([data-view=lineup]) #lock{display:none}
+body .topbtns{display:none}
+
+/* Sections and cards */
+section,section.lineup,#view .mp-scoreboard,.rcard,.hchange,#view .mp-card,.score-help,#stats-filters{border-radius:0;border-color:transparent;background:var(--panel);--c:14px;clip-path:var(--cut)}
+#view .mp-shell{clip-path:none;background:none}
+#view .mp-card{--c:8px}
+#view .mp-scoreboard{border-top:3px solid var(--hot)}
+#view .mp-team-name{font-style:italic;text-transform:uppercase}
+#view .mp-dots a{border-radius:0;--c:10px;clip-path:var(--cut)}
+#view .mp-cta{border-radius:0;--c:10px;clip-path:var(--cut);background:var(--hot);color:#160800}
+#view .mp-player-meta .nm.ar{color:var(--ar)}#view .mp-player-meta .nm.smg{color:var(--smg)}
+h2{font-size:21px;letter-spacing:.03em}
+.mhead h2::before,.fx-sect h2::before{content:"/ ";color:var(--hot)}
+.chip,.seg button,.trb,.pbtn,#view form button[type=submit]{border-radius:0;--c:8px;clip-path:var(--cut)}
+a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+
+/* Bottom bar and screen tabs (:not(#_) outranks the older theme rules in site.css) */
+html body:not(#_) .bnav{background:var(--panel);border:0;box-shadow:none;border-radius:0;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+html body:not(#_) .bnav a{flex:1;min-height:46px;display:flex;flex-direction:row;align-items:center;justify-content:center;font-size:17px;font-weight:700;letter-spacing:.04em;color:var(--mute);padding:0;text-decoration:none}
+html body:not(#_) .bnav a[aria-current=page]{background:var(--hot);color:#160800;--c:10px;clip-path:var(--cut)}
+html body:not(#_) .bnav a[aria-current=page]::before{display:none}
+html body:not(#_) .bnav .tbadge{top:2px;right:6px}
+#subtabs .subtabs{display:flex;gap:0;margin:2px 0 8px;padding:0;border:0;border-bottom:2px solid var(--line);border-radius:0;background:none;overflow:visible}
+#subtabs .subtabs a{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;min-height:40px;margin:0 0 -2px;padding:0;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);font-size:17px;font-weight:700;letter-spacing:.04em;text-decoration:none}
+#subtabs .subtabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--hot);background:none}
+.fx-tools{display:flex;background:var(--panel);padding:4px;margin:2px 0 8px;--c:14px;clip-path:var(--cut)}
+.fx-tools a{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;text-align:center;font-size:11.5px;white-space:nowrap;font-weight:700;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent}
+.fx-tools a[aria-current=page]{color:var(--hot);border-bottom-color:var(--hot)}
+.fx-more{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 0 8px}
+.fx-more a{flex:none;display:flex;align-items:center;min-height:34px;padding:0 12px;background:var(--panel2);--c:8px;clip-path:var(--cut);color:var(--ink);font-size:12px;font-weight:700;text-decoration:none}
+.fx-more a[aria-current=page]{background:var(--hot);color:#160800}
+.fx-chips,.fx-toggle{display:flex;gap:6px;margin-bottom:8px}
+.fx-toggle{justify-content:flex-end;gap:4px}
+.fx-chips button,.fx-toggle button{min-height:36px;padding:0 16px;border:0;background:var(--panel2);color:var(--ink);--c:8px;clip-path:var(--cut);font:700 12px Inter,sans-serif;cursor:pointer}
+.fx-chips button[aria-pressed=true],.fx-toggle button[aria-pressed=true]{background:var(--hot);color:#160800}
+
+/* Team > Roster */
+section.fx-hero{border-top:3px solid var(--hot);padding:12px;margin:0;display:flex;flex-direction:column;gap:10px}
+.fx-heroid{display:flex;gap:10px;align-items:center}
+.fx-heroid .crest{width:56px;height:56px;font-size:18px;border-radius:0;--c:8px;clip-path:var(--cut)}
+.fx-heroid>div{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mute);min-width:0}
+.fx-heroid h2{font-size:28px;line-height:1;color:var(--ink)}
+.fx-heroid b{color:var(--ink)}.fx-heroid b.fx-est{color:var(--gold)}
+.fx-quick{display:flex;gap:4px}
+.fx-quick a{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--panel2);color:var(--ink);font-size:12px;font-weight:700;text-decoration:none}
+.fx-sect{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:14px 0 8px}
+.fx-sect>span{font-size:11px;color:var(--mute);text-align:right}
+.fx-pc{background:var(--panel);padding:9px 10px;margin-bottom:8px;display:flex;flex-direction:column;gap:7px;--c:14px;clip-path:var(--cut);cursor:pointer}
+.fx-pc.bench{background:#131319}
+.fx-pc.bench .fx-name .nm{font-style:italic;font-weight:600}
+.fx-pc:not(.bench) .fx-name .nm{font-style:normal}
+.fx-pcrow{display:flex;gap:9px;align-items:center}
+.fx-slot{flex:none;width:34px;height:38px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;background:var(--panel2);color:var(--none);--c:8px;clip-path:var(--cut)}
+.fx-slot.ar{background:#172a45;color:var(--ar)}.fx-slot.smg{background:#173527;color:var(--smg)}
+.fx-pro{flex:none;width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:#fff;color:#111;--c:5px;clip-path:var(--cut)}
+.fx-pro .pro{width:22px;height:22px;object-fit:contain;background:none;border:0;padding:0;margin:0;color:#111}
+.fx-who{flex:1;display:flex;flex-direction:column;min-width:0;text-align:left}
+.fx-name{display:flex;gap:7px;align-items:baseline;min-width:0;flex-wrap:wrap}
+.fx-name .nm{font-size:19px;font-weight:700;line-height:1.15}
+.nm.ar{color:var(--ar)}.nm.smg{color:var(--smg)}
+.fx-name .tag{font-size:10px;font-weight:700;background:none;border:0;padding:0;color:var(--none)}
+.fx-name .tag.ar{color:var(--ar)}.fx-name .tag.smg{color:var(--smg)}
+.fx-note{font-size:11px;color:var(--mute)}
+.fx-num{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.fx-num b{font-size:24px;line-height:1}.fx-num small{font-size:10px;color:var(--mute)}
+.fx-days{display:flex;gap:3px}
+.fx-days>span{flex:1;display:flex;justify-content:space-between;gap:4px;padding:4px 6px;background:var(--panel2);border-bottom:2px solid transparent;font-size:10px;color:var(--mute);white-space:nowrap;overflow:hidden}
+.fx-days em{font-style:normal;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.fx-days>span.has{color:var(--ink)}
+.fx-days>span.on{background:#3a2014;border-bottom-color:var(--hot);color:var(--ink)}
+.fx-nomatch{margin:0;font-size:11px;color:var(--mute)}
+.fx-teams{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:12px 0}
+.fx-teams a{flex:0 0 68px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;background:var(--panel);color:var(--ink);font-size:11px;text-decoration:none;--c:8px;clip-path:var(--cut)}
+.fx-teams a span{max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-teams a[aria-current]{background:#3a2014;box-shadow:inset 0 -3px 0 var(--hot)}
+
+/* Players > Free agents */
+.fx-fa,.fx-acts{list-style:none;margin:0;padding:0}
+.fx-fa li{display:flex;gap:9px;align-items:center;min-height:52px;border-bottom:1px solid var(--line)}
+.fx-add{flex:none;width:44px;height:40px;border:0;background:var(--panel2);color:var(--hot);font-size:22px;font-weight:700;--c:8px;clip-path:var(--cut);cursor:pointer}
+.fx-pl,.fx-side{flex:1;display:flex;gap:9px;align-items:center;min-width:0;min-height:48px;background:none;border:0;padding:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.fx-val{font-size:22px}
+
+/* League */
+section.fx-stand{padding:0;margin:0;overflow:hidden}
+.fx-stand .stand{width:100%;border-collapse:collapse;margin:0}
+.fx-stand th{background:var(--panel2);font-size:10px;color:var(--mute);height:30px}
+.fx-stand td{height:58px;border-top:1px solid var(--line);vertical-align:middle;font-size:12px}
+.fx-stand th,.fx-stand td{padding-left:4px;padding-right:4px}
+.fx-stand .rk{padding-left:10px;width:32px}.fx-stand .rk b{font-size:19px;display:block}
+.fx-stand .num:last-child{padding-right:10px;color:var(--mute)}
+.fx-stand .tcell{color:var(--ink);text-decoration:none;gap:8px}
+.fx-stand .crest{border-radius:0;--c:8px;clip-path:var(--cut)}
+.fx-stand .tnm{font-size:14px;font-weight:700}
+.fx-stand tr.mine td{background:#3a2014}.fx-stand tr.mine td:first-child{box-shadow:inset 3px 0 0 var(--hot)}
+.fx-stand tr.cutrow td{height:auto;border-top:2px solid var(--gold);padding:3px 10px;color:var(--gold);font:700 italic 12px "Barlow Condensed",Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-align:left}
+.fx-stand tr.cutrow span{color:var(--gold)}
+.fx-stand .fine{margin:0;padding:10px}
+.fx-acts li{background:var(--panel);padding:10px;margin-bottom:8px;--c:14px;clip-path:var(--cut)}
+.fx-acth{display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:6px}
+.fx-acth .crest{width:26px;height:26px;font-size:10px}
+.fx-kind{font-size:11px;font-weight:700;color:var(--hot);text-transform:uppercase}
+.fx-when{margin-left:auto;font-size:11px;color:var(--mute);text-align:right}
+.fx-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fx-side small{font-size:10px;font-weight:700}.fx-side small.add{color:var(--smg)}.fx-side small.drop{color:var(--drop)}
+.fx-side .fx-name .nm{font-size:16px}
+@media (min-width:1100px){html body:not(#_) .bnav{padding:6px max(12px,calc((100% - 1216px)/2))}}

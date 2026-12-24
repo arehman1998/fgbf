@@ -129,8 +129,12 @@ keeps a recent copy or shows "Scores temporarily unavailable" with the last-upda
 **Next period and lock.** These come from Season Setup dates and BP match times. The active period is "next" until its
 first match; then the following one is. With no BP match posted, the site shows the date and "time TBA".
 
-**Pages.** Bottom tabs: Matchup (launch page), Players (rosters, stats, event, compare, schedule), League (standings, power,
-odds, recap, all-play, hall of fame, history, scoring) and My team (home overview, lineup, add or drop, trades).
+**Pages** (FGBF look, 2026-12-24; styles in [`css/redesign.css`](css/redesign.css), loaded after `site.css`). Bottom tabs:
+Matchup (launch page), Team (Roster, Lineup, Moves, Trades; `#roster/<id>` shows another team), Players (Search/Leaders =
+`#stats`, Free agents = `#players`, Schedule, Trade; Event and Compare sit under Leaders) and League (Standings, Playoffs =
+`#odds` plus bracket, Activity = `#activity`, History; power, all-play, all rosters and scoring sit under Standings;
+recap, hall of fame and draft under History). The "+" on a free agent only opens the Moves add form with that player
+picked. The Christmas theme is off (`config.js` `christmas.on`).
 
 **Sign-in.** Visitors browse freely. A PIN is needed only to make changes. "Remember this device" lasts 14 days, otherwise
 30 minutes. The browser keeps a session token, never the PIN.

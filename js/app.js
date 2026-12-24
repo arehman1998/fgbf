@@ -847,7 +847,6 @@
         <span class="who"><span class="nm ${r}">${esc(p.player)}${isWatched(p.player) ? ` <span class="wstar" aria-label="on your watchlist">★</span>` : ""}</span>
           <span class="meta">${roleBadge(p, p.role || "Role not set")}${o ? `<span class="own">${crest(o)}${tname(o)}</span>` : `<span class="fa">${availLabel(p.player)}</span>`}</span>
           ${!wk && statSort === "last5" ? `<span class="l5">${ser.length ? ser.slice(-5).map((x, j, a) => `<span class="${j === a.length - 1 ? "nw" : ""}${typeof p.avg === "number" ? (x.score >= p.avg ? " hi" : " lo") : ""}" title="vs ${esc(x.opp || "")} · ${esc(periodName(x.periodId))}">${pointValue(x.score)}</span>`).join("") : `<span class="sub">no series yet</span>`}</span>` : ""}
-          ${!wk && ser.length > 1 ? spark(ser.map(x => x.score), 90, 18, p.avg, true) : ""}
           ${wk && wkSer(p).length ? `<span class="wser">${wkSer(p).map(x => `<span>${x.oppLogo ? `<img class="pro opp" src="${esc(x.oppLogo)}" alt="vs ${esc(x.opp)}" title="vs ${esc(x.opp)}">` : "vs " + esc(x.opp || "?")}${pointValue(x.score)}</span>`).join("")}</span>` : ""}</span>
         ${wk ? `<span class="savg stat-period-score"><b class="${wkScore(p) == null ? "dim" : ""}">${pointValue(wkScore(p))}</b><span>Period pts</span>${wkAvg(p) != null ? `<span class="stat-series-avg">Series avg <strong>${pointValue(wkAvg(p))}</strong></span>` : ""}</span>`
           : statSort === "last5" ? `<span class="savg"><b>${pointValue(last5Avg(p))}</b><span>${last5(p).length && last5(p).length < 5 ? "avg of " + last5(p).length : "L5 avg"}</span></span>` : `<span class="savg"><b>${pointValue(p.avg)}</b><span>avg</span></span>`}</button>`; };
@@ -1568,24 +1567,40 @@
   const powerPage = () => { $("#picker").innerHTML = ""; return powerView(); };
   const oddsPage = () => { $("#picker").innerHTML = ""; return oddsView() + playoffView(); };
 
+  let standView = "table";
   function leagueView() {
     $("#picker").innerHTML = "";
     const dash = v => v == null ? "—" : v;
-    let h = `<section aria-labelledby="st"><div class="mhead"><h2 id="st">Standings</h2><span class="sub">Official records</span></div>
-      <table class="stand"><thead><tr><th class="rk">Rank</th><th>Team</th><th class="num wv">Waiver</th><th class="num">PF</th><th class="num">PA</th></tr></thead><tbody>${D.teams.map((t, i) =>
-      `${i === 4 ? `<tr class="cutrow"><td colspan="5"><span>Playoff line · top 4 make it</span></td></tr>` : ""}<tr class="${[t.id === myTeam() ? "mine" : "", i < 4 ? "in" : ""].filter(Boolean).join(" ")}"><td class="rk"><b>${esc(t.standing)}</b>${moveTag(t.move)}</td><td><a class="tcell" href="#${esc(t.id)}">${crest(t)}<span class="tinfo"><span class="tnm">${tname(t)}${titleBadge(t)}</span>${t.name && t.ownerName ? `<span class="oname">${esc(t.ownerName)}</span>` : ""}<span class="wl">${record(t.record)}${stk(t.streak) ? ` · ${stk(t.streak)}` : ""}</span></span></a></td>
+    const me = myTeam();
+    const toggle = `<div class="fx-toggle" role="group" aria-label="Standings view">${[["table", "Table"], ["picture", "Playoff picture"]].map(([k, l]) =>
+      `<button type="button" data-stand="${k}" aria-pressed="${k === standView}">${l}</button>`).join("")}</div>`;
+    const table = `<section class="fx-stand" aria-labelledby="st"><h2 id="st" class="sr">Standings, official records</h2>
+      <table class="stand"><thead><tr><th class="rk">#</th><th>Team</th><th class="num wv">WVR</th><th class="num">PF</th><th class="num">PA</th></tr></thead><tbody>${D.teams.map((t, i) =>
+      `${i === 4 ? `<tr class="cutrow"><td colspan="5"><span>Playoff line · top 4</span></td></tr>` : ""}<tr class="${[t.id === me ? "mine" : "", i < 4 ? "in" : ""].filter(Boolean).join(" ")}"><td class="rk"><b>${esc(t.standing)}</b>${moveTag(t.move)}</td><td><a class="tcell" href="#${t.id === me ? "home" : "roster/" + esc(t.id)}">${crest(t)}<span class="tinfo"><span class="tnm">${tname(t)}${titleBadge(t)}</span><span class="wl"><b>${record(t.record)}</b>${stk(t.streak) ? ` · ${stk(t.streak)}` : ""}</span></span></a></td>
         <td class="num wv">${dash(t.waiver)}</td><td class="num">${ownerPoints(t.pf)}</td><td class="num">${ownerPoints(t.pa)}</td></tr>`).join("")}</tbody></table>
-      <p class="fine">Teams are ranked by record, then points scored, then head-to-head. Arrows show the change since last week. The top four qualify for the playoffs.</p></section>
-      ${bracket()}
-      <p class="lnext"><a href="#power">Power Rankings ›</a><a href="#odds">Playoff Odds ›</a><a href="#draft">Draft Board ›</a></p>
-      <section aria-labelledby="txh"><div class="mhead"><h2 id="txh">Transactions</h2><span class="sub">adds, drops, waivers</span></div>${txList(30, myTeam())}</section>`;
-    h += `<section aria-labelledby="mu"><div class="mhead"><h2 id="mu">${esc(D.period.label)} matchups</h2><span class="sub">${preEvent() ? "Not started" : "Team totals"}</span></div>${D.matchups.filter(m => m.periodId === D.period.id).map(m => {
+      <p class="fine">Official records. Ranked by record, then points scored, then head-to-head. Arrows show the change since last week.</p></section>`;
+    const games = `<section aria-labelledby="mu"><div class="mhead"><h2 id="mu">${esc(D.period.label)} matchups</h2><span class="sub">${preEvent() ? "Not started" : "Team totals"}</span></div>${D.matchups.filter(m => m.periodId === D.period.id).map(m => {
       const row = s => { const x = team(s.teamId), ld = m.status === "final" ? m.winnerTeamId === x.id : !preEvent() && m.leaderTeamId === x.id;
         return `<span class="r${ld ? " ld" : ""}">${crest(x)}${tname(x)}</span><span class="s">${totalPoints(m, s)}</span>`; };
       const e = m.status !== "final" ? estMatch(m.home.teamId) : null;
       return `<a class="mini" href="#${esc(m.home.teamId)}">${row(m.home)}${row(m.away)}<span style="grid-column:1/-1">${phaseBadge(m.status)}${e ? ` <span class="estin">est. ${marginText(e, team(m.home.teamId), team(m.away.teamId))} · ${pct0(e.win)}–${100 - pct0(e.win)}%</span>` : ""}</span></a>`;
     }).join("")}</section>`;
-    return h;
+    return toggle + (standView === "picture" ? (playoffView() || '<p class="empty">The playoff picture shows once the standings carry it.</p>') + bracket() : table + games);
+  }
+  document.addEventListener("click", e => { const b = e.target.closest("[data-stand]"); if (b) { standView = b.dataset.stand; route(); } });
+
+  // ---- League > Activity: every add and drop the workbook's Transactions tab logs, side by side. ----
+  function activityView() {
+    $("#picker").innerHTML = "";
+    const tx = D.transactions;
+    if (tx == null) return `<p class="empty">Transactions will show here soon.</p>`;
+    if (!tx.length) return `<p class="empty">No moves logged yet.</p>`;
+    const side = (name, add) => { if (!name) return `<span class="fx-side"></span>`;
+      const p = statOf(name) || liveOf(name) || { player: name }, r = roleCls(p.role);
+      return `<button type="button" class="fx-side" data-player="${esc(name)}">${proLogo(p)}<span class="fx-who"><small class="${add ? "add" : "drop"}">${add ? "+ ADD" : "− DROP"}</small><span class="fx-name"><span class="nm ${r}">${esc(name)}</span><span class="tag ${r}">${esc(p.role || "Role not set")}</span></span></span></button>`; };
+    return `<h2 class="sr">League activity</h2><ul class="fx-acts">${tx.map(x => { const t = team(x.teamId);
+      return `<li class="${x.teamId === myTeam() ? "mine" : ""}"><div class="fx-acth">${t ? crest(t) : ""}<b>${t ? tname(t) : esc(x.teamId)}</b><span class="fx-kind">${esc(x.type || "Move")}</span><span class="fx-when">${esc(txDate(x.date))}</span></div>
+        <div class="fx-pair">${side(x.added, true)}${side(x.dropped, false)}</div></li>`; }).join("")}</ul>`;
   }
 
 
@@ -2475,7 +2490,7 @@
             const active = r.view.reviews.map(({mine, voted, ...trade}) => trade);
             D.trades = active.concat((D.trades || []).filter(x => x.status !== "Under review"));
           }
-        } else { MV.add=""; MV.drop=""; }
+        } else { const hit = MV.pending && (r.view?.available || []).find(x => lc(canonName(x.name)) === lc(MV.pending)); MV.add = hit ? hit.name : ""; MV.drop = ""; MV.pending = ""; }
       }
       s.loaded = Date.now();
     } catch (err) {
@@ -3039,51 +3054,117 @@
     }).join("") + (series.length ? `<details class="event-series"><summary><span class="event-series-label">Official series points</span></summary><ol>${series.map(s => `<li><span class="event-official-line"><span>vs ${opponentLabel(s.opp,s.oppLogo)}</span><b>${pointValue(s.score)}</b></span></li>`).join("")}</ol></details>` : "");
   }
 
-  function homeView() {
+  // ---- Team > Roster (redesign, 2026-12-24). Display only: every number is the feed's. ----
+  const proLogo = (p, cls = "") => { const i = playerTeamInfo(p); return `<span class="fx-pro ${cls}">${i ? proBadge(i.name, i.logo) : `<span class="pro" title="Pro team not listed">?</span>`}</span>`; };
+  const etDate = iso => new Intl.DateTimeFormat("en-CA", { timeZone: C.timeZone }).format(new Date(iso));
+  const shortClock = iso => etClock(iso).replace(/ ET$/, "").replace(/\s?AM$/i, "a").replace(/\s?PM$/i, "p");
+  const proMatches = (p, periodId) => { const i = playerTeamInfo(p); if (!i) return [];
+    const n = i.name.toLowerCase();
+    return (D.bp || []).filter(m => m.periodId === periodId && m.start && [m.t1, m.t2].some(t => String(t || "").toLowerCase() === n))
+      .sort((a, b) => Date.parse(a.start) - Date.parse(b.start)); };
+  // Match days of the period for one player's pro team. "Bracket" = a later day with no match set yet.
+  function dayStrip(p) {
+    const P = D.period, ms = proMatches(p, P.id);
+    if (!ms.length) return `<p class="fx-nomatch">No match posted yet</p>`;
+    const span = P.start && P.end ? Math.round((Date.parse(P.end) - Date.parse(P.start)) / 864e5) + 1 : 0;
+    const days = span > 0 && span <= 4 ? Array.from({ length: span }, (_, i) => new Date(Date.parse(P.start) + i * 864e5).toISOString().slice(0, 10))
+      : [...new Set(ms.map(m => etDate(m.start)))].slice(0, 4);
+    const next = ms.find(m => Date.parse(m.start) > Date.now() - 36e5);
+    return `<div class="fx-days" aria-label="Pro matches, Eastern Time">${days.map(day => {
+      const on = ms.filter(m => etDate(m.start) === day), later = day > etDate(ms[ms.length - 1].start);
+      return `<span class="${next && etDate(next.start) === day ? "on" : on.length ? "has" : ""}"><b>${ymd(day, { weekday: "short", day: "numeric" }).replace(",", "").split(" ").reverse().sort((a, b) => /\d/.test(a) - /\d/.test(b)).join(" ")}</b>${on.length ? `<em>${on.map(m => shortClock(m.start)).join(", ")}</em>` : later && !p.proOut ? "<em>Bracket</em>" : "<em>—</em>"}</span>`; }).join("")}</div>`;
+  }
+  // The last finished period's published score for this player, or null. Loads that period's archive once.
+  function lastPeriodScore(name) {
+    const g = matchupPeriods().filter(x => x.final && x.id !== D.period.id).pop();
+    if (!g) return null;
+    loadEventArchive(g);
+    const score = statsPeriodValues(g).get(canonName(name).toLowerCase());
+    return score == null ? null : { label: periodName(g.id), score };
+  }
+  function rosterCard(p, bench, teamId) {
+    const r = roleCls(p.role), live = !preEvent();
+    let note = "";
+    if (live) note = `Season avg ${pts(p.avg)}`;
+    else {
+      const last = lastPeriodScore(p.player);
+      const added = (D.transactions || []).find(x => x.teamId === teamId && lc(x.added) === lc(p.player));
+      note = last ? `${esc(last.label)}: ${pts(last.score)} pts · Final` : added ? `Added ${esc(String(txDate(added.date)).split(",")[0])}` : "";
+    }
+    return `<div class="fx-pc${bench ? " bench" : ""}" data-player="${esc(p.player)}" tabindex="0" role="button">
+      <div class="fx-pcrow"><span class="fx-slot ${r}" aria-hidden="true">${p.role === "SMG" ? "SMG" : p.role === "AR/Flex" ? "AR" : "?"}</span>${proLogo(p)}
+        <span class="fx-who"><span class="fx-name"><span class="nm ${r}">${esc(p.player)}</span><span class="tag ${r}">${esc(p.role || "Role not set")}</span></span>
+          <span class="fx-note">${note}${p.flag ? " " + flagTag(p.flag) : ""}</span></span>
+        <span class="fx-num"><b>${live ? pscoreHtml(p) : pointValue(p.avg)}</b><small>${live ? (D.period.status === "final" ? "Final" : "Provisional") : "season avg"}</small></span></div>
+      ${dayStrip(p)}</div>`;
+  }
+  function homeView(viewId) {
     $("#picker").innerHTML = "";
-    const me = myTeam(), t = me && team(me);
+    const me = myTeam(), t = team(viewId || me);
     const pick = `<div class="hpick">${D.teams.map(x => `<button type="button" class="chip" data-myteam="${esc(x.id)}" aria-pressed="${x.id === me}">${crest(x)}<span>${tname(x)}</span></button>`).join("")}</div>`;
     if (!t) return `<section class="owner-home"><h2>Choose your team</h2>
-      <p class="fine">See your matchup and lineup here. Your PIN is only needed to make changes.</p>${pick}</section>
+      <p class="fine">See your roster and matchup here. Your PIN is only needed to make changes.</p>${pick}</section>
       <section aria-labelledby="hgm"><div class="mhead"><h2 id="hgm">${esc(D.period.label)}</h2><a class="sub" href="#scores">All scores ›</a></div>
         <div class="hgames">${D.matchups.filter(x => x.periodId === D.period.id).map(x => hgame(x, null)).join("")}</div></section>`;
-
-    const period = D.period, now = Date.now();
-    const currentLock = Date.parse(curLockAt());
-    const locked = period.locked && !(currentLock > now);
-    const lock = currentLock > now ? currentLock : Date.parse(D.nextPeriod?.lockAt);
-    const lockLabel = locked ? "Lineups locked" : lock > now ? "Locks " + etFull(new Date(lock).toISOString()) : "Locks at the first match";
-    const offers = tradeCount();
+    const mine = t.id === me, period = D.period;
     const lu = D.lineups.find(l => l.teamId === t.id && l.periodId === period.id);
-    const saved = D.lineupSaved?.[t.id];
     const game = matchOf(t.id);
-    const opponent = game && team(game.home.teamId === t.id ? game.away.teamId : game.home.teamId);
-    const action = (route, label, caption, primary = false) =>
-      `<a class="owner-action${primary ? " primary" : ""}" href="#${route}"><strong>${label}</strong><span>${caption}</span></a>`;
-    const roster = (players, bench) => players?.map(p => `<div class="prow one">${pcell(p, bench, "l")}</div>`).join("") || "";
-
-    return `<section class="owner-home" aria-labelledby="owner-title">
-      <div class="owner-identity">${crest(t)}<div><p class="owner-kicker">My Team</p><h2 id="owner-title">${tname(t)}</h2></div>
-      <a class="owner-record" href="#league">${record(t.record)}</a></div>
-      <div class="owner-week"><strong>${esc(period.label)}</strong><span>${esc(lockLabel)}</span></div>
-      ${game ? `<div class="hgames mine-now">${hgame(game, t.id)}</div>` : ""}
-      <nav class="owner-actions" aria-label="Manage your team">
-        ${action("lineup", locked ? "View lineup" : "Set lineup", locked ? "Starters are locked" : "Choose 4 starters", true)}
-        ${C.movesOn ? action("moves", "Add or drop", "Waivers and free agents") : ""}
-        ${action("trades", "Trade", offers ? `${offers} waiting` : "Offers and proposals")}
-      </nav>
-      ${homeAlerts()}
+    const opp = game && team(game.home.teamId === t.id ? game.away.teamId : game.home.teamId);
+    const est = game && game.status !== "final" ? estMatch(t.id) : null;
+    const pfRank = Number.isFinite(t.pf) ? 1 + D.teams.filter(x => Number.isFinite(x.pf) && x.pf > t.pf).length : null;
+    const saved = mine && D.lineupSaved?.[t.id];
+    const offers = tradeCount();
+    const facts = [ordinal(t.standing), pfRank ? "PF " + ordinal(pfRank) : "", t.waiver ? "Waiver #" + esc(t.waiver) : ""].filter(Boolean).join(" · ");
+    const vs = !opp ? "" : `<span>${esc(periodName(period.id))} vs <a href="#${esc(t.id)}">${tname(opp)}</a>${est ? ` · <b class="fx-est">${pct0(est.win)}% win estimate</b>` : ""}</span>`;
+    const q = (route, label, n) => `<a href="#${route}">${label}${n ? badge(n) : ""}</a>`;
+    const others = `<nav class="fx-teams" aria-label="View another roster">${D.teams.map(x =>
+      `<a href="#${x.id === me ? "home" : "roster/" + esc(x.id)}"${x.id === t.id ? ' aria-current="true"' : ""}>${crest(x)}<span>${tname(x)}</span></a>`).join("")}</nav>`;
+    const group = (title, right, players, bench) => `<div class="fx-sect"><h2>${title}</h2><span>${right}</span></div>${players.map(p => rosterCard(p, bench, t.id)).join("")}`;
+    return `<section class="fx-hero" aria-labelledby="owner-title">
+      <div class="fx-heroid">${crest(t)}<div><h2 id="owner-title">${tname(t)}${titleBadge(t)}</h2>
+        <span><b>${record(t.record)}</b> · ${facts}</span>${vs}</div></div>
+      ${mine ? `<nav class="fx-quick" aria-label="Manage your team">${q("schedule", "Schedule")}${q("trades", "Trade", offers)}${q(C.movesOn ? "moves" : "league", "Add / drop")}${q("alerts", "News")}</nav>` : ""}
     </section>
-    <section class="owner-roster" aria-labelledby="owner-roster-title">
-      <div class="mhead"><h2 id="owner-roster-title">Your roster</h2><a class="sub" href="#${esc(t.id)}">${opponent ? `vs ${tname(opponent)}` : "Matchup"} ›</a></div>
-      ${saved ? `<p class="fine">Last lineup save ${esc(saved)} · <a href="#lineup">View saved picks</a></p>` : ""}
-      ${lu ? `<div class="owner-roster-groups"><div><h3>Current starters</h3><div class="pgrid">${roster(lu.starters, false)}</div></div>
-        <div><h3>Bench</h3><div class="pgrid">${roster(lu.bench, true) || '<p class="empty">No bench players listed.</p>'}</div></div></div>` : '<p class="empty">Roster is unavailable. Check Lineup for the latest roster.</p>'}
-    </section>
-    <nav class="owner-shortcuts" aria-label="League shortcuts"><a href="#scores">All matchups</a><a href="#league">Standings</a><a href="#stats">Player stats</a><a href="#recap">Recap</a></nav>
-    <details class="hchange"><summary>League overview</summary>${personal(t)}${watchSection(t.id)}${homeLeague(t.id)}</details>
-    <details class="hchange"><summary>Change team</summary>${pick}<button type="button" class="linkbtn" data-myteam="">Forget my team</button></details>`;
+    ${mine ? homeAlerts() : ""}
+    ${lu ? group("Starters", `${esc(periodName(period.id))} · ${esc(range(period.start, period.end))} ET`, lu.starters, false)
+        + group("Bench", "not counted", lu.bench || [], true)
+      : '<p class="empty">Roster is unavailable. Check Lineup for the latest roster.</p>'}
+    ${saved ? `<p class="fine">Last lineup save ${esc(saved)} · <a href="#lineup">View saved picks</a></p>` : ""}
+    ${others}
+    ${mine ? `<details class="hchange"><summary>Watchlist, up next and league news</summary>${personal(t)}${watchSection(t.id)}${homeLeague(t.id)}</details>
+    <details class="hchange"><summary>Change my team</summary>${pick}<button type="button" class="linkbtn" data-myteam="">Forget my team</button></details>` : ""}`;
   }
+
+  // ---- Players > Free agents. "+" opens the existing add form on Moves; nothing new is written from here. ----
+  let faKind = "";
+  function playersView() {
+    $("#picker").innerHTML = "";
+    const open = (D.stats || []).filter(p => !ownerOf(p.player));
+    const list = open.filter(p => !faKind || (faKind === "am" ? isAm(p.player) : p.role === faKind))
+      .sort((a, b) => (Number.isFinite(b.avg) ? b.avg : -1) - (Number.isFinite(a.avg) ? a.avg : -1));
+    const nextOf = p => { const m = proMatches(p, D.period.id).find(x => Date.parse(x.start) > Date.now() - 36e5)
+        || (D.nextPeriod && proMatches(p, D.nextPeriod.id)[0]);
+      return m ? `${ymd(etDate(m.start), { weekday: "short" })} ${etClock(m.start)}` : "No match posted"; };
+    const row = p => { const r = roleCls(p.role), wait = availLabel(p.player) === "On waivers";
+      return `<li>${C.movesOn ? `<button type="button" class="fx-add" data-add="${esc(p.player)}" aria-label="Add ${esc(p.player)}">+</button>` : ""}
+        <button type="button" class="fx-pl" data-player="${esc(p.player)}">${proLogo(p)}
+          <span class="fx-who"><span class="fx-name"><span class="nm ${r}">${esc(p.player)}</span><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${amTag(p.player)}</span>
+            <span class="fx-note">${wait ? "On waivers · " : ""}${nextOf(p)}</span></span>
+          <b class="fx-val">${pointValue(p.avg)}</b></button></li>`; };
+    return `<div class="fx-chips" role="group" aria-label="Filter by role">${[["", "All"], ["SMG", "SMG"], ["AR/Flex", "AR/Flex"], ["am", "AM"]].map(([k, l]) =>
+        `<button type="button" data-fakind="${k}" aria-pressed="${k === faKind}">${l}</button>`).join("")}</div>
+      <div class="fx-sect"><h2>Free agents</h2><span>${list.length} open · season avg</span></div>
+      ${phaseLine()}
+      ${list.length ? `<ul class="fx-fa">${list.map(row).join("")}</ul>` : `<p class="empty">${D.stats.length ? "No players match this filter." : "No stats yet."}</p>`}`;
+  }
+  document.addEventListener("click", e => {
+    const f = e.target.closest("[data-fakind]"); if (f) { faKind = f.dataset.fakind; route(); return; }
+    const a = e.target.closest("[data-add]");
+    if (a) { const n = a.dataset.add, hit = MV.view?.available?.find(x => lc(canonName(x.name)) === lc(n));
+      if (hit) MV.add = hit.name; else MV.pending = n;
+      location.hash = "moves"; }
+  });
+
   const cdText = iso => { const s = Math.max(0, Math.floor((Date.parse(iso) - Date.now()) / 1000)), d = Math.floor(s / 86400), pad = n => String(n).padStart(2, "0");
     return `${d ? d + "d " : ""}${pad(Math.floor(s % 86400 / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; };
   function newAmCountdown(x) {
@@ -3206,11 +3287,52 @@
   const dotOn = (name, keys) => name === "moves" ? needsDrop() || (keys.moves && !seenSet().includes(keys.moves)) : !!(keys.lineup && !seenSet().includes(keys.lineup));
   const rdot = on => on ? `<span class="rdot" aria-label="new"></span>` : "";
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
-  // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
-  const GROUPS = { home: "manage", event: "players", myteam: "manage", alerts: "manage", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", draft: "league", hof: "league", scoring: "league", lineup: "manage", trades: "manage", moves: "manage" };
-  const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["event", "Event"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["power", "Power rankings"], ["odds", "Playoff odds"], ["allplay", "All-play"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["history", "History"], ["draft", "Draft board"], ["scoring", "Scoring"]],
-                 manage: [["home", "Overview"], ["lineup", "Lineup"], ["moves", "Add or drop"], ["trades", "Trades"]] };
-  const lastSub = {};
+  // Four bottom tabs (redesign 2026-12-24): Matchup, Team, Players, League. Every old link (#trades, #stats, ...) still works.
+  const GROUPS = { home: "manage", myteam: "manage", alerts: "manage", lineup: "manage", trades: "manage", moves: "manage", team: "team",
+    players: "players", stats: "players", event: "players", compare: "players", schedule: "players",
+    league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", draft: "league", hof: "league", scoring: "league", activity: "league", rosters: "league" };
+  const SUBS = { manage: [["home", "Roster"], ["lineup", "Lineup"], ["moves", "Moves"], ["trades", "Trades"]],
+    league: [["league", "Standings"], ["odds", "Playoffs"], ["activity", "Activity"], ["history", "History"]],
+    players: [["stats", "Search"], ["players", "Free agents"], ["stats", "Leaders"], ["schedule", "Schedule"], ["trades", "Trade"]] };
+  const FIRST = { manage: "home", players: "players", league: "league" };
+  // Older pages stay reachable as a second row under the screen they belong to.
+  const PARENT = { power: "league", allplay: "league", scoring: "league", rosters: "league", recap: "history", hof: "history", draft: "history", event: "stats", compare: "stats" };
+  const MORE = { stats: [["stats", "Player stats"], ["event", "Event"], ["compare", "Compare"]],
+    league: [["league", "Standings"], ["power", "Power rankings"], ["allplay", "All-play"], ["rosters", "All rosters"], ["scoring", "Scoring"]],
+    history: [["history", "History"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["draft", "Draft board"]] };
+  const TITLES = { manage: "Team", team: "Matchup", players: "Players", league: "League" };
+  let wantSearch = false;
+  document.addEventListener("click", e => { const a = e.target.closest("[data-psearch]"); if (!a) return;
+    wantSearch = true; if (location.hash === "#stats") route(); });
+  function navRender(tab) {
+    const grp = GROUPS[tab], cur = PARENT[tab] || tab;
+    const keys = dotKeys(); if (tab === "moves") markSeen(keys.moves); if (tab === "lineup") markSeen(keys.lineup);
+    const dots = { moves: dotOn("moves", keys), lineup: dotOn("lineup", keys) };
+    document.querySelectorAll(".bnav a").forEach(a => {
+      const g = a.dataset.grp, on = g === grp;
+      a.setAttribute("aria-current", on ? "page" : "false");
+      a.href = "#" + (FIRST[g] || "matchup");
+      const n = g === "manage" ? tradeCount() : 0, b = a.querySelector(".tbadge, .rdot");
+      if (b) b.remove();
+      if (n) { a.insertAdjacentHTML("beforeend", badge(n)); a.setAttribute("aria-label", `Team, ${n} trade offer${n > 1 ? "s" : ""} waiting`); }
+      else if (g === "manage" && (dots.moves || dots.lineup)) { a.insertAdjacentHTML("beforeend", rdot(true)); a.setAttribute("aria-label", "Team, something new"); }
+      else a.removeAttribute("aria-label");
+    });
+    const title = $("#ptitle"); if (title) title.textContent = TITLES[grp] || "";
+    // The hash #league also names the brand link, so the browser focuses it; let go of it.
+    if (document.activeElement?.id === "league" && location.hash === "#league") document.activeElement.blur();
+    let h = "";
+    if (grp === "players") {
+      // "Search" and "Leaders" are the same list; Search also puts the cursor in the box.
+      h = `<nav class="fx-tools" aria-label="Player tools">${SUBS.players.map(([id, label]) =>
+        `<a href="#${id}"${label === "Search" ? " data-psearch" : ""}${label !== "Search" && id === cur ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
+    } else if (SUBS[grp]) {
+      h = `<nav class="subtabs" aria-label="${TITLES[grp]} sections">${SUBS[grp].map(([id, label]) => `<a href="#${id}"${id === cur ? ' aria-current="page"' : ""}>${label}${id === "trades" ? badge(tradeCount()) : id === "moves" ? rdot(dots.moves) : id === "lineup" ? rdot(dots.lineup) : ""}</a>`).join("")}</nav>`;
+    }
+    const more = MORE[cur];
+    if (more) h += `<nav class="fx-more" aria-label="More pages">${more.map(([id, label]) => `<a href="#${id}"${id === tab ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
+    $("#subtabs").innerHTML = h;
+  }
   // Labels are escaped team names or fixed navigation strings.
   function routeMenu(label, items, selected) {
     return `<label class="route-menu">${label}<select data-route aria-label="${label}">${items.map(([id, name]) =>
@@ -3219,24 +3341,6 @@
   document.addEventListener("change", e => {
     if (e.target.matches("select[data-route]")) location.hash = e.target.value;
   });
-  function navRender(tab, k) {
-    const grp = GROUPS[tab]; if (SUBS[grp]?.some(([id]) => id === tab)) lastSub[grp] = tab;
-    const cur = tab;
-    const keys = dotKeys(); if (tab === "moves") markSeen(keys.moves); if (tab === "lineup") markSeen(keys.lineup);
-    const dots = { moves: dotOn("moves", keys), lineup: dotOn("lineup", keys) };
-    document.querySelectorAll(".bnav a").forEach(a => {
-      const g = a.dataset.grp, on = g === grp;
-      a.setAttribute("aria-current", on ? "page" : "false");
-      if (g === "team") a.href = "#matchup";
-      else if (SUBS[g]) a.href = "#" + (lastSub[g] || SUBS[g][0][0]);
-      const n = g === "manage" ? tradeCount() : 0, b = a.querySelector(".tbadge, .rdot");
-      if (b) b.remove();
-      if (n) { a.insertAdjacentHTML("beforeend", badge(n)); a.setAttribute("aria-label", `My team, ${n} trade offer${n > 1 ? "s" : ""} waiting`); }
-      else if (g === "manage" && (dots.moves || dots.lineup)) { a.insertAdjacentHTML("beforeend", rdot(true)); a.setAttribute("aria-label", "My team, something new"); }
-      else a.removeAttribute("aria-label");
-    });
-    $("#subtabs").innerHTML = grp === "league" ? routeMenu("League", SUBS.league, cur) : SUBS[grp] ? `<nav class="subtabs" aria-label="${esc(grp)} sections">${SUBS[grp].map(([id, label]) => `<a href="#${id}"${id === cur ? ' aria-current="page"' : ""}>${label}${id === "trades" ? badge(tradeCount()) : id === "moves" ? rdot(dots.moves) : id === "lineup" ? rdot(dots.lineup) : ""}</a>`).join("")}</nav>` : "";
-  }
   function reviewBanner(tab) {
     const me = TR.view ? TR.team : myTeam(), name = id => team(id) ? tname(team(id)) : esc(id);
     return (D.trades || []).filter(x => x.status === "Under review" && (!x.ends || Date.parse(x.ends) > Date.now())).map(x => {
@@ -3255,16 +3359,16 @@
     const hash = location.hash.slice(1);
     // Matchup is the launch page; #myteam (older links) shows Home.
     const k = !hash ? "matchup" : hash === "myteam" ? "home" : hash;
-    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "event" : k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "signin", "alerts", "league", "power", "odds", "allplay", "recap", "history", "draft", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "event" : k === "compare" || k.startsWith("compare/") ? "compare" : k.startsWith("roster/") ? "home" : ["players", "activity", "home", "signin", "alerts", "league", "power", "odds", "allplay", "recap", "history", "draft", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     if (TR.view) reconcileVotes(TR.view.reviews);
     applyVoteTotals(D.trades);
     checkVoteTotals();
     document.body.dataset.view = tab;
-    navRender(tab, k);
+    navRender(tab);
     const accountLink = $("#owner-account-link"); if (accountLink) accountLink.textContent = owner?.ready ? "Account" : "Sign in";
     sideView();
     bellRender();
-    $("#view").innerHTML = tab === "event" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "draft" ? draftView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    $("#view").innerHTML = tab === "event" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "home" ? homeView(k.startsWith("roster/") ? k.slice(7) : "") : tab === "players" ? playersView() : tab === "activity" ? activityView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() + bracket() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "draft" ? draftView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
     const chip = document.querySelector("#view .mp-dots a[aria-current]");
     if (chip) chip.parentElement.scrollLeft = chip.offsetLeft - (chip.parentElement.clientWidth - chip.offsetWidth) / 2;
     const pushSettings = document.querySelector("#push-settings");
@@ -3275,6 +3379,7 @@
       document.querySelectorAll("#view form input, #view form select, #view form button").forEach(el => { el.disabled = true; });
     }
     if (tab === "stats" && statQuery) filterStats();
+    if (tab === "stats" && wantSearch) { wantSearch = false; document.querySelector("#view [data-stat-search]")?.focus(); }
     if (tab === "schedule") $("#view").insertAdjacentHTML("afterbegin", cdlRail());
     if (tab !== "signin") $("#view").insertAdjacentHTML("afterbegin", reviewBanner(tab));
     if (notificationPrompt && owner?.ready && tab !== "alerts") $("#view").insertAdjacentHTML("afterbegin", `<div class="owner-notice"><span>Turn on important league alerts for this device.</span><button type="button" data-alert-prompt-open>Set up alerts</button><button type="button" data-alert-prompt-dismiss>Not now</button></div>`);
@@ -3318,7 +3423,7 @@
     a.dataset.kind = c[1] === "#moves" ? "moves" : c[1] === "#lineup" ? "lineup" : c[1] === "#recap" ? "results" : "live";
     const urgent = c[1] === "#lineup" || c[0] === "View Live Matchup" || (c[1] === "#moves" && c[0] !== "Browse Free Agents");
     a.hidden = !urgent;
-    if (wl) wl.hidden = urgent && c[1] === "#moves";
+    if (wl) wl.hidden = false;
   }
   // Roster lock countdown: counts to the first match of the next weekend that hasn't started.
   // Lock times come from the feed (period/nextPeriod lockAt, Breaking Point times in ET); nothing is guessed.
