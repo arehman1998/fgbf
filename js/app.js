@@ -346,7 +346,7 @@
     return [open, ...list.filter(g => g.final).reverse()].filter(Boolean);
   }
 
-  function allMatchups(group, me) {
+  function weeklyGames(group, me) {
     const seen = new Set(), games = [];
     for (const row of group.rows) {
       if (!team(row.owner) || !team(row.opp)) continue;
@@ -356,7 +356,37 @@
       if (row.owner === me || row.opp === me) games.unshift(group.rows.find(r => r.owner === me && r.opp === row.owner) || row);
       else games.push(row);
     }
-    return games.map(row => matchupBoard(group,row,true)).join("");
+    return games;
+  }
+  const allMatchups = (group, me) => weeklyGames(group, me).map(row => matchupBoard(group,row,true)).join("");
+
+  // PC "All scores" (mockup B, picked 2026-12-24): all four matchups open on one screen, starters only. Finished values only.
+  function scoreGrid(g, me) {
+    const phase = matchupPhase(g), up = phase === "up", now = g.id === D.period.id && !g.final;
+    let preview = false;
+    const cell = (p, id, right) => {
+      if (!p) return `<span class="d-pl${right ? " d-r" : ""}"></span>`;
+      const {base, st, score} = matchupPlayerInfo(g, p);
+      const avg = Number.isFinite(st?.avg) ? pointValue(st.avg) : "—";
+      const value = up ? avg : now ? pscoreHtml(base) : pointValue(score);
+      return `<button type="button" class="d-pl${right ? " d-r" : ""}" data-player="${esc(base.player)}" data-match-period="${esc(g.id)}" data-match-owner="${esc(id)}">${portrait(base)}<span class="d-who"><b class="nm ${roleCls(base.role)}">${esc(base.player)}</b>${roleBadge(base, base.role || "Role not set")}</span><strong>${value}</strong></button>`;
+    };
+    const tiles = weeklyGames(g, me).map(row => {
+      const a = team(row.owner), b = team(row.opp), other = g.rows.find(r => r.owner === b.id && r.opp === a.id);
+      const left = matchupLineup(g, a.id), right = matchupLineup(g, b.id);
+      preview = preview || !!(left?.preview || right?.preview);
+      const l = left?.starters || [], r = right?.starters || [];
+      const est = now ? estMatch(a.id) : null;
+      const pa = up ? null : row.points, pb = up ? null : other?.points ?? row.against;
+      const winner = g.final && row.result === "W" ? a : g.final && row.result === "L" ? b : null;
+      const close = winner && Number.isFinite(pa) && Number.isFinite(pb) && pa.toFixed(2) === pb.toFixed(2);
+      const result = winner ? `${tname(winner)} won${close ? " · decided on unrounded score" : ""}` : g.final && row.result === "T" ? "Tie" : "";
+      return `<section class="d-tile"><div class="d-head">${crest(a)}<h3>${tname(a)}</h3><b class="d-tot">${ownerPoints(pa)}</b>${phaseBadge(g.final ? "final" : "provisional", phase)}<b class="d-tot">${ownerPoints(pb)}</b><h3>${tname(b)}</h3>${crest(b)}</div>
+        ${l.length || r.length ? Array.from({length: Math.max(l.length, r.length)}, (_, i) => `<div class="d-line">${cell(l[i], a.id)}${cell(r[i], b.id, true)}</div>`).join("") : '<p class="empty">Lineups have not been published for this period.</p>'}
+        <div class="d-foot"><span>${est ? `Win estimate ${pct0(est.win)}–${pct0(1 - est.win)}%` : result}</span><a href="#${esc(matchupRoute(g, a.id))}">Full matchup and bench ›</a></div></section>`;
+    }).join("");
+    if (!tiles) return "";
+    return `<div class="d-only d-scores"><h2>Game day · ${esc(periodName(g.id))}</h2><p class="d-sub">${up ? "All matchups on one screen · season averages until play starts" : "All matchups on one screen · starters only"}${preview ? " · current roster preview, future starters are not locked" : ""}</p><div class="d-grid">${tiles}</div></div>`;
   }
 
   function scoresView(key) {
@@ -383,9 +413,9 @@
         <td>${opp ? tname(opp) : "TBD"}<small>${upcoming ? "" : ownerPoints(r.against)}</small></td>
         <td data-result="${result}">${result || "—"}</td></tr>`;
     }).join("");
-    return `<section aria-labelledby="weekly-heading"><div class="mhead"><h2 id="weekly-heading">${esc(periodName(selected.id))}</h2><span class="sub">${label(selected)}</span></div>
+    return `${scoreGrid(selected, me)}<div class="d-hide"><section aria-labelledby="weekly-heading"><div class="mhead"><h2 id="weekly-heading">${esc(periodName(selected.id))}</h2><span class="sub">${label(selected)}</span></div>
       ${body ? `<table class="weekly-board" aria-label="All team scores"><thead><tr><th>#</th><th>Team</th><th class="num">Points</th><th>Opp.</th><th aria-label="Result">W/L</th></tr></thead><tbody>${body}</tbody></table>` : '<p class="empty">Pairings haven’t been posted yet.</p>'}
-      ${!current ? '<a class="sub" href="#scores">Back to current week</a>' : ""}</section>${allMatchups(selected,me)}`;
+      ${!current ? '<a class="sub" href="#scores">Back to current week</a>' : ""}</section>${allMatchups(selected,me)}</div>`;
   }
 
   const pastRoute = (g, id) => "match/" + encodeURIComponent(g.id) + "/" + id;
