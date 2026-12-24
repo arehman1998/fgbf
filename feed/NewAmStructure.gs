@@ -90,7 +90,7 @@ function newAmStructurePlan_(g,teams) {
   if(!teams.length)return {status:'STAGING_LAYOUT_DEFERRED',requests:[],teams:[],deferred:deferred,historyChecks:[]};
   var keys={},ids={},teamKeys={},prior={},existingLogos={};
   function add(k,kind,row){if(k){var p=prior[k]||(prior[k]={avg:[],helper:[],role:[],map:[]});p[kind].push(row);}}
-  for(var n=2;n<=220;n++)add(key(v(a,n,2)),'avg',n);
+  for(var n=2;n<=500;n++)add(key(v(a,n,2)),'avg',n);
   for(n=2;n<=165;n++){add(key(v(l,n,12)),'helper',n);add(key(v(l,n,21)),'role',n);}
   for(n=2;n<=199;n++)add(key(v(m,n,10)),'map',n);
   for(n=29;n<=60;n++){var lk=key(v(z,n,1));if(lk){if(existingLogos[lk])throw Error('Duplicate team logo');existingLogos[lk]=n;}}
@@ -116,7 +116,7 @@ function newAmStructurePlan_(g,teams) {
         // multi-period migration requires an explicitly verified cutoff.
         var oldLogo=existingLogos[key(v(l,h,11))];
         if(!oldLogo||!isLogo(a,head,2,oldLogo))throw Error('Returning player historical logo mismatch: '+p.player);
-        for(var c=13;c<=85;c++){
+        for(var c=13;c<=a.cols;c++){
           var tag=v(a,head-1,c);
           if((tag&&priorPeriods.indexOf(tag)<0)||(!tag&&(!['',null,undefined].includes(v(a,ar,c))||(f(a,ar,c)&&!priorPeriods.some(function(pid){return f(a,ar,c).indexOf(pid+'!')>=0||f(a,ar,c).indexOf("'"+pid+"'!")>=0;})))))
             throw Error('Transferred returning player requires verified historical formula migration: '+p.player);
@@ -154,7 +154,7 @@ function newAmStructurePlan_(g,teams) {
   var logoStart=newTeams?slot(z,45,60,1,4,newTeams):0;
   var transferCount=Object.keys(transfers).length, freshBlocks=teams.filter(function(t){return t.players.some(function(p){return !returning[key(p.player)];});}).length;
   var needRows=freshBlocks*8+transferCount*4;
-  var avStart=needRows?slot(a,129,220,1,85,needRows):0;
+  var avStart=needRows?slot(a,129,500,1,a.cols,needRows):0;
   var liStart=fresh?slot(l,66,165,11,19,fresh):0, roleStart=fresh?slot(l,66,165,21,24,fresh):0;
   var mapStart=fresh?slot(m,66,199,10,11,fresh):0;
   if(fresh&&mapStart+fresh-1>m.rows)req.push({appendDimension:{sheetId:m.id,dimension:'ROWS',length:mapStart+fresh-1-m.rows}});
@@ -199,7 +199,7 @@ function newAmStructurePlan_(g,teams) {
     var old=placeholders[i],lr=existingLogos[key(t.team)]||nextLogo++,label=nextAvg,header=label+1;
     if(!existingLogos[key(t.team)]){cell(z,lr,1,t.team,false);cell(z,lr,2,'=IMAGE("'+t.logoUrl+'")',true);}
     var hasNew=t.players.some(function(p){return !returning[key(p.player)];});
-    var format={copyPaste:{source:{sheetId:a.id,startRowIndex:120,endRowIndex:128,startColumnIndex:0,endColumnIndex:85},destination:{sheetId:a.id,startRowIndex:label-1,endRowIndex:label+7,startColumnIndex:0,endColumnIndex:85},pasteType:'PASTE_FORMAT',pasteOrientation:'NORMAL'}};
+    var format={copyPaste:{source:{sheetId:a.id,startRowIndex:120,endRowIndex:128,startColumnIndex:0,endColumnIndex:a.cols},destination:{sheetId:a.id,startRowIndex:label-1,endRowIndex:label+7,startColumnIndex:0,endColumnIndex:a.cols},pasteType:'PASTE_FORMAT',pasteOrientation:'NORMAL'}};
     if(hasNew){nextAvg+=8;req.push(format);
     cell(a,header,2,logoFormula(lr),true);
     ['Avg','S1','S2','S3','S4+','Win','Loss','Online','Lan','CR'].forEach(function(x,j){cell(a,header,j+3,x,false);});}
@@ -217,8 +217,8 @@ function newAmStructurePlan_(g,teams) {
       var tr=transfers[key(p.player)];
       if(tr){
         var tl=nextAvg,th=tl+1,ta=tl+2;nextAvg+=4;
-        historyChecks.push({player:p.player,row:ta,helper:tr.helper,helperValues:Array.from({length:7},function(_,i){return v(l,tr.helper,i+13);}),values:Array.from({length:9},function(_,i){return v(a,tr.ar,i+3);}),series:Array.from({length:73},function(_,i){return priorPeriods.indexOf(v(a,tr.header-1,i+13))>=0?{col:i+13,formula:f(a,tr.ar,i+13)||'',value:v(a,tr.ar,i+13)}:null;}).filter(Boolean)});
-        function rng(row,end){return {sheetId:a.id,startRowIndex:row-1,endRowIndex:end,startColumnIndex:0,endColumnIndex:85};}
+        historyChecks.push({player:p.player,row:ta,helper:tr.helper,helperValues:Array.from({length:7},function(_,i){return v(l,tr.helper,i+13);}),values:Array.from({length:9},function(_,i){return v(a,tr.ar,i+3);}),series:Array.from({length:a.cols-12},function(_,i){return priorPeriods.indexOf(v(a,tr.header-1,i+13))>=0?{col:i+13,formula:f(a,tr.ar,i+13)||'',value:v(a,tr.ar,i+13)}:null;}).filter(Boolean)});
+        function rng(row,end){return {sheetId:a.id,startRowIndex:row-1,endRowIndex:end,startColumnIndex:0,endColumnIndex:a.cols};}
         req.push({copyPaste:{source:rng(tr.header-1,tr.header),destination:rng(tl,th),pasteType:'PASTE_FORMAT',pasteOrientation:'NORMAL'}});
         // Relocate the row via native cutPaste (rather than duplicate the
         // player, retaining Sheets' reference tracking). The old slot is a
@@ -229,7 +229,7 @@ function newAmStructurePlan_(g,teams) {
         cell(a,th,2,logoFormula(lr),true);
         cell(a,ta,1,logoFormula(lr),true);
         ['Avg','S1','S2','S3','S4+','Win','Loss','Online','Lan','CR'].forEach(function(x,j){cell(a,th,j+3,x,false);});
-        for(var c=13;c<=85;c++){
+        for(var c=13;c<=a.cols;c++){
           if(priorPeriods.indexOf(v(a,tr.header-1,c))>=0){
             cell(a,tl,c,v(a,tr.header-1,c),false);
             if(f(a,tr.header,c))cell(a,th,c,f(a,tr.header,c),true);
@@ -296,7 +296,7 @@ function newAmInstallStructure_(ss,apply,report,route,guard) {
   if(!score)throw Error('Missing target scoring tab');
   var lay=statsLayout_(score);
   var points=Array.from({length:STATS_BLOCKS_MAX},function(_,i){return statsPts_(i,lay);}).concat(statsGfPts_(lay));
-  var grids={score:newAmStructureGrid_(score,420,160),avg:newAmStructureGrid_(ss.getSheetByName('average2.0'),220,85),
+  var grids={score:newAmStructureGrid_(score,420,160),avg:newAmStructureGrid_(ss.getSheetByName('average2.0'),500,200),
     list:newAmStructureGrid_(ss.getSheetByName('List2.0'),165,24),mapping:newAmStructureGrid_(ss.getSheetByName('Matchup Center'),199,11),
     logos:newAmStructureGrid_(ss.getSheetByName('Season Setup'),60,4),blocks:lay.teams,points:points,
     period:period.id,placeholders:route.placeholders,installedTeams:installed,priorPeriods:periods.filter(function(p){return p.start<period.start&&newAmPeriodDone_(p);}).map(function(p){return p.id;})};
@@ -313,7 +313,7 @@ function newAmInstallStructure_(ss,apply,report,route,guard) {
     var av=ss.getSheetByName('average2.0'),list=ss.getSheetByName('List2.0');
     function same(x,y){return typeof x==='number'&&typeof y==='number'?Math.abs(x-y)<1e-8:String(x==null?'':x)===String(y==null?'':y);}
     plan.historyChecks.forEach(function(h){
-      var range=av.getRange(h.row,3,1,83),values=range.getValues()[0],forms=range.getFormulas()[0];
+      var range=av.getRange(h.row,3,1,av.getMaxColumns()-2),values=range.getValues()[0],forms=range.getFormulas()[0];
       var helper=list.getRange(h.helper,13,1,7).getValues()[0];
       if(h.helperValues.some(function(x,i){return !same(x,helper[i]);})||h.values.some(function(x,i){return !same(x,values[i]);})||h.series.some(function(x){return !same(x.value,values[x.col-3])||x.formula!==forms[x.col-3];}))
         failures.push({player:h.player,error:'Historical average/series formula or score parity mismatch'});

@@ -1,7 +1,7 @@
 /**
  * average2.0 series columns (commissioner decision 2026-12-11: scripts, not ChatGPT, keep the workbook current).
  *
- * average2.0 has one column per finished series (M:CG). Row 1 holds the period tab's name, each team block's header
+ * average2.0 has one column per finished series (M:GR). Row 1 holds the period tab's name, each team block's header
  * row (column C = "Avg") holds the opponent logo, and each player row holds a formula that reads that series'
  * points from the period's scoring tab. The older scorer added these columns by hand; this adds them.
  *
@@ -16,11 +16,39 @@
  * for any period tab, not only min1.1.
  */
 
-var AVG_TAB = 'average2.0', AVG_FIRST_COL = 13, AVG_LAST_COL = 85;   // M … CG
+var AVG_TAB = 'average2.0', AVG_FIRST_COL = 13, AVG_LAST_COL = 200;   // M … GR (widened Dec 24, 2026)
 var AVG_WIN_COL = 8, AVG_LOSS_COL = 9;   // H = Win, I = Loss
 
 function refreshAverage() { var r = averageFill_(false, runStats_(true)); logAverage_(r); return r.writes.length; }
 function previewAverage() { var r = averageFill_(true, runStats_(true)); logAverage_(r); return r.writes.length; }
+
+// Stage averages S1–S4 (columns D:G). A label may read "1.1" or, if Sheets made it a number, "1.10": both match.
+var AVG_STAGES = ['^(min1[.]|1[.]|Major 1)', '^(Minor 2|Qualifier|Major 2)', '^(Minor 3|3[.]|Major 3)', '^(4[.]|Major 4)'];
+
+function stageAverageFormula_(row, label, stage) {
+  var pts = '$M' + row + ':$GR' + row, tags = '$M$' + label + ':$GR$' + label;
+  return '=IFERROR(AVERAGE(FILTER(' + pts + ',ISNUMBER(' + pts + '),REGEXMATCH(TO_TEXT(' + tags + '),"' + AVG_STAGES[stage] + '"))),"")';
+}
+
+// Run once by hand (Dec 24, 2026): swaps the old S1–S4 formulas, which missed most periods, for the ones above.
+// Touches only cells that still hold the exact old formula; running it again changes nothing.
+function previewStageAverages() { return stageAverages_(true); }
+function fixStageAverages() { return stageAverages_(false); }
+function stageAverages_(dryRun) {
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  var sh = ss.getSheetByName(AVG_TAB), forms = sh.getRange(1, 4, sh.getLastRow(), 4).getFormulas(), n = 0;
+  var old = /^=IFERROR\(AVERAGEIF\(\$?M\$(\d+):\$?CG\$\1,"(min1\.1|[234]\.\*)",\$?M(\d+):\$?CG\3\),""\)$/;
+  forms.forEach(function (cells, i) {
+    cells.forEach(function (f, c) {
+      var m = String(f).replace(/\s/g, '').match(old);
+      if (!m || Number(m[3]) !== i + 1 || m[2] !== ['min1.1', '2.*', '3.*', '4.*'][c]) return;
+      n++;
+      if (!dryRun) sh.getRange(i + 1, 4 + c).setFormula(stageAverageFormula_(i + 1, Number(m[1]), c));
+    });
+  });
+  Logger.log((dryRun ? 'Would replace ' : 'Replaced ') + n + ' stage average formulas in ' + AVG_TAB);
+  return n;
+}
 
 function logAverage_(r) {
   (r.colors || []).slice(0, 40).forEach(function (c) { Logger.log(a1_(c.row, c.col) + ' background → ' + c.name + '  (' + c.why + ')'); });
@@ -35,7 +63,7 @@ function averageFill_(dryRun, stats) {
   var av = ss.getSheetByName(AVG_TAB);
   if (!av) { out.issues.push('no ' + AVG_TAB + ' tab'); return out; }
   var periods = seasonPeriods_();
-  var nr = Math.max(av.getLastRow(), 130), rng = av.getRange(1, 1, nr, AVG_LAST_COL);
+  var nr = Math.max(av.getLastRow(), 130), lastAllowed = Math.min(AVG_LAST_COL, av.getMaxColumns()), rng = av.getRange(1, 1, nr, lastAllowed);
   var vals = rng.getValues(), forms = rng.getFormulas(), bgs = rng.getBackgrounds();
 
   // Team blocks: header row has "Avg" in column C; player names in column B until a blank.
@@ -63,7 +91,7 @@ function averageFill_(dryRun, stats) {
   // Columns already named for each period tab: any block's label row (row above its Avg row) with the period's name.
   var colsFor = {}, lastCol = AVG_FIRST_COL - 1, colSeen = {};
   blocks.forEach(function (blk) {
-    for (var c = AVG_FIRST_COL; c <= AVG_LAST_COL; c++) {
+    for (var c = AVG_FIRST_COL; c <= lastAllowed; c++) {
       var h = String(vals[blk.header - 2][c - 1] || '').trim();
       if (!h) continue;
       if (!colSeen[h + '|' + c]) { colSeen[h + '|' + c] = 1; (colsFor[h] = colsFor[h] || []).push(c); }
@@ -109,7 +137,7 @@ function averageFill_(dryRun, stats) {
     var cols = (colsFor[p.id] || []).slice();
     while (cols.length < needed) {
       var next = lastCol + 1;
-      if (next > AVG_LAST_COL) { out.issues.push(p.id + ': average2.0 has no free column for series ' + (cols.length + 1)); break; }
+      if (next > lastAllowed) { out.issues.push(p.id + ': average2.0 has no free column for series ' + (cols.length + 1)); break; }
       cols.push(next); lastCol = next;
     }
     colsFor[p.id] = cols;
@@ -225,7 +253,8 @@ function averageFill_(dryRun, stats) {
 
   if (!dryRun) out.writes.forEach(function (w) {
     var cell = av.getRange(w.row, w.col);
-    if (w.formula) cell.setFormula(w.val); else cell.setValue(w.val);
+    // Period names stay text: Sheets would turn '1.1' into the number 1.10, which no longer matches Season Setup.
+    if (w.formula) cell.setFormula(w.val); else cell.setNumberFormat('@').setValue(w.val);
   });
   if (!dryRun) out.colors.forEach(function (c) { av.getRange(c.row, c.col).setBackground(c.hex); });
   if (!dryRun) SpreadsheetApp.flush();

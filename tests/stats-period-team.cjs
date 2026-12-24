@@ -57,17 +57,17 @@ assert.match(rowhtml,/data-skind="am" aria-pressed="true">AM<\/button>/);
 assert.match(rowhtml,/data-player="Charlie"/);
 assert.doesNotMatch(rowhtml,/data-player="Alpha"/);
 const css=fs.readFileSync("css/site.css","utf8");
-assert.doesNotMatch(css,/body\[data-view="home"\] #cta/);
-assert.match(css,/body\[data-view="home"\] #side\{display:none\}/);
+assert.doesNotMatch(css,/body\[data-view="event"\] #cta/);
+assert.match(css,/body\[data-view="event"\] #side\{display:none\}/);
 assert.match(html,/id="cta" class="waiver"/);
 assert.match(app,/\["Browse Free Agents", "#moves"\]/);
-assert.ok(html.indexOf('data-grp="team"')<html.indexOf('data-grp="home"'));
-assert.match(html,/href="#event" data-grp="home"/);
+assert.ok(html.indexOf('data-grp="team"')<html.indexOf('data-grp="manage"'));
+assert.match(html,/href="#home" data-grp="manage"/);   // Home lives under My team
 assert.match(html,/id="league" href="#matchup"/);
 assert.equal(manifest.start_url,"./#matchup");
 // Verify route dispatch for new / legacy PWA launches and live/archived Event links.
 const routeCode=app.slice(app.indexOf('    const hash = location.hash.slice(1);',app.indexOf('  function route()')),app.indexOf('    if (TR.view) reconcileVotes',app.indexOf("  function route()")));
-for(const [hash,wantK,wantTab] of [["","matchup","team"],["#home","matchup","team"],["#matchup","matchup","team"],["#event","event","home"],["#event/kickoff","event/kickoff","home"],["#event-player/kickoff/Alpha","event-player/kickoff/Alpha","home"],["#stats","stats","stats"]]){
+for(const [hash,wantK,wantTab] of [["","matchup","team"],["#home","home","home"],["#myteam","home","home"],["#matchup","matchup","team"],["#event","event","event"],["#event/kickoff","event/kickoff","event"],["#event-player/kickoff/Alpha","event-player/kickoff/Alpha","event"],["#stats","stats","stats"]]){
   const output=vm.runInNewContext(routeCode+"\n[k,tab]",{location:{hash}});
   assert.equal(output[0],wantK); assert.equal(output[1],wantTab);
 }
