@@ -75,6 +75,7 @@ One standalone project, **FGBF public feed** (not under the workbook's Extension
 | `Standings` | Reorders teams to match the Rank column | Standings 2.0 A2:A9, Waiver |
 | `AverageFill` | Adds each series to season averages | average2.0 (empty cells); `fixStageAverages()` ran December 24 |
 | `SnD` | Plants and defuses report | SnD Objectives |
+| `FastRead` | Batched Sheets API reads for the feed rebuild (about 8 s instead of 65 s); `Code.gs` falls back to reading cell by cell. `compareFeedReads` checks both give the same feed | Read only |
 | `Lineups` | POST router, PINs, sessions, lineup form | Private Lineup files, Lineup Submissions |
 | `Trades` | Offers, vetoes, processing, analyzer | Trade Proposals, rosters, Transactions |
 | `Moves` | Claims, free agency, claim run. Design: [`MOVES.md`](feed/MOVES.md) | Waiver Claims, Rosters 2.0, Private Lineup files, Lineup Submissions, Transactions, waiver order |
