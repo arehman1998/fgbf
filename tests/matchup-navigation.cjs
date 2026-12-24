@@ -41,7 +41,7 @@ const context={
   eventArchives:new Map([["min1.1",{data:{}}]]), loadEventArchive:()=>{},
   myTeam:()=>"ar", team:id=>D.teams.find(t=>t.id===id),
   range:(a,b)=>a+"–"+b, md:s=>s, etTime:s=>s, h2hView:()=>"",seasonView:()=>"",
-  flagTag:()=>"", startSit:()=>"",lineupWarn:()=>"",
+  flagTag:()=>"", startSit:()=>"",lineupWarn:()=>"", dayStrip:()=>"",
   starBtn:()=>"",formGraph:(s,label)=>"<div>"+label+":"+s.series?.map(x=>x.score).join(",")+"</div>",
   AVG_NOTE:"",ROUND_NOTE:"",breakdownView:bd=>"Where the points came from · "+bd.modes[0].mode,
   dashboardWeek:()=> "Weekly analytics", dashboardSeason:()=> "Season performance", eventSeriesMaps:()=> "Series and map stats", Date:class extends Date{constructor(...args){super(...(args.length?args:["2026-12-16T19:00:00Z"]))}}
@@ -141,3 +141,9 @@ assert.match(event,/mp-arrow disabled/);
 assert.doesNotMatch(event,/999\.00|data-event-name=/);
 assert.match(event,/Player scores appear after the first stats are posted/);
 console.log("PASS shared Event header period selector, chronological arrows, selected dates, boundary controls, historical scores and future placeholders");
+
+// Desktop strip: all four matchups, one marked current, no live number shown before play starts.
+const strip=context.teamView("matchup").match(/<nav class="d-strip[\s\S]*?<\/nav>/)[0];
+assert.equal(strip.match(/<a href=/g).length,4);
+assert.equal(strip.match(/aria-current="page"/g).length,1);
+assert.ok(!strip.includes("999"));
