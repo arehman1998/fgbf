@@ -1,7 +1,7 @@
 /* PC and browser layout (Abdul picked "A", 2026-12-24): left menu, all matchups on top, wide head-to-head, right rail.
    Everything here is behind min-width:1100px, so phones and tablets are unchanged. Loaded after redesign.css. */
 @media not all and (min-width:1100px){.d-only{display:none!important}}
-.d-hide{display:contents}
+.d-hide,.dc,.dcols{display:contents}
 
 @media (min-width:1100px){
 html body{padding:0 0 32px 232px;font-size:16px}
@@ -141,6 +141,34 @@ section[aria-labelledby=mu]>.mhead{grid-column:1/-1}
 .fx-stand .rk b{font-size:24px}
 .fx-stand .crest{width:40px;height:40px;font-size:13px}
 
+/* Signed-in screens (lineup, moves, trades, chat): the rail steps aside and the page splits into columns.
+   .dcols/.dc are wrappers in app.js that disappear on phones. */
+html body:is([data-view=lineup],[data-view=moves],[data-view=trades]) main.wrap{grid-template-columns:minmax(0,1fr)}
+body:is([data-view=lineup],[data-view=moves],[data-view=trades]) main.wrap>#side{display:none}
+#view .dcols,#view #lusave{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;align-items:start}
+#view .dc{display:block;min-width:0}
+/* A side with nothing in it gives its room to the other. */
+#view .dcols>.dc:empty{display:none}
+#view .dcols:has(>.dc:empty){grid-template-columns:minmax(0,760px)}
+#view #lusave>.dc{display:grid;gap:10px}
+#view .lineup .fine.top,#view section>.fine.top{max-width:90ch}
+#view .lineup .wvfacts{grid-template-columns:repeat(4,minmax(0,1fr))}
+#view .lineup .wvbtns{max-width:560px}
+#view #owner-login{width:100%;max-width:460px}
+
+/* Chat: conversations down the left, messages beside them, all in one window height */
+#view #chat{display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto auto;column-gap:14px;height:max(420px,calc(100dvh - 156px))}
+#chat-rooms{grid-row:1/-1;grid-column:1;flex-direction:column;overflow-y:auto;padding:0}
+#chat-rooms a{flex-direction:row;justify-content:flex-start;gap:10px;padding:8px 10px;font-size:15px}
+#chat-rooms a[aria-current=page]{box-shadow:inset 3px 0 0 var(--hot)}
+#chat-rooms .tbadge{position:static;margin-left:auto}
+#chat>:not(#chat-rooms){grid-column:2}
+#chat-msgs{grid-row:1;height:auto;min-height:0}
+#chat-error{grid-row:2}#chat-form{grid-row:3}#chat>.fine{grid-row:4;margin:4px 0 0}
+#chat .fine :is(a,.linkbtn){display:inline;min-height:0;padding:0}
+.chat-msg>div{max-width:min(70%,640px)}
+body[data-view=chat] footer{display:none}
+
 /* Team roster and free agents: two columns */
 body[data-view=home] #view{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;align-content:start}
 body[data-view=home] #view>:not(.fx-pc){grid-column:1/-1}
@@ -153,4 +181,6 @@ body[data-view=players] .fx-fa{display:grid;grid-template-columns:repeat(2,minma
   .d-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
   .d-grid{grid-template-columns:minmax(0,1fr)}
   html body:has(.d-grid) main.wrap>#side{display:none}
+  /* Two rosters side by side need the whole width here. */
+  body[data-view=trades] #view .dcols{grid-template-columns:minmax(0,1fr)}
 }
