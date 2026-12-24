@@ -17,7 +17,6 @@
  */
 
 var AUDIT_SINCE = new Date('2026-12-14T00:00:00-05:00');   // first handoff the script runs (Kickoff → Minor 1)
-var CDL_DIVISION = 3;                                        // Breaking Point division_id of CDL teams
 
 // Commissioner says "finish the week": run the stats fill, then the audit for real right now, without waiting for Monday 12:00 a.m. ET.
 function finishWeekNow() { var r = runStats_(false); logStats_(r); writeStatsReport_(r); var a = auditPeriods_(r, false, true); Logger.log(JSON.stringify(a, null, 1)); return a; }
@@ -73,9 +72,8 @@ function auditPeriod_(periods, w, stats, dryRun) {
     .forEach(function (s) { r.holds.push('stats: ' + s); });
 
   // Who played: every player tag in any map of the period.
-  var played = {}, cdl = {};
+  var played = {};
   states.forEach(function (st) {
-    [st.team1, st.team2].forEach(function (t) { if (t && t.division_id === CDL_DIVISION) cdl[String(t.name).toLowerCase()] = 1; });
     (st.games || []).forEach(function (g) { (g.player_stats || []).forEach(function (p) { if (!p.deleted_at) played[statsKey_(p.player_tag)] = 1; }); });
   });
 
@@ -102,9 +100,9 @@ function auditPeriod_(periods, w, stats, dryRun) {
       r.subs.push({ owner: owner, out: n, 'in': pick, score: (totals[statsKey_(pick)] || 0).toFixed(2), row: slot.row + 1 + i, col: slot.col, scoreCol: slot.scoreCol });
     });
     // Roster rule (2026-12-11): exactly one AM spot, never more than one AM.
-    var roster = rosters[owner.toLowerCase()] || [], ams = auditAms_(ss, roster, cdl);
-    if (ams.length > 1) r.warnings.push(owner + ' has ' + ams.length + ' AM players (max 1): ' + ams.join(', '));
-    if (Object.keys(cdl).length && roster.length && !ams.length) r.warnings.push(owner + ' has no AM player (the AM spot must be filled with an AM)');
+    var roster = rosters[owner.toLowerCase()] || [], ams = auditAms_(roster);
+    if (ams && ams.length > 1) r.warnings.push(owner + ' has ' + ams.length + ' AM players (max 1): ' + ams.join(', '));
+    if (ams && roster.length && !ams.length) r.warnings.push(owner + ' has no AM player (the AM spot must be filled with an AM)');
   });
   if (owners < 8) r.holds.push('only ' + owners + ' owners in the lineup area');
 
@@ -145,13 +143,11 @@ function auditTotals_(sh) {
   return out;
 }
 
-// AM players on a roster: their pro team (List2.0 B → J) is not a CDL team seen this period.
-function auditAms_(ss, roster, cdl) {
-  if (!Object.keys(cdl).length) return [];
-  var sh = ss.getSheetByName('List2.0'); if (!sh) return [];
-  var v = sh.getRange(2, 2, Math.min(sh.getMaxRows() - 1, 999), 9).getDisplayValues(), team = {};
-  v.forEach(function (x) { if (x[0]) team[statsKey_(x[0])] = String(x[8] || '').trim().toLowerCase(); });
-  return roster.filter(function (n) { var t = team[statsKey_(n)]; return t && !cdl[t]; });
+// AM players on a roster, by the Pro/AM column of List2.0 (amPlayers_, Trades.gs). Going by the teams seen this period instead
+// called every player of a CDL team without a match an AM (Minor 1 rehearsal, 2026-12-24). null = column unreadable, no warning.
+function auditAms_(roster) {
+  var am = amPlayers_(); if (!am) return null;
+  return roster.filter(function (n) { return am[key_(n)]; });
 }
 
 // Season Setup: this period Done, the next one Active. Lineup Center: point at the next tab, unlock the banner.

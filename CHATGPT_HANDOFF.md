@@ -291,6 +291,10 @@ The Season Playbook of December 9, 2026 is background only. Where it differs, th
 
 - **average2.0 room (widened December 24):** series columns M:GR (188 series); new AM blocks can use rows 129–500. Scripts read the same 200 columns and 500 rows. The old-season formulas that sat in BU:CF were cleared.
 - **AM setup is unproven with a real team.** Minor 1 (January 8) is its first live use. Watch Executions when BP lists the teams.
+- **AM teams without a full BP roster:** on December 24, BP listed no roster for three of the four Kickoff AM teams. Such a team is
+  skipped and retried, keeps its own scoring block, and doesn't hold back the others. If it never fills in, the commissioner reviews it.
+- **Game-week rehearsal:** `tools/rehearsal/Rehearsal.gs` runs lock, live scores, a held week and Final with fake matches on a **copy** of the
+  workbook, from the staging script project. Point `REH_COPY` at a new copy each time. Never run it in the live project.
 - **Old text for owners:** Lineup Center rows 4 and 6, and Free Agents & Waivers.
 - **New AM logos in List2.0:** the logo formula lists 16 fixed teams, so a new team shows its name.
 - **Name aliases** (Nemi, Teej, Scrap, Decieves, Owake) are repeated in `config.js`, `feedmap.js`, `Estimates`, `Roster`, `SnD`, `Trades` and some sheet formulas. Update them all.
