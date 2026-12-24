@@ -617,12 +617,12 @@
     const info = matchupPlayerInfo(g,p), {base,phase,score,st} = info;
     const active = g.id === D.period.id && !g.final && phase !== "up";
     const scoreHtml = active ? pscoreHtml(base) : pointValue(score);
+    const up = phase === "up", avg = Number.isFinite(st?.avg) ? pointValue(st.avg) : null;
     return `<button type="button" class="mp-card${bench ? " mp-bench" : ""}" data-player="${esc(base.player)}" data-match-period="${esc(g.id)}" data-match-owner="${esc(id)}" aria-label="${esc(base.player)} · ${esc(periodName(g.id))} stats">
-      <span class="mp-player-head">${portrait(base)}<span class="mp-player-meta"><strong class="nm ${roleCls(base.role)}">${esc(base.player)}</strong>${roleBadge(base,base.role || "—")}</span></span>
-      <span class="mp-player-numbers"><span class="mp-player-score"><small>${phase === "up" ? "Upcoming" : "Event pts"}</small><strong class="sc">${scoreHtml}</strong></span>
-      ${Number.isFinite(st?.avg) ? `<span class="mp-avg"><small>Season avg</small><b>${pointValue(st.avg)}</b></span>` : ""}</span>
-      ${active && base.flag ? flagTag(base.flag) : ""}
-      <span class="mp-player-series">${matchupOrbs(g,info)}</span>
+      <span class="mp-player-meta"><strong class="nm ${roleCls(base.role)}">${esc(base.player)}</strong>${roleBadge(base,base.role || "—")}</span>
+      <span class="mp-player-numbers"><strong class="sc">${up ? avg ?? "—" : scoreHtml}</strong><small>${up ? "season avg" : avg ? "avg " + avg : "event pts"}</small></span>
+      ${g.id === D.period.id && !g.final && base.flag ? flagTag(base.flag) : ""}
+      ${up ? "" : `<span class="mp-player-series">${matchupOrbs(g,info)}</span>`}
     </button>`;
   }
   function matchupPairs(g,left,right,a,b,part) {
@@ -655,8 +655,9 @@
     const controls = pairings.length ? `<div class="mp-carousel-nav">${matchupArrow(prior,"Previous matchup","‹")}
       <div class="mp-dots" aria-label="League matchups">${pairings.map((r,i) => `<a href="#${esc(pairLink(i))}" aria-label="${esc(team(r.owner).name || team(r.owner).owner)} versus ${esc(team(r.opp).name || team(r.opp).owner)}" ${i===index?'aria-current="page"':""}><span class="mp-dot-crests">${crest(team(r.owner))}${crest(team(r.opp))}</span></a>`).join("")}</div>
       ${matchupArrow(after,"Next matchup","›")}</div>` : "";
-    const heading = `<div class="mp-heading"><h2>Matchup</h2><a class="mp-secondary" href="#${esc(g.id === D.period.id ? "scores" : "scores/"+encodeURIComponent(g.id))}">All scores ›</a></div>${periodNav}`;
-    if (!row) return `<section class="mp-shell">${heading}<p class="empty">No matchup posted for ${team(focus) ? tname(team(focus)) : "this team"} in this period.</p>${controls}</section>`;
+    const heading = `<h2 class="sr">Matchup</h2>${periodNav}`;
+    const allScores = `<a class="mp-secondary" href="#${esc(g.id === D.period.id ? "scores" : "scores/"+encodeURIComponent(g.id))}">All scores ›</a>`;
+    if (!row) return `<section class="mp-shell">${heading}<p class="empty">No matchup posted for ${team(focus) ? tname(team(focus)) : "this team"} in this period.</p>${controls}<div class="mp-owner-action">${allScores}</div></section>`;
     const a = team(row.owner), b = team(row.opp), other = g.rows.find(r => r.owner === b.id && r.opp === a.id);
     const left = matchupLineup(g,a.id), right = matchupLineup(g,b.id);
     const est = g.id === D.period.id && !g.final ? estMatch(a.id) : null;
@@ -675,25 +676,27 @@
     const rResult = other?.result || (row.result === "W" ? "L" : row.result === "L" ? "W" : row.result);
     const forecast = est && estOther ? `<div class="mp-winbar" role="img" aria-label="${tname(a)} ${pct0(est.win)} percent estimated win chance"><span style="width:${pct0(est.win)}%"></span></div>` : "";
     const archive = eventArchives.get(g.id);
+    const current = g.id === D.period.id && !g.final;
+    const mayEdit = current && a.id === myTeam() && !(D.period.locked && !(Date.parse(curLockAt()) > Date.now()));
+    const cta = mayEdit ? `<a class="mp-cta" href="#lineup">Set my lineup${Date.parse(D.period.lockAt) > Date.now() ? `<small>locks ${etFull(D.period.lockAt)}</small>` : ""}</a>`
+      : g.id !== D.period.id ? `<a class="mp-cta" href="#matchup">Go to ${esc(periodName(D.period.id))}</a>` : "";
     return `<section class="mp-shell">${heading}
       <div class="mp-scoreboard" data-match-swipe data-prev="${esc(prior || "")}" data-next="${esc(after || "")}">
-        <div class="mp-score-top">${phaseBadge(g.final ? "final" : "provisional",phase)}<span>${index+1} / ${pairings.length} matchups</span></div>
-        <div class="mp-sides">${half(a,row.points,row.result,est,left)}<span class="mp-vs">VS</span>${half(b,other?.points ?? row.against,rResult,estOther,right)}</div>${forecast}
+        <div class="mp-sides">${half(a,row.points,row.result,est,left)}<span class="mp-mid">${phaseBadge(g.final ? "final" : "provisional",phase)}${est ? "<small>Estimate</small>" : ""}</span>${half(b,other?.points ?? row.against,rResult,estOther,right)}</div>${forecast}
         ${controls}
       </div>
-      <div class="mp-owner-action">${a.id === myTeam() && g.id === D.period.id && !g.final && !(D.period.locked && !(Date.parse(curLockAt()) > Date.now())) ? '<a href="#lineup">Change lineup</a>' : ""}${myTeam() && focus !== myTeam() ? `<a href="#${esc(matchupRoute(g,myTeam()))}">My matchup</a>` : !myTeam() ? '<a href="#myteam">Choose my team</a>' : ""}</div>
-      <div class="mp-lineups"><div class="mhead"><h2>Starters</h2>${phase === "up" ? '<span class="sub">No scores yet</span>' : ""}</div>
+      <div class="mp-lineups"><h2 class="sr">Starters</h2>
         ${left?.preview || right?.preview ? '<p class="mp-preview">Current roster preview · future starters are not locked.</p>' : ""}
-        <div class="mp-roster-labels"><span>${crest(a)}${tname(a)}</span><span>${crest(b)}${tname(b)}</span></div>
         ${matchupPairs(g,left,right,a.id,b.id,"starters")}
         <h3>Bench <span class="sub">Not counted in team total</span></h3>
         ${matchupPairs(g,left,right,a.id,b.id,"bench")}
-        <p class="mp-legend"><span><i class="mp-ring w"></i> Win</span><span><i class="mp-ring l"></i> Loss</span><span><i class="mp-ring up"></i> Upcoming</span><span><i class="mp-ring neutral"></i> Unverified</span></p>
+        ${cta}
+        <div class="mp-owner-action">${myTeam() && focus !== myTeam() ? `<a href="#${esc(matchupRoute(g,myTeam()))}">My matchup</a>` : !myTeam() ? '<a href="#myteam">Choose my team</a>' : ""}${allScores}${C.discordUrl ? `<a href="${esc(C.discordUrl)}" target="_blank" rel="noopener">Discord</a>` : ""}</div>
+        ${phase === "up" ? "" : '<p class="mp-legend"><span><i class="mp-ring w"></i> Win</span><span><i class="mp-ring l"></i> Loss</span><span><i class="mp-ring up"></i> Upcoming</span><span><i class="mp-ring neutral"></i> Unverified</span></p>'}
         ${g.final && g.id !== D.period.id && !archive?.data ? `<p class="fine">${archive?.failed ? "Archived map stats are currently unavailable." : "Loading archived map stats…"}</p>` : ""}
         ${left?.draftBench || right?.draftBench ? '<p class="fine">Chin’s sixth pick was KB per the draft. Kickoff bench spot unconfirmed.</p>' : ""}
-        <p class="fine">Tap a player for the selected period’s stats. Team records and season averages reflect the latest feed.</p>
         <details class="info"><summary>How scoring works</summary>
-          ${ROUND_NOTE}${AVG_NOTE}</details>
+          <p>Tap a player for the selected period’s stats.</p>${ROUND_NOTE}${AVG_NOTE}</details>
       </div>
       <details class="mp-extra"><summary>Head-to-head &amp; season schedule</summary>${h2hView(a,b)}${seasonView(a)}</details>
       ${g.id === D.period.id && left && !g.final && (a.id === myTeam() || !myTeam()) ? `<details class="mp-extra"><summary>Lineup analysis</summary>${lineupWarn(left.starters.map(p=>p.player),(left.bench || []).map(p=>p.player),"team")}${startSit([...left.starters,...(left.bench || [])].map(p=>p.player),left.starters.map(p=>p.player),"Start/sit helper")}</details>` : ""}
@@ -703,7 +706,7 @@
   // Swipe the score header; preserve normal vertical page scrolling and keyboard/button access.
   let matchupTouch = null;
   document.addEventListener("touchstart", e => {
-    const el = e.target.closest("[data-match-swipe]");
+    const hit = e.target.closest("[data-match-swipe], .mp-dots"), el = hit && !hit.classList?.contains("mp-dots") ? hit : null;   // the picture row scrolls on its own
     matchupTouch = el && e.touches.length === 1 ? {el,x:e.touches[0].clientX,y:e.touches[0].clientY} : null;
   }, {passive:true});
   document.addEventListener("touchcancel", () => {matchupTouch = null;}, {passive:true});
@@ -3204,9 +3207,9 @@
   const rdot = on => on ? `<span class="rdot" aria-label="new"></span>` : "";
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
   // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
-  const GROUPS = { home: "home", event: "players", myteam: "home", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", draft: "league", hof: "league", scoring: "league", lineup: "manage", trades: "manage", moves: "manage" };
+  const GROUPS = { home: "manage", event: "players", myteam: "manage", alerts: "manage", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", draft: "league", hof: "league", scoring: "league", lineup: "manage", trades: "manage", moves: "manage" };
   const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["event", "Event"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["power", "Power rankings"], ["odds", "Playoff odds"], ["allplay", "All-play"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["history", "History"], ["draft", "Draft board"], ["scoring", "Scoring"]],
-                 manage: [["lineup", "Lineup"], ["moves", "Add or drop"], ["trades", "Trades"]] };
+                 manage: [["home", "Overview"], ["lineup", "Lineup"], ["moves", "Add or drop"], ["trades", "Trades"]] };
   const lastSub = {};
   // Labels are escaped team names or fixed navigation strings.
   function routeMenu(label, items, selected) {
@@ -3217,7 +3220,7 @@
     if (e.target.matches("select[data-route]")) location.hash = e.target.value;
   });
   function navRender(tab, k) {
-    const grp = GROUPS[tab]; if (SUBS[grp] && tab !== "myteam") lastSub[grp] = tab;
+    const grp = GROUPS[tab]; if (SUBS[grp]?.some(([id]) => id === tab)) lastSub[grp] = tab;
     const cur = tab;
     const keys = dotKeys(); if (tab === "moves") markSeen(keys.moves); if (tab === "lineup") markSeen(keys.lineup);
     const dots = { moves: dotOn("moves", keys), lineup: dotOn("lineup", keys) };
@@ -3228,8 +3231,8 @@
       else if (SUBS[g]) a.href = "#" + (lastSub[g] || SUBS[g][0][0]);
       const n = g === "manage" ? tradeCount() : 0, b = a.querySelector(".tbadge, .rdot");
       if (b) b.remove();
-      if (n) { a.insertAdjacentHTML("beforeend", badge(n)); a.setAttribute("aria-label", `Manage, ${n} trade offer${n > 1 ? "s" : ""} waiting`); }
-      else if (g === "manage" && (dots.moves || dots.lineup)) { a.insertAdjacentHTML("beforeend", rdot(true)); a.setAttribute("aria-label", "Manage, something new"); }
+      if (n) { a.insertAdjacentHTML("beforeend", badge(n)); a.setAttribute("aria-label", `My team, ${n} trade offer${n > 1 ? "s" : ""} waiting`); }
+      else if (g === "manage" && (dots.moves || dots.lineup)) { a.insertAdjacentHTML("beforeend", rdot(true)); a.setAttribute("aria-label", "My team, something new"); }
       else a.removeAttribute("aria-label");
     });
     $("#subtabs").innerHTML = grp === "league" ? routeMenu("League", SUBS.league, cur) : SUBS[grp] ? `<nav class="subtabs" aria-label="${esc(grp)} sections">${SUBS[grp].map(([id, label]) => `<a href="#${id}"${id === cur ? ' aria-current="page"' : ""}>${label}${id === "trades" ? badge(tradeCount()) : id === "moves" ? rdot(dots.moves) : id === "lineup" ? rdot(dots.lineup) : ""}</a>`).join("")}</nav>` : "";
@@ -3262,6 +3265,8 @@
     sideView();
     bellRender();
     $("#view").innerHTML = tab === "event" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "draft" ? draftView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    const chip = document.querySelector("#view .mp-dots a[aria-current]");
+    if (chip) chip.parentElement.scrollLeft = chip.offsetLeft - (chip.parentElement.clientWidth - chip.offsetWidth) / 2;
     const pushSettings = document.querySelector("#push-settings");
     if (pushSettings && window.FGBFPush) window.FGBFPush.mount(pushSettings, () => owner, C.lineupUrl);
     const pinInput = document.querySelector("#owner-login input[name=pin]");

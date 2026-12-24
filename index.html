@@ -19,7 +19,7 @@
 <script defer src="js/adapter.js?v=202612172145"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=202612241330">
+<link rel="stylesheet" href="css/site.css?v=202612241015">
 <link rel="stylesheet" href="css/signin.css?v=202612162025">
 <style>
 #view .league-review{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#261e16;color:#fff3dc;border:1px solid #ffb655;border-left:5px solid #ffb655;border-radius:12px;padding:14px 16px;margin:0 0 14px;font:500 14px/1.45 system-ui;text-decoration:none;overflow-wrap:anywhere}
@@ -34,17 +34,16 @@
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <div class="brand"><h1><a id="league" href="#matchup" aria-label="FGBF 2027 home">FGBF 2027</a></h1><a id="wvlink" class="wvchip" data-waiver href="#moves" hidden>Waivers</a><a id="bell" class="bellbtn" href="#alerts" aria-label="Alerts"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2 2 0 0 0 4 0"/></svg></a><a id="discord" class="dcbtn" href="#" target="_blank" rel="noopener" hidden aria-label="League Discord (opens Discord)"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.8 15.8 0 0 0-5.8 0l-.5-1a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7zM8.7 14.7c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1zm6.6 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1z"/></svg><span>Discord</span></a><a id="owner-account-link" href="#signin">Sign in</a></div>
+  <div class="brand"><h1><a id="league" href="#matchup" aria-label="FGBF 2027 home">FGBF 2027</a></h1><a id="wvlink" class="wvchip" data-waiver href="#moves" hidden><span class="wv-short">Waivers</span><span class="wv-long">Waiver Claims<br>&amp; Pickups</span></a><a id="bell" class="bellbtn" href="#alerts" aria-label="Alerts"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2 2 0 0 0 4 0"/></svg></a><a id="discord" class="dcbtn" href="#" target="_blank" rel="noopener" hidden aria-label="League Discord (opens Discord)"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.8 15.8 0 0 0-5.8 0l-.5-1a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7zM8.7 14.7c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1zm6.6 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1z"/></svg><span>Discord</span></a><a id="owner-account-link" href="#signin">Sign in</a></div>
   <div class="periodbar"><span id="period"></span><span id="pstatus"></span><span id="updated" role="button" tabindex="0" title="Tap to refresh">Loading…</span></div>
   <div id="lock" class="lockbar" aria-live="off" hidden></div>
   <div class="topbtns"><a id="cta" class="waiver" href="#moves">Waiver Claims &amp; Pickups</a></div>
 </div></header>
 <nav class="bnav" aria-label="Sections">
   <a href="#matchup" data-grp="team"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="7" height="14" rx="2"/><rect x="14" y="5" width="7" height="14" rx="2"/></svg><span>Matchup</span></a>
-  <a href="#home" data-grp="home"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
   <a href="#rosters" data-grp="players"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14.3c2 .8 3.5 2.6 3.5 5.7"/></svg><span>Players</span></a>
   <a href="#league" data-grp="league"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM5 4h3v3a3 3 0 0 1-3-3zM19 4h-3v3a3 3 0 0 0 3-3zM12 13v4M8 20h8"/></svg><span>League</span></a>
-  <a href="#lineup" data-grp="manage"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13m0 0l-3-3m3 3l-3 3M20 16H7m0 0l3-3m-3 3l3 3"/></svg><span>Manage</span></a>
+  <a href="#home" data-grp="manage"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13m0 0l-3-3m3 3l-3 3M20 16H7m0 0l3-3m-3 3l3 3"/></svg><span>My team</span></a>
 </nav>
 <main class="wrap">
   <div id="subtabs"></div>
@@ -72,7 +71,7 @@
 <script defer src="js/cdl-events.js?v=202612161334"></script>
 <script defer src="js/push.js?v=202612162015"></script>
 <script defer src="js/player-dashboard.js?v=202612170055"></script>
-<script defer src="js/app.js?v=202612241330"></script>
+<script defer src="js/app.js?v=202612241015"></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>

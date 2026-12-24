@@ -129,8 +129,8 @@ keeps a recent copy or shows "Scores temporarily unavailable" with the last-upda
 **Next period and lock.** These come from Season Setup dates and BP match times. The active period is "next" until its
 first match; then the following one is. With no BP match posted, the site shows the date and "time TBA".
 
-**Pages.** Matchup (launch page), Home, Players (rosters, stats, event, compare, schedule), League (standings, power,
-odds, recap, all-play, hall of fame, history, scoring) and Manage (lineup, trades, moves).
+**Pages.** Bottom tabs: Matchup (launch page), Players (rosters, stats, event, compare, schedule), League (standings, power,
+odds, recap, all-play, hall of fame, history, scoring) and My team (home overview, lineup, add or drop, trades).
 
 **Sign-in.** Visitors browse freely. A PIN is needed only to make changes. "Remember this device" lasts 14 days, otherwise
 30 minutes. The browser keeps a session token, never the PIN.
