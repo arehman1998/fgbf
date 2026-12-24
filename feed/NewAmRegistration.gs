@@ -168,6 +168,10 @@ function newAmDiscoveryPoll_(io) {
     if(!manual||manual.period!==target.id||String(manual.eventId)!==String(target.ev))throw sourceError;
     report=io.manual();
   }
+  // A team Breaking Point lists without a full roster is skipped by the automatic pass; a commissioner-reviewed list that
+  // covers more teams takes over.
+  if(manual&&manual.period===target.id&&String(manual.eventId)===String(target.ev)&&Array.isArray(manual.teams)&&manual.teams.length>(report.teams||[]).length)
+    report=io.manual();
   // Incremental: one to four confirmed teams, each with four verified identities.
   if(!report.teams||!report.teams.length||report.teams.length>4||!report.roster||report.roster.length!==report.teams.length*4||report.period!==target.id)
     throw Error('No verified team roster');

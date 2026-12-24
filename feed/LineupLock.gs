@@ -48,10 +48,13 @@ function lineupLockPeriod_(periods, pid, dryRun) {
   var ids = []; periods.forEach(function (p) { if (ids.indexOf(p.id) < 0) ids.push(p.id); });
   var prevId = ids[ids.indexOf(pid) - 1], prev = prevId && ss.getSheetByName(prevId);
 
-  var area = sh.getRange(1, 1, 12, 26).getDisplayValues();
+  var areaRange = sh.getRange(1, 1, 12, 26), area = areaRange.getDisplayValues(), areaForms = areaRange.getFormulas();
   var prevArea = prev ? prev.getRange(1, 1, 12, 26).getDisplayValues() : null;
   var summary = lineupSummary_(sh), rosters = lineupRosters_(ss), subs = lineupSubmissions_(ss);
 
+  // Read everything first and write at the end. A read after a write makes Sheets recalculate the whole workbook, and doing
+  // that per owner took almost 3 minutes of the 6 a run may use (Minor 1 rehearsal, 2026-12-24).
+  var writes = [];
   LINEUP_SLOTS.forEach(function (slot) {
     var owner = String(area[slot.row - 1][slot.col - 1] || '').trim();
     if (!owner) return;
@@ -79,8 +82,7 @@ function lineupLockPeriod_(periods, pid, dryRun) {
       if (!total) out.issues.push(owner + ': ' + n + ' has no row in ' + pid + "'s player list, score cell not linked");
       if (cur !== n) o.changed.push((cur || '—') + ' → ' + n);
       if (dryRun) return;
-      sh.getRange(r, slot.col).setValue(n);
-      if (total) sh.getRange(r, slot.scoreCol).setFormula('=' + total);
+      writes.push({ row: r, col: slot.col, name: n, scoreCol: slot.scoreCol, total: total });
       out.writes++;
     });
     out.owners.push(o);
@@ -89,12 +91,18 @@ function lineupLockPeriod_(periods, pid, dryRun) {
   if (!dryRun && out.ok) {
     // The week is now in play: Standings 2.0 shows it as Provisional (its points formula waits for this), and the
     // Lineup Center banner says locked (Lineups.gs also reads that banner).
-    var st2 = ss.getSheetByName('Standings 2.0'), tabs = st2.getRange(2, 14, 199, 1).getDisplayValues();
-    for (var i = 0; i < tabs.length; i++) if (String(tabs[i][0]).trim() === pid) {
-      if (!String(st2.getRange(i + 2, 19).getDisplayValue()).trim()) st2.getRange(i + 2, 19).setValue('Provisional');
+    var st2 = ss.getSheetByName('Standings 2.0'), weeks = st2.getRange(2, 14, 199, 6).getDisplayValues(), weekRow = 0;
+    for (var i = 0; i < weeks.length; i++) if (String(weeks[i][0]).trim() === pid) {
+      if (!String(weeks[i][5]).trim()) weekRow = i + 2;
       break;
     }
     var lc = ss.getSheetByName('Lineup Center');
+    writes.forEach(function (w) {
+      // Cells that already hold the right name or link are left alone: every write here costs about a second.
+      if (area[w.row - 1][w.col - 1] !== w.name || areaForms[w.row - 1][w.col - 1]) sh.getRange(w.row, w.col).setValue(w.name);
+      if (w.total && areaForms[w.row - 1][w.scoreCol - 1].replace(/\$/g, '') !== '=' + w.total) sh.getRange(w.row, w.scoreCol).setFormula('=' + w.total);
+    });
+    if (weekRow) st2.getRange(weekRow, 19).setValue('Provisional');
     if (lc) lc.getRange('A5').setValue('🔒 LOCKED · ' + out.name + ' is underway');
   }
   if (!dryRun) SpreadsheetApp.flush();

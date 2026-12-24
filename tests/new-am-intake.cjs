@@ -92,6 +92,11 @@ console.log('PASS scheduler opt-in, pre-event structural install, registration, 
  clock+=10*60000;rosterReads=0;result=auto();
  assert.equal(result.roster.length,16);assert.equal(result.candidates.length,15);assert.equal(result.fieldComplete,true);
  assert.equal(result.candidates.some(p=>p.player==='Purj'),false);assert.equal(rosterReads,4);
+ // One team page without a full roster is skipped, the others still go through; all four incomplete still fails.
+ {const gap=n=>({...adapters,html:u=>/teams\/(\d+)$/.test(u)&&Number(u.split('/').pop())-13<n?'<h1>'+ams[Number(u.split('/').pop())-13]+'</h1><p>Last 5 Matches</p>':adapters.html(u)});
+  const part=c.newAmAutomaticQualification_([],target,route,gap(1));
+  assert.deepEqual(Array.from(part.teams,t=>t.team),ams.slice(1));assert.equal(part.roster.length,12);assert.equal(part.fieldComplete,false);assert.deepEqual(Array.from(part.reserved),[ams[0]]);
+  assert.throws(()=>c.newAmAutomaticQualification_([],target,route,gap(4)),/exactly four stable player links/);}
  // Optional official-HTML route still fails closed on a wrong bracket.
  assert.throws(()=>c.newAmAutomaticQualification_([],target,{...route,evidence:'cdl-html'},{...adapters,html:u=>u===route.cdlUrl?'<h2>OTHER</h2>':adapters.html(u)}),/target bracket/);
  // Scheduler with real source adapters, simulated per-team native writer.

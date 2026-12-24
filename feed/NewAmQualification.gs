@@ -330,6 +330,16 @@ function newAmAutomaticQualification_(periods,target,route,adapters) {
     confirmed=bracket.am.filter(function(t){return now-seen[t.id+':'+newAmTeamKey_(t.name)]>=AM_BP_STABLE_MS;});
     if(!confirmed.length)throw Error('Awaiting stable BP AM berth (second poll)');
   }
-  var teams=confirmed.map(function(t){return newAmBpActiveRoster_(io.html('https://breakingpoint.gg/teams/'+t.id),t);});
-  return newAmQualificationReport_(periods,target,{period:target.id,eventId:target.ev,qualificationUrl:route.evidence==='cdl-html'?route.cdlUrl:'https://breakingpoint.gg/events/'+target.ev,teams:teams},scheduled,bracket.pro,true,io.history(periods,target));
+  // One team whose BP page has no complete roster yet (seen on Gentle Green and Gentle Pink, Dec 24) must not hold back
+  // the others. It is skipped and tried again on the next poll; a roster is never guessed.
+  var teams=[],waiting=[];
+  confirmed.forEach(function(t){
+    try{teams.push(newAmBpActiveRoster_(io.html('https://breakingpoint.gg/teams/'+t.id),t));}
+    catch(e){waiting.push(e.message);console.log('New AM team waiting: '+e.message);}
+  });
+  if(!teams.length)throw Error(waiting.join(' | '));
+  var report=newAmQualificationReport_(periods,target,{period:target.id,eventId:target.ev,qualificationUrl:route.evidence==='cdl-html'?route.cdlUrl:'https://breakingpoint.gg/events/'+target.ev,teams:teams},scheduled,bracket.pro,true,io.history(periods,target));
+  // Teams in the bracket that aren't ready yet keep their own block if they already have one (NewAmStructure.gs).
+  report.reserved=bracket.am.filter(function(t){return !teams.some(function(x){return x.bpTeamId===t.id;});}).map(function(t){return t.name;});
+  return report;
 }

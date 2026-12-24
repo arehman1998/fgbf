@@ -88,6 +88,11 @@ console.log('PASS later-event multi-period transfer planning preserves both play
  const pink=c.newAmStructurePlan_(g,[{...structuredClone(teams[2]),team:'Gentle Pink'}]);
  assert.deepEqual(Array.from(pink.placeholders),['Gentle Pink']);
  assert.equal(pink.requests.filter(x=>x.updateCells&&x.updateCells.start.sheetId===5).length,0); // existing logo row reused
+ // Huntsmen qualified but isn't ready: nobody else gets its block, and it can still take it itself.
+ g.reserved=['Huntsmen'];
+ assert.deepEqual(Array.from(c.newAmStructurePlan_(g,[teams[1]]).placeholders),['OMiT Brooklyn']);
+ assert.deepEqual(Array.from(c.newAmStructurePlan_(g,[{...structuredClone(teams[1]),team:'Huntsmen'}]).placeholders),['Huntsmen']);
+ g.reserved=[];
  g.installedTeams=['Huntsmen'];
  assert.deepEqual(Array.from(c.newAmStructurePlan_(g,[teams[1]]).placeholders),['OMiT Brooklyn']);
  // Purj is still listed in the Huntsmen placeholder: his new team must take that block, or wait.
