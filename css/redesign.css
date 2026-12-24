@@ -139,6 +139,10 @@ section.fx-stand{padding:0;margin:0;overflow:hidden}
 #view .mp-card:nth-child(even) .mp-player-meta{grid-column:2}
 #view .mp-card:nth-child(even) .mp-player-numbers{grid-column:1}
 #view .mp-card.mp-empty{grid-template-columns:1fr}
+/* Slimmer cards: tighter gaps so the logo and role tag share one line on a phone. */
+@media(max-width:1099px){html body #view .mp-card{column-gap:5px;row-gap:3px;padding:6px 7px}
+#view .mp-card .playerRole{gap:3px}#view .mp-card .playerRole>.tag{padding:0 3px}}
+#view .mp-note{margin:0 0 6px;font-size:12px;color:var(--mute);text-align:center}
 @media (min-width:1100px){html body:not(#_) .bnav{padding:6px max(12px,calc((100% - 1216px)/2))}}
 
 /* League chat and direct messages (js/chat.js) */

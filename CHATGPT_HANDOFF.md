@@ -134,8 +134,9 @@ first match; then the following one is. With no BP match posted, the site shows 
 **Pages** (FGBF look, 2026-12-24; styles in [`css/redesign.css`](css/redesign.css), loaded after `site.css`). Bottom tabs:
 Matchup (launch page), Team (Roster, Lineup, Moves, Trades; `#roster/<id>` shows another team), Players (Search/Leaders =
 `#stats`, Free agents = `#players`, Schedule, Trade; Event and Compare sit under Leaders) and League (Standings, Playoffs =
-`#odds` plus bracket, Activity = `#activity`, History; power, all-play, all rosters and scoring sit under Standings;
-recap, hall of fame and draft under History). The "+" on a free agent only opens the Moves add form with that player
+`#odds` with the playoff picture and bracket, Activity = `#activity`, History; Power rankings (with all-play on the same
+page) and All rosters sit under Standings; recap and hall of fame under History; the draft board opens from Draft recap;
+How scoring works is linked from the footer). Long explanations are folded behind "How this works". The "+" on a free agent only opens the Moves add form with that player
 picked. The Christmas theme is off (`config.js` `christmas.on`).
 
 **PC and browser** (Abdul picked layout "A", 2026-12-24). At 1100px and wider, [`css/desktop.css`](css/desktop.css) swaps
