@@ -88,31 +88,59 @@ function warmFeed_(cache) {
   finally { try { cache.remove('raw:building'); } catch (e) {} }
 }
 
+// The one-request reader (FastRead.gs) is much quicker. If it fails for any reason, read the sheet the old way.
 function buildRaw() {
   var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
   if (!id) throw new Error('Set the SHEET_ID script property.');
+  if (typeof fastReader_ === 'function') {
+    try { return buildRawFrom_(id, fastReader_(id)); } catch (e) { console.error('fast read: ' + e); }
+  }
+  return buildRawFrom_(id, sheetReader_(id));
+}
+
+// Reads cell by cell through SpreadsheetApp. values/formulas/raw(tab, firstRow, firstCol, rows, cols) return full
+// rectangles clamped to the tab's size ([] for a missing tab), so a smaller tab never errors.
+function sheetReader_(id) {
+  var ss = SpreadsheetApp.openById(id);
+  var get = function (method) {
+    return function (tab, r, c, nr, nc) {
+      var sh = ss.getSheetByName(tab); if (!sh) return [];
+      nr = Math.min(nr, sh.getMaxRows() - r + 1); nc = Math.min(nc, sh.getMaxColumns() - c + 1);
+      return nr > 0 && nc > 0 ? sh.getRange(r, c, nr, nc)[method]() : [];
+    };
+  };
+  return { name: 'slow', book: ss, prefetch: function () {}, values: get('getDisplayValues'), formulas: get('getFormulas'), raw: get('getValues') };
+}
+
+function buildRawFrom_(id, reader) {
   // Where a rebuild's time goes, one Executions log line per build.
   var last = Date.now(), steps = [];
   var mark = function (name) { var t = Date.now(); steps.push(name + ' ' + (t - last)); last = t; };
-  var ss = SpreadsheetApp.openById(id);
-  mark('open');
-  // read(tab, firstRow, firstCol, rows, cols): clamped to the tab's size, so a smaller tab never errors.
+  // Weekly grades open the workbook themselves, and only when a week still needs grading.
+  var opened = reader.book || null;
+  var ss = { getSheetByName: function (n) { return (opened || (opened = SpreadsheetApp.openById(id))).getSheetByName(n); } };
   var read = function (tab, r, c, nr, nc) {
-    try {
-      var sh = ss.getSheetByName(tab); if (!sh) return [];
-      nr = Math.min(nr, sh.getMaxRows() - r + 1); nc = Math.min(nc, sh.getMaxColumns() - c + 1);
-      return nr > 0 && nc > 0 ? trim(sh.getRange(r, c, nr, nc).getDisplayValues()) : [];
-    } catch (e) { return []; }
+    try { return trim(reader.values(tab, r, c, nr, nc)); } catch (e) { if (reader.name === 'fast') throw e; return []; }
   };
+  reader.prefetch({ values: [['Lineup Center', 1, 1, 60, 15]] });
   var lineupSheet = read('Lineup Center', 1, 1, 60, 15);
   var periodTab = String((lineupSheet[1] || [])[0] || '').split('•')[1];
+  // Every other range in one request each for text, formulas and unrounded numbers.
+  reader.prefetch({
+    values: [['Trade Proposals', 2, 1, 299, 12], ['Standings 2.0', 1, 1, 1, 40], ['Standings 2.0', 2, 1, 199, 40], ['average2.0', 1, 1, 500, 200],
+      ['List2.0', 2, 2, 399, 2], ['List2.0', 1, 21, 1, 6], ['List2.0', 2, 21, 399, 6], ['Matchup Center', 2, 10, 199, 2], ['FGBF Status', 1, 1, 60, 4],
+      ['Season Setup', 29, 1, 32, 1], ['Season Setup', 29, 1, 32, 2], ['Season Setup', 2, 1, 23, 8], ['Transactions', 2, 1, 299, 6],
+      ['Lineup Submissions', 2, 1, 20, 6], ['Player Status', 2, 1, 199, 4], ['Draft', 26, 1, 7, 20], ['Rosters 2.0', 2, 21, 199, 1]]
+      .concat(periodTab ? [[String(periodTab).trim(), 1, 1, 420, 160]] : []),
+    formulas: [['average2.0', 1, 1, 500, 200], ['Season Setup', 29, 1, 32, 2]],
+    raw: [['Standings 2.0', 2, 13, 199, 8]]
+  });
   mark('lineup');
 
-  var avgSheet = ss.getSheetByName('average2.0');
-  var avgRange = avgSheet.getRange(1, 1, Math.min(500, avgSheet.getMaxRows()), Math.min(200, avgSheet.getMaxColumns()));
-  var avgVals = avgRange.getDisplayValues(), allForms = avgRange.getFormulas();
+  var avgVals = reader.values('average2.0', 1, 1, 500, 200), allForms = reader.formulas('average2.0', 1, 1, 500, 200);
+  if (!avgVals.length) throw new Error('average2.0 is missing');
   // Only the block tag rows' formulas (they name the pro team / opponent); nothing else.
-  var avgForms = avgVals.map(function (r, i) { return String(r[2] || '').trim().toLowerCase() === 'avg' ? allForms[i] : []; });
+  var avgForms = avgVals.map(function (r, i) { return String(r[2] || '').trim().toLowerCase() === 'avg' ? allForms[i].map(onlyFormula_) : []; });
   mark('averages');
 
   var tradeRows = read('Trade Proposals', 2, 1, 299, 12);
@@ -124,8 +152,7 @@ function buildRaw() {
   // All-play records + schedule luck (AllPlay.gs), from Final weekly totals. Standings 2.0 M:T read with getValues so the
   // points are unrounded (ties are decided on unrounded scores). Not official; the site shows it apart from the standings.
   var allPlay = null;
-  try { var sh2 = ss.getSheetByName('Standings 2.0');
-    allPlay = allPlay_(sh2.getRange(2, 13, Math.min(199, sh2.getMaxRows() - 1), 8).getValues()); }
+  try { allPlay = allPlay_(reader.raw('Standings 2.0', 2, 13, 199, 8)); }
   catch (e) { console.error('allplay: ' + e); }
   mark('standings');
 
@@ -151,7 +178,7 @@ function buildRaw() {
       teamRev: Number(PropertiesService.getScriptProperties().getProperty('TEAM_LOOK_REV') || 0),
       teamAssets: (function(){
         if(typeof newAmTrustedLogo_!=='function')return [];
-        var z=ss.getSheetByName('Season Setup'),r=z.getRange(29,1,32,2),v=r.getDisplayValues(),f=r.getFormulas();
+        var v=reader.values('Season Setup',29,1,32,2),f=reader.formulas('Season Setup',29,1,32,2);
         return v.map(function(row,i){
           var match=String(f[i][1]||'').match(/^=IMAGE\("([^"]+)"\)$/i);
           return row[0]&&match&&newAmTrustedLogo_(match[1])?[row[0],match[1]]:null;
@@ -185,9 +212,11 @@ function buildRaw() {
     }
   };
   mark('rest');
-  console.log('feed build ms: ' + steps.join(', '));
+  console.log('feed build ms (' + reader.name + '): ' + steps.join(', '));
   return out;
 }
+
+function onlyFormula_(f) { return typeof f === 'string' && f.charAt(0) === '=' ? f : ''; }
 
 // Breaking Point match list (public site data): recent results and upcoming/bracket series, so the site can show
 // series wins/losses and fill bracket opponents without anyone editing a file. Fails quietly (site falls back).
