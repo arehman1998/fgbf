@@ -118,7 +118,7 @@ window.FGBFChat = function (api) {
       <div id="chat-msgs" role="log" aria-live="polite"></div>
       <p id="chat-error" class="lumsg err" role="alert" hidden></p>
       <form id="chat-form"><textarea id="chat-input" rows="1" maxlength="500" aria-label="Message" enterkeyhint="send">${esc(S.draft[S.room] || "")}</textarea><button id="chat-send" type="submit">Send</button></form>
-      <p class="fine">Direct messages are hidden from other owners, but the commissioner can read stored messages. New ones can take about 15 seconds. <button type="button" class="linkbtn" data-owner-out>Sign out</button></p></section>`;
+      <p class="fine">Direct messages are hidden from other owners, but the commissioner can read stored messages. New ones can take about 15 seconds. ${api.alertsOn(o.team) ? "" : '<a href="#alerts">Turn on phone alerts for new messages</a> · '}<button type="button" class="linkbtn" data-owner-out>Sign out</button></p></section>`;
   }
   // Called after render's markup is on the page.
   function open() { update(); const box = $("#chat-msgs"); if (box) box.scrollTop = box.scrollHeight; if (Date.now() - S.last > 3000) load(); }

@@ -3343,6 +3343,7 @@
     plainName: id => { const t = team(id); return t ? t.name || t.ownerName || t.owner : id; },
     crest: id => team(id) ? crest(team(id)) : "",
     signIn: () => ownerBar("chat"),
+    alertsOn: id => !!window.FGBFPush?.enrolledFor(id),
     changed: () => { chatRender(); if (GROUPS[document.body.dataset.view] === "league") navRender(document.body.dataset.view); }
   }) : null;
   function chatRender() {

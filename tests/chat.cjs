@@ -5,14 +5,14 @@ const sheet={appendRow:r=>rows.push(r.map(v=>typeof v==='string'&&v[0]==="'"?v.s
   getLastRow:()=>rows.length,getRange:(r,_,n)=>({getValues:()=>rows.slice(r-1,r-1+n)})};
 const file={getSheets:()=>[sheet],getSheetByName:()=>sheet,getId:()=>'chat-file'};
 const c={console:{log(){},error(){}},TZ:'America/New_York',Date:Object.assign(function(){return new Date(now);},{now:()=>now}),
-  PropertiesService:{getScriptProperties:()=>({getProperty:k=>values.get(k)||null,setProperty:(k,v)=>values.set(k,v)})},
+  PropertiesService:{getScriptProperties:()=>({getProperty:k=>values.get(k)||null,getKeys:()=>[...values.keys()],setProperty:(k,v)=>values.set(k,v)})},
   CacheService:{getScriptCache:()=>({get:k=>cache.get(k),put:(k,v)=>cache.set(k,v),remove:k=>cache.delete(k)})},
   LockService:{getUserLock:()=>({tryLock:()=>true,releaseLock(){}})},
   SpreadsheetApp:{create:()=>{created++;return file;},openById:id=>{assert.equal(id,'chat-file');return file;},flush(){}},
   ContentService:{MimeType:{JSON:1},createTextOutput:body=>({setMimeType:()=>JSON.parse(body)})},
-  Utilities:{formatDate:d=>d.toISOString()}};
+  Utilities:{getUuid:crypto.randomUUID,formatDate:d=>d.toISOString()}};
 vm.createContext(c);
-for(const f of ['feed/Lineups.gs','feed/Chat.gs']) vm.runInContext(fs.readFileSync(f,'utf8'),c);
+for(const f of ['feed/Lineups.gs','feed/Push.gs','feed/Chat.gs']) vm.runInContext(fs.readFileSync(f,'utf8'),c);
 const post=b=>c.doPost({postData:{contents:JSON.stringify(b)}});
 const pins={ar:'123',huq:'456',tan:'789'};
 const load=(team,rev)=>post({action:'chat_load',team,pin:pins[team],rev});
@@ -43,4 +43,22 @@ for(let i=0;i<15;i++){send('ar','league','m'+i);} now+=60000;
 for(let r=0;r<7;r++){for(let i=0;i<15;i++)send('huq','league','k'+i);now+=60000;}
 assert.equal(load('ar').view.rooms.league.length,100);
 assert.equal(load('ar').view.rooms.huq.length,2,'a busy league room does not push out direct messages');
+// Phone alerts: everyone but the sender, private ones only to the other person, no text or names, quiet between bursts.
+const sent=[];
+values.set('PUSH_MODE','live');values.set('ONESIGNAL_APP_ID','11111111-1111-1111-1111-111111111111');values.set('ONESIGNAL_REST_API_KEY','k');
+const dev={ar:'aaaaaaaa-0000-0000-0000-000000000001',huq:'aaaaaaaa-0000-0000-0000-000000000002',tan:'aaaaaaaa-0000-0000-0000-000000000003'};
+for(const [o,d] of Object.entries(dev))values.set('push:device:'+d,o);
+c.UrlFetchApp={fetch:(_,o)=>{sent.push(JSON.parse(o.payload));return {getResponseCode:()=>200,getContentText:()=>'{"id":"x"}'};}};
+cache.clear();now+=60000;
+const to=()=>sent.at(-1).include_subscription_ids.sort().join();
+send('ar','huq','secret plan');assert.equal(sent.length,1);assert.equal(to(),dev.huq);
+assert.ok(!/secret|Huq|AR\b/.test(JSON.stringify([sent[0].headings,sent[0].contents,sent[0].url])));
+send('ar','huq','again');assert.equal(sent.length,1,'quiet period');
+send('huq','ar','reply');assert.equal(to(),dev.ar);
+send('ar','huq','and back');assert.equal(to(),dev.huq,'someone who just replied is alerted again');
+send('ar','league','hi');assert.equal(to(),[dev.huq,dev.tan].sort().join());
+const count=sent.length,dup=crypto.randomUUID();
+send('tan','league','one',dup);assert.equal(to(),dev.ar);send('tan','league','one',dup);assert.equal(sent.length,count+1,'a retry never alerts twice');
+c.UrlFetchApp.fetch=()=>{throw Error('down');};cache.clear();
+assert.equal(send('ar','huq','still saved').ok,true);
 console.log('PASS chat sign-in, direct message privacy, plain-text storage, retries, rate and length limits');

@@ -141,7 +141,9 @@ picked. The Christmas theme is off (`config.js` `christmas.on`).
 owners, behind the PIN sign-in. Messages live in a private spreadsheet, "FGBF Chat (private)", created by `Chat.gs` on
 the first message (`CHAT_SHEET_ID`, `CHAT_SEQ` script properties), never in the league workbook or the public feed.
 The commissioner can read them, direct ones included, and can delete a row to remove a message. The site checks every
-12 seconds with Chat open and every 90 seconds elsewhere. Do not quote direct messages to anyone.
+12 seconds with Chat open and every 90 seconds elsewhere.
+A new message also sends a phone alert at once to the other enrolled owners (no text or names; at most one per
+conversation every 5 minutes for the league room, 1 minute for direct messages). Do not quote direct messages to anyone.
 
 **Sign-in.** Visitors browse freely. A PIN is needed only to make changes. "Remember this device" lasts 14 days, otherwise
 30 minutes. The browser keeps a session token, never the PIN.
