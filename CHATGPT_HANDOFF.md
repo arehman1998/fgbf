@@ -58,6 +58,7 @@ One standalone project, **FGBF public feed** (not under the workbook's Extension
 | `GET /exec` | Feed JSON from the kept copy (kept up to 6 hours) |
 | `?fresh=1` | Rebuilds the feed if the copy is over 5 minutes old |
 | `?scoringPeriod=<tab>` | A Final period's scoring archive |
+| `?looks=1` | Owner-chosen team names and logos (`Teams.gs`) |
 | `?trade=1&a=&b=&give=&get=` | Trade analyzer estimate |
 | `?voteTotals=1`, `?pushConfig=1` | Veto counts; public alert settings |
 | `POST` | Sign-in, lineup, trades, moves and alert sign-up; each checks a PIN or session |
@@ -149,6 +150,12 @@ The commissioner can read them, direct ones included, and can delete a row to re
 12 seconds with Chat open and every 90 seconds elsewhere.
 A new message also sends a phone alert at once to the other enrolled owners (no text or names; at most one per
 conversation every 5 minutes for the league room, 1 minute for direct messages). Do not quote direct messages to anyone.
+
+**Team logo and name** (2026-12-24). Team > Roster > "Edit logo & name" (`#look`), behind the PIN sign-in. Owners
+pick a gallery picture (`logos/gallery/`), upload one (shrunk in the browser to a small square JPEG) or keep the default
+set in `config.js` `teamNames`. `feed/Teams.gs` stores each choice in a `TEAM_LOOK_<ID>` script property; the feed carries
+`teamRev`, and pages fetch `?looks=1` when it changes. Display only: scripts, the workbook and Discord keep owner names.
+The commissioner (`ar`) can reset any team from the same page.
 
 **Sign-in.** Visitors browse freely. A PIN is needed only to make changes. "Remember this device" lasts 14 days, otherwise
 30 minutes. The browser keeps a session token, never the PIN.

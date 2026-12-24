@@ -2567,7 +2567,7 @@
     route();
   }
   async function signInOwner(tab, id, pin, remember) {
-    if (owner || !id || !pin || (tab !== "signin" && tab !== "chat" && !ownerTabs[tab])) return;
+    if (owner || !id || !pin || (tab !== "signin" && tab !== "chat" && tab !== "look" && !ownerTabs[tab])) return;
     pendingPin = ""; selectedOwner = id; loginError = "";
     owner = {team:id, ready:false, revision:0, until:0};
     const session = owner;
@@ -2628,7 +2628,7 @@
   }
   function accountView() {
     $("#picker").innerHTML = "";
-    return `<section class="owner-account"><h2>${owner?.ready ? "Your account" : "Sign in to FGBF"}</h2>${ownerBar("signin")}${owner?.ready ? '<p><a href="#matchup">My matchup</a> · <a href="#lineup">Set lineup</a> · <a href="#alerts">Notifications</a></p><p class="fine">If sharing this device, turn off notifications in Alerts before switching owners.</p>' : ""}</section>`;
+    return `<section class="owner-account"><h2>${owner?.ready ? "Your account" : "Sign in to FGBF"}</h2>${ownerBar("signin")}${owner?.ready ? '<p><a href="#matchup">My matchup</a> · <a href="#lineup">Set lineup</a> · <a href="#look">Team logo &amp; name</a> · <a href="#alerts">Notifications</a></p><p class="fine">If sharing this device, turn off notifications in Alerts before switching owners.</p>' : ""}</section>`;
   }
   function hasDraft(s) {
     if (s === LU) return LU.dirty;
@@ -3164,7 +3164,7 @@
     const group = (title, right, players, bench) => `<div class="fx-sect"><h2>${title}</h2><span>${right}</span></div>${players.map(p => rosterCard(p, bench, t.id)).join("")}`;
     return `<section class="fx-hero" aria-labelledby="owner-title">
       <div class="fx-heroid">${crest(t)}<div><h2 id="owner-title">${tname(t)}${titleBadge(t)}</h2>
-        <span><b>${record(t.record)}</b> · ${facts}</span>${vs}</div></div>
+        <span><b>${record(t.record)}</b> · ${facts}</span>${vs}${mine ? `<a class="look-link" href="#look">Edit logo &amp; name</a>` : ""}</div></div>
       ${mine ? `<nav class="fx-quick" aria-label="Manage your team">${q("schedule", "Schedule")}${q("trades", "Trade", offers)}${q(C.movesOn ? "moves" : "league", "Add / drop")}${q("alerts", "News")}</nav>` : ""}
     </section>
     ${mine ? homeAlerts() : ""}
@@ -3330,7 +3330,7 @@
   const rdot = on => on ? `<span class="rdot" aria-label="new"></span>` : "";
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
   // Four bottom tabs (redesign 2026-12-24): Matchup, Team, Players, League. Every old link (#trades, #stats, ...) still works.
-  const GROUPS = { home: "manage", myteam: "manage", alerts: "manage", lineup: "manage", trades: "manage", moves: "manage", team: "team",
+  const GROUPS = { look: "manage", home: "manage", myteam: "manage", alerts: "manage", lineup: "manage", trades: "manage", moves: "manage", team: "team",
     players: "players", stats: "players", event: "players", compare: "players", schedule: "players",
     league: "league", chat: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", draft: "league", hof: "league", scoring: "league", activity: "league", rosters: "league" };
   const SUBS = { manage: [["home", "Roster"], ["lineup", "Lineup"], ["moves", "Moves"], ["trades", "Trades"]],
@@ -3338,7 +3338,7 @@
     players: [["stats", "Search"], ["players", "Free agents"], ["stats", "Leaders"], ["schedule", "Schedule"], ["trades", "Trade"]] };
   const FIRST = { manage: "home", players: "players", league: "league" };
   // Older pages stay reachable as a second row under the screen they belong to.
-  const PARENT = { power: "league", allplay: "league", scoring: "league", rosters: "league", recap: "history", hof: "history", draft: "history", event: "stats", compare: "stats" };
+  const PARENT = { look: "home", power: "league", allplay: "league", scoring: "league", rosters: "league", recap: "history", hof: "history", draft: "history", event: "stats", compare: "stats" };
   const MORE = { stats: [["stats", "Player stats"], ["event", "Event"], ["compare", "Compare"]],
     league: [["league", "Standings"], ["power", "Power rankings"], ["allplay", "All-play"], ["rosters", "All rosters"], ["scoring", "Scoring"]],
     history: [["history", "History"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["draft", "Draft board"]] };
@@ -3436,11 +3436,118 @@
     }).join("");
   }
 
+  // Team logo and name each owner picked (feed/Teams.gs). Display only. A copy is kept so they show at once next time.
+  const LOOKS_KEY = "fgbf-looks";
+  const GALLERY = ["bolt", "crown", "skull", "star", "flame", "shield", "target", "diamond", "peak", "wing", "ghost", "blades"];
+  let LOOKS = { rev: 0, looks: {} }, looksBusy = false;
+  try { const v = JSON.parse(localStorage.getItem(LOOKS_KEY) || "null"); if (v && v.looks) LOOKS = v; } catch {}
+  const lookSrc = logo => /^g:/.test(logo || "") ? (GALLERY.includes(logo.slice(2)) ? `logos/gallery/${logo.slice(2)}.svg` : "") : /^data:image\/(jpeg|png);base64,/.test(logo || "") ? logo : "";
+  function withLook(t) {
+    const base = t.base || { name: t.name, logo: t.logo }, l = LOOKS.looks[t.id] || {};
+    return { ...t, base, name: l.name || base.name, logo: lookSrc(l.logo) || base.logo };
+  }
+  function setLooks(v) {
+    LOOKS = { rev: v.rev, looks: v.looks || {} };
+    try { localStorage.setItem(LOOKS_KEY, JSON.stringify(LOOKS)); } catch {}
+    if (D) D.teams = D.teams.map(withLook);
+  }
+  async function fetchLooks() {
+    if (looksBusy || !C.feedUrl) return;
+    looksBusy = true;
+    try {
+      const r = await (await fetch(C.feedUrl + "?looks=1", { cache: "no-store" })).json();
+      if (r.ok && r.looks && r.rev !== LOOKS.rev) { setLooks(r); if (started) route(); }
+    } catch {} finally { looksBusy = false; }
+  }
+  // Picker state outlives redraws: the feed refresh redraws the page every minute.
+  const LK = { team: "", name: null, logo: undefined, busy: false, msg: "", err: false };
+  function lookView() {
+    $("#picker").innerHTML = "";
+    const head = `<h2>Team logo &amp; name</h2>`;
+    if (!owner?.ready) return `<section class="owner-account look">${head}${ownerBar("look")}</section>`;
+    if (LK.team !== owner.team) Object.assign(LK, { team: owner.team, name: null, logo: undefined, msg: "", err: false });
+    const t = team(owner.team), saved = LOOKS.looks[owner.team] || {}, off = LK.busy ? " disabled" : "";
+    const name = LK.name ?? saved.name ?? "", logo = LK.logo ?? saved.logo ?? "";
+    const shown = { ...t, name: name.trim() || t.base.name, logo: lookSrc(logo) || t.base.logo };
+    const others = owner.team === "ar" ? D.teams.filter(x => x.id !== "ar" && LOOKS.looks[x.id]) : [];
+    return `<section class="owner-account look">${head}${ownerBar("look")}
+      <div class="look-preview">${crest(shown)}<strong>${tname(shown)}</strong></div>
+      <form id="look-form" class="luform" autocomplete="off">
+        <label>Team name<input data-look-name maxlength="20" value="${esc(name)}" placeholder="${esc(t.base.name || t.base.ownerName || t.ownerName || t.owner)}"${off}></label>
+        <p class="fine">Leave it blank to use the default. Everyone in the league sees the name and picture.</p>
+        <div class="look-grid" role="group" aria-label="Logo gallery">${GALLERY.map(g =>
+          `<button type="button" data-look-logo="g:${g}" aria-pressed="${logo === "g:" + g}" aria-label="${g} logo"${off}><img src="logos/gallery/${g}.svg" alt=""></button>`).join("")}</div>
+        <label class="look-file">Or upload your own picture<input type="file" accept="image/*" data-look-file${off}></label>
+        <button type="button" class="linkbtn" data-look-logo=""${off}>Use the default picture</button>
+        <button type="submit"${off}>${LK.busy ? "Saving…" : "Save"}</button>
+        ${LK.msg ? `<p class="lumsg ${LK.err ? "err" : "ok"}" role="status">${esc(LK.msg)}</p>` : ""}
+      </form>
+      ${others.length ? `<h3 class="pm">Commissioner: reset a team</h3><ul class="look-reset">${others.map(x => `<li>${crest(x)}<span>${tname(x)}</span><button type="button" data-look-reset="${esc(x.id)}"${off}>Reset</button></li>`).join("")}</ul>` : ""}
+    </section>`;
+  }
+  const lookRedraw = () => { if (location.hash === "#look") route(); };
+  async function lookCall(body) {
+    const session = owner;
+    if (!session?.ready || LK.busy) return;
+    LK.busy = true; LK.msg = ""; LK.err = false; lookRedraw();
+    try {
+      const res = await fetch(C.lineupUrl, { method: "POST", body: JSON.stringify({ ...body, team: session.team, session: session.token }), headers: { "Content-Type": "text/plain;charset=utf-8" } });
+      const r = await res.json();
+      if (owner !== session) return;
+      if (!r.ok || !r.view) {
+        if (/Session expired/i.test(r.error || "")) return clearOwner(r.error);
+        throw Error(r.error || "Could not save.");
+      }
+      setLooks(r.view);
+      if (body.action === "team_save" || body.target === session.team) { LK.name = null; LK.logo = undefined; }
+      LK.msg = r.msg;
+    } catch (err) {
+      if (owner !== session) return;
+      LK.err = true; LK.msg = err instanceof TypeError || err instanceof SyntaxError ? "No confirmation received. Reload and check." : err.message;
+    } finally { LK.busy = false; lookRedraw(); }
+  }
+  // Center-crop to a square and shrink until it fits in one script property.
+  async function shrinkPicture(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      await new Promise((ok, bad) => { img.onload = ok; img.onerror = bad; img.src = url; });
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      for (const [px, q] of [[160, .82], [128, .8], [128, .65], [96, .65], [96, .45]]) {
+        const c = document.createElement("canvas"); c.width = c.height = px;
+        const g = c.getContext("2d"); g.fillStyle = "#17171f"; g.fillRect(0, 0, px, px); g.imageSmoothingQuality = "high";
+        g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, px, px);
+        const out = c.toDataURL("image/jpeg", q);
+        if (out.length <= 8500) return out;
+      }
+      throw Error("too large");
+    } finally { URL.revokeObjectURL(url); }
+  }
+  document.addEventListener("input", e => { if (e.target.matches("[data-look-name]")) { LK.name = e.target.value;
+    const t = team(owner?.team), el = document.querySelector(".look-preview strong"); if (t && el) el.textContent = LK.name.trim() || t.base.name || t.ownerName || t.owner; } });
+  document.addEventListener("click", e => {
+    const pick = e.target.closest("[data-look-logo]"), reset = e.target.closest("[data-look-reset]");
+    if (pick) { LK.logo = pick.dataset.lookLogo; LK.msg = ""; route(); }
+    if (reset) lookCall({ action: "team_reset", target: reset.dataset.lookReset });
+  });
+  document.addEventListener("change", async e => {
+    if (!e.target.matches("[data-look-file]") || !e.target.files[0]) return;
+    try { LK.logo = await shrinkPicture(e.target.files[0]); LK.msg = "Picture ready. Tap Save."; LK.err = false; }
+    catch { LK.msg = "That picture could not be read. Try a JPG or PNG."; LK.err = true; }
+    lookRedraw();
+  });
+  document.addEventListener("submit", e => {
+    if (e.target.id !== "look-form") return;
+    e.preventDefault();
+    const saved = LOOKS.looks[owner?.team] || {};
+    lookCall({ action: "team_save", name: LK.name ?? saved.name ?? "", ...(LK.logo === undefined ? {} : { logo: LK.logo }) });
+  });
+
   function route() {
     const hash = location.hash.slice(1);
     // Matchup is the launch page; #myteam (older links) shows Home.
     const k = !hash ? "matchup" : hash === "myteam" ? "home" : hash;
-    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "event" : k === "compare" || k.startsWith("compare/") ? "compare" : k.startsWith("roster/") ? "home" : k === "chat" || k.startsWith("chat/") ? "chat" : ["players", "activity", "home", "signin", "alerts", "league", "power", "odds", "allplay", "recap", "history", "draft", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "event" : k === "compare" || k.startsWith("compare/") ? "compare" : k.startsWith("roster/") ? "home" : k === "chat" || k.startsWith("chat/") ? "chat" : ["players", "activity", "home", "signin", "alerts", "league", "power", "odds", "allplay", "recap", "history", "draft", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves", "look"].includes(k) ? k : "team";
     if (TR.view) reconcileVotes(TR.view.reviews);
     applyVoteTotals(D.trades);
     checkVoteTotals();
@@ -3452,7 +3559,7 @@
     chatRender();
     // A feed refresh must not rebuild the chat screen under someone who is typing.
     if (tab === "chat" && chat && owner?.ready && $("#chat") && chat.roomOnScreen() === (k.slice(5) || "league")) { $("#picker").innerHTML = ""; chat.update(); return; }
-    $("#view").innerHTML = tab === "event" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "home" ? homeView(k.startsWith("roster/") ? k.slice(7) : "") : tab === "players" ? playersView() : tab === "activity" ? activityView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() + bracket() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "draft" ? draftView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : tab === "chat" ? chatView(k.slice(5)) : teamView(k);
+    $("#view").innerHTML = tab === "event" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "home" ? homeView(k.startsWith("roster/") ? k.slice(7) : "") : tab === "players" ? playersView() : tab === "activity" ? activityView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() + bracket() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "draft" ? draftView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : tab === "look" ? lookView() : tab === "chat" ? chatView(k.slice(5)) : teamView(k);
     if (tab === "chat" && chat) chat.open();
     const chip = document.querySelector("#view .mp-dots a[aria-current]");
     if (chip) chip.parentElement.scrollLeft = chip.offsetLeft - (chip.parentElement.clientWidth - chip.offsetWidth) / 2;
@@ -3561,7 +3668,8 @@
     const fix = p => { const player = canon(p.player), st = byName.get(player.toLowerCase()) || {}, proTeam = p.proTeam || st.proTeam || null;
       return { ...p, player, proTeam, proTeamLogo: p.proTeamLogo || st.proTeamLogo || null, role: p.role || st.role || null, flag: flagOf(player, p.player, proTeam) || dnqOf(proTeam) || outOf(p, proTeam) }; };
     const bd = {}; Object.entries(d.breakdown || {}).forEach(([k, v]) => { bd[canon(k).toLowerCase()] = v; });
-    D = { ...d, breakdown: bd, teams: d.teams.map(t => ({ ...t, ...(names[t.id] || {}) })),
+    if (d.teamRev && d.teamRev !== LOOKS.rev) fetchLooks();
+    D = { ...d, breakdown: bd, teams: d.teams.map(t => withLook({ ...t, ...(names[t.id] || {}) })),
       stats: (d.stats || []).map(p => ({ ...p, player: canon(p.player) })),
       lineups: d.lineups.map(l => ({ ...l, starters: l.starters.map(fix), bench: (l.bench || []).map(fix) })) };
     const dc = $("#discord"); if (dc) { dc.hidden = !C.discordUrl; if (C.discordUrl) dc.href = C.discordUrl; }

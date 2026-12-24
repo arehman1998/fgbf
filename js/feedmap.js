@@ -283,7 +283,7 @@ function toFeed(s) {
     // Trade Proposals tab, public rows only (Code.gs drops offers that aren't accepted yet), newest first.
     // ID | Proposed | From | To | From gives | To gives | Status | Accepted | Review ends | Vetoes | Note
     amPlayers: amPlayers,
-    teamAssets: teamAssets, playerTeams: pros,
+    teamAssets: teamAssets, teamRev: Number(s.teamRev) || 0, playerTeams: pros,
     // Projections, power rankings and playoff odds, worked out by the feed script (Estimates.gs). Passed through as is.
     estimates: s.estimates || null,
     // Weekly manager grades (feed/Grades.gs): finished values for Final weeks, for fun. Only player spellings change here.
