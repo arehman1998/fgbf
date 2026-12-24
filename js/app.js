@@ -2154,13 +2154,13 @@
             ${p ? `${miniFace(p)}<span class="who"><span class="nm ${roleCls(rl)}">${esc(p)}</span><span class="meta">${roleBadge(p, rl || "Role not set")}<span>${avgOf(p)}</span>${flagTag(flagOfName(p))}</span></span>` : `<span class="who">Empty slot</span>`}</button>`; };
         if (hasPending) h += `<p class="fine">Your saved change (shown below) starts at the next lock unless the commissioner overrides it. ${esc(L.savedNote || "")} Current starters: ${current.map(esc).join(", ")}.</p>`;
         h += lineupWarn(LU.picks.filter(Boolean), bench, "form");
-        h += `<form id="lusave" class="lupicks"><p class="fine">Tap a starter, then the bench player to swap in.</p>
+        h += `<form id="lusave" class="lupicks"><div class="dc"><p class="fine">Tap a starter, then the bench player to swap in.</p>
           <h3>Starters</h3>${[0, 1, 2, 3].map(i => pick("s:" + i, LU.picks[i], i + 1)).join("")}
           <h3>Bench <span class="sub">not counted</span></h3>${bench.map(p => pick("b:" + p, p, "BN")).join("")}
-          ${startSit(L.eligible, LU.picks.filter(Boolean), "Start/sit helper")}
+          </div><div class="dc">${startSit(L.eligible, LU.picks.filter(Boolean), "Start/sit helper")}
           ${dup.length ? `<p class="lumsg err">${esc(dup[0])} is picked twice.</p>` : ""}
           <button type="submit"${dup.length || LU.picks.some(p => !L.eligible.includes(p)) || LU.busy ? " disabled" : ""}>Save lineup</button>
-        </form>`;
+        </div></form>`;
       }
     }
     if (LU.msg) h += `<p class="lumsg ${LU.busy ? "wait" : LU.err ? "err" : "ok"}" role="status">${esc(LU.msg)}</p>`;
@@ -2347,8 +2347,8 @@
     if (all == null) h += `<p class="empty">Trades will show here soon.</p>`;
     else {
       const rev = all.filter(x => x.status === "Under review"), done = all.filter(x => x.status !== "Under review");
-      h += `<h3 class="pm">Under review</h3>${rev.length ? rev.map(x => tradeCard(x, anBox(x.from, x.to, x.give, x.get))).join("") : `<p class="empty">No trades under review.</p>`}
-        <h3 class="pm">Recent trades</h3>${done.length ? done.slice(0, 15).map(x => tradeCard(x)).join("") : `<p class="empty">No trades yet.</p>`}`;
+      h += `<div class="dcols"><div class="dc"><h3 class="pm">Under review</h3>${rev.length ? rev.map(x => tradeCard(x, anBox(x.from, x.to, x.give, x.get))).join("") : `<p class="empty">No trades under review.</p>`}
+</div><div class="dc"><h3 class="pm">Recent trades</h3>${done.length ? done.slice(0, 15).map(x => tradeCard(x)).join("") : `<p class="empty">No trades yet.</p>`}</div></div>`;
     }
     h += `</section>`;
     if (!C.lineupUrl) return h;
@@ -2363,11 +2363,13 @@
         : `<p class="lumsg lockd">🔒 ${esc(w.reason || "Trading is closed right now.")}</p>`;
       const inbox = v.offers.filter(x => x.to === me), sent = v.offers.filter(x => x.from === me);
       const btn = (act, id, label, cls) => `<button type="button" class="trb ${cls || ""}" data-tract="${act}" data-trid="${esc(id)}"${TR.busy ? " disabled" : ""}>${label}</button>`;
+      h += `<div class="dcols"><div class="dc">`;
       if (inbox.length) h += `<h3 class="pm">Offers to you</h3>` + inbox.map(x => tradeCard(x, anBox(x.from, x.to, x.give, x.get) + `<div class="trbtns">${w.canAccept ? btn("trade_accept", x.id, "Accept") : ""}${btn("trade_decline", x.id, "Decline", "ghost")}</div>`)).join("");
       if (sent.length) h += `<h3 class="pm">Your offers</h3>` + sent.map(x => tradeCard(x, (x.saving ? "" : anBox(x.from, x.to, x.give, x.get)) + `<div class="trbtns">${btn("trade_cancel", x.id, "Cancel offer", "ghost")}</div>`)).join("");
       const revs = v.reviews || [];
       if (revs.length) h += `<h3 class="pm">Vote on trades</h3>` + revs.map(x => tradeCard(x, `<div class="trbtns">${x.mine ? `<span class="fine">Your trade. You can't veto it.</span>`
         : x.voted ? `<span class="fine">You vetoed this trade.</span>` : btn("trade_veto", x.id, TR.sendingVeto === x.id ? "Saving veto…" : "Veto this trade", "warn")}</div>`)).join("");
+      h += `</div><div class="dc">`;
       if (w.canAccept && !elim.includes(me) && !v.rosters) h += `<p class="lumsg err">Current trade rosters unavailable. Reload Trades before making an offer.</p>`;
       if (w.canAccept && !elim.includes(me) && v.rosters) {
         const others = D.teams.filter(t => t.id !== me && !elim.includes(t.id));
@@ -2386,6 +2388,7 @@
           ${even ? anBox(me, TR.to, TR.give, TR.get, true) : ""}
           <button type="submit"${!TR.to || !even || TR.busy ? " disabled" : ""}>Send offer</button></form>`;
       } else if (elim.includes(me)) h += `<p class="lumsg lockd">Your team is out of playoff contention, so it can't trade.</p>`;
+      h += `</div></div>`;
     }
 
     return h + `</section>` + history;
@@ -2732,7 +2735,7 @@
       // The card above already says the phase, the deadline and the waiver spot; only a closed reason needs a line here.
       if (p.kind !== "claims" && p.kind !== "fa") h += `<p class="lumsg lockd">${p.kind === "form" || p.kind === "running" ? "⏳" : "🔒"} ${esc(p.reason || "Moves are closed right now.")}${p.kind === "form" ? ` <a href="${esc(C.waiverFormUrl)}" target="_blank" rel="noopener">Waiver form ↗</a>` : ""}</p>`;
       const rosterList = `<ul class="trpick">${roster.map(n => { const r = roleOf(canonName(n)), c = roleCls(r); return `<li><span class="nm ${c}">${playerName(n)}</span> ${roleBadge(n, r || "Role not set")}${amTag(n)}</li>`; }).join("")}</ul>`;
-      h += `<h3 class="pm">Your roster</h3>${roster.length ? rosterList : `<p class="empty">Roster not found.</p>`}`;
+      h += `<div class="dcols"><div class="dc"><h3 class="pm">Your roster</h3>${roster.length ? rosterList : `<p class="empty">Roster not found.</p>`}`;
       const claims = v.claims || [], pend = claims.filter(c => c.status === "Pending"), done = claims.filter(c => c.status !== "Pending");
       const btn = (act, id, label, cls, dis) => `<button type="button" class="trb ${cls || ""}" data-mvact="${act}" data-mvid="${esc(id)}"${MV.busy || dis ? " disabled" : ""}>${label}</button>`;
 
@@ -2743,6 +2746,7 @@
           <p class="fine">Claim 1 is tried first. If you win one, your next claim waits until every team above you in the new order has had its turn.</p>` : `<p class="empty">No claims yet.</p>`);
       }
       if (done.length) h += `<h3 class="pm">Claim results</h3><ul class="mvclaims">${done.map(c => `<li><span><b>Add ${playerLabel(c.add)}</b>, drop ${playerLabel(c.drop)}${c.note ? `<br><small class="mvnote">${esc(c.note)}</small>` : ""}</span>${mvStatus(c.status)}</li>`).join("")}</ul>`;
+      h += `</div><div class="dc">`;
       if (p.kind === "claims" || p.kind === "fa") {
         const fa = p.kind === "fa", sorted = avail.slice().sort((a, b) => (parseFloat(b.avg) || 0) - (parseFloat(a.avg) || 0));
         const list = sorted.map(x => mvOpt(x, x.individualLocked || (x.individualClaim && (!x.deadline || Date.parse(x.deadline) <= Date.now())) || (fa && x.onWaivers && !x.individualClaim))).join("");
@@ -2755,7 +2759,7 @@
       }
     }
     if (MV.msg) h += `<p class="lumsg ${MV.busy ? "wait" : MV.err ? "err" : "ok"}" role="status">${esc(MV.msg)}</p>`;
-    return h + movesFeed() + `</section>`;
+    return h + movesFeed() + (v ? `</div></div>` : "") + `</section>`;
   }
   // Only the original request may write. A lost response is never retried.
   async function submitPickup(body) {

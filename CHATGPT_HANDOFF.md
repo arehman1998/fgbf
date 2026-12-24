@@ -142,6 +142,8 @@ picked. The Christmas theme is off (`config.js` `christmas.on`).
 the bottom tabs for a left menu (`#dnav` in `index.html`), shows all four matchups above the head-to-head
 (`matchupStrip`), shows All scores as a two-by-two grid of all matchups (`scoreGrid`), adds each player's match days to the matchup cards, and keeps a right rail (`sideView`). Below 1100px
 nothing changes; desktop-only elements carry the class `d-only`.
+On Lineup, Moves and Trades the rail is hidden and the page splits into two columns (`.dcols`/`.dc` wrappers in `js/app.js`, `display:contents`
+on phones). On Chat the conversations are a list down the left, beside the messages.
 
 **Chat** (2026-12-24). League tab > Chat, or the speech-bubble button. One league room and a direct thread per pair of
 owners, behind the PIN sign-in. Messages live in a private spreadsheet, "FGBF Chat (private)", created by `Chat.gs` on
