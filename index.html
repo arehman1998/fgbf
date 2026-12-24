@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="css/site.css?v=202612241015">
 <link rel="stylesheet" href="css/signin.css?v=202612162025">
 <link rel="stylesheet" href="css/redesign.css?v=202612241600">
+<link rel="stylesheet" href="css/desktop.css?v=202612241950">
 <style>
 #view .league-review{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#261e16;color:#fff3dc;border:1px solid #ffb655;border-left:5px solid #ffb655;border-radius:12px;padding:14px 16px;margin:0 0 14px;font:500 14px/1.45 system-ui;text-decoration:none;overflow-wrap:anywhere}
 .league-review span{min-width:0}
@@ -40,6 +41,16 @@
   <div id="lock" class="lockbar" aria-live="off" hidden></div>
   <div class="topbtns"><a id="cta" class="waiver" href="#moves">Waiver Claims &amp; Pickups</a></div>
 </div></header>
+<nav id="dnav" class="d-only" aria-label="Site menu">
+  <a class="d-logo" href="#matchup"><img src="icons/icon-192.png" alt="" width="44" height="44"><span><b>FGBF 2027</b><small>Fantasy CDL league</small></span></a>
+  <div class="d-links">
+    <p>Matchup</p><a href="#matchup" data-r="matchup">This week</a><a href="#scores" data-r="scores">All scores</a>
+    <p>My team</p><a href="#home" data-r="home">Roster</a><a href="#lineup" data-r="lineup">Lineup</a><a href="#moves" data-r="moves">Moves</a><a href="#trades" data-r="trades">Trades</a>
+    <p>Players</p><a href="#players" data-r="players">Free agents</a><a href="#stats" data-r="stats">Player stats</a><a href="#schedule" data-r="schedule">Schedule</a>
+    <p>League</p><a href="#league" data-r="league">Standings</a><a href="#odds" data-r="odds">Playoffs</a><a href="#power" data-r="power">Power rankings</a><a href="#rosters" data-r="rosters">All rosters</a><a href="#activity" data-r="activity">Activity</a><a href="#history" data-r="history">History</a><a href="#chat" data-r="chat">Chat</a>
+  </div>
+  <a class="d-waiver" data-waiver href="#moves">Waiver Claims &amp; Pickups</a>
+</nav>
 <nav class="bnav" aria-label="Sections">
   <a href="#matchup" data-grp="team">Matchup</a>
   <a href="#home" data-grp="manage">Team</a>
@@ -73,7 +84,7 @@
 <script defer src="js/push.js?v=202612241700"></script>
 <script defer src="js/player-dashboard.js?v=202612170055"></script>
 <script defer src="js/chat.js?v=202612241700"></script>
-<script defer src="js/app.js?v=202612241700"></script>
+<script defer src="js/app.js?v=202612241950"></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>

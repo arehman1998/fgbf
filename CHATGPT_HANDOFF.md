@@ -137,6 +137,11 @@ Matchup (launch page), Team (Roster, Lineup, Moves, Trades; `#roster/<id>` shows
 recap, hall of fame and draft under History). The "+" on a free agent only opens the Moves add form with that player
 picked. The Christmas theme is off (`config.js` `christmas.on`).
 
+**PC and browser** (Abdul picked layout "A", 2026-12-24). At 1100px and wider, [`css/desktop.css`](css/desktop.css) swaps
+the bottom tabs for a left menu (`#dnav` in `index.html`), shows all four matchups above the head-to-head
+(`matchupStrip`), adds each player's match days to the matchup cards, and keeps a right rail (`sideView`). Below 1100px
+nothing changes; desktop-only elements carry the class `d-only`.
+
 **Chat** (2026-12-24). League tab > Chat, or the speech-bubble button. One league room and a direct thread per pair of
 owners, behind the PIN sign-in. Messages live in a private spreadsheet, "FGBF Chat (private)", created by `Chat.gs` on
 the first message (`CHAT_SHEET_ID`, `CHAT_SEQ` script properties), never in the league workbook or the public feed.

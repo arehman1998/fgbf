@@ -1,0 +1,126 @@
+/* PC and browser layout (Abdul picked "A", 2026-12-24): left menu, all matchups on top, wide head-to-head, right rail.
+   Everything here is behind min-width:1100px, so phones and tablets are unchanged. Loaded after redesign.css. */
+@media not all and (min-width:1100px){.d-only{display:none!important}}
+
+@media (min-width:1100px){
+html body{padding:0 0 32px 232px;font-size:16px}
+html body .wrap{max-width:1500px;margin:0 auto;padding-left:24px;padding-right:24px}
+html body:not(#_) .bnav,#subtabs .subtabs,#subtabs .fx-tools{display:none}
+
+/* Left menu */
+#dnav{position:fixed;inset:0 auto 0 0;width:232px;z-index:20;display:flex;flex-direction:column;gap:10px;padding:16px 14px;background:#14141b;border-right:1px solid var(--line)}
+#dnav a{text-decoration:none;color:#d5d2dd}
+#dnav .d-logo{display:flex;gap:10px;align-items:center;color:var(--ink)}
+.d-logo b{display:block;font:700 italic 22px "Barlow Condensed",Inter,sans-serif}
+.d-logo small{color:var(--mute);font-size:12px}
+.d-links{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}
+.d-links p{margin:10px 10px 2px;font:700 italic 14px "Barlow Condensed",Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--hot)}
+.d-links a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;font-weight:600;font-size:15px}
+.d-links a:hover{background:var(--panel2)}
+#dnav .d-links a[aria-current=page]{background:var(--hot);color:#160800;--c:9px;clip-path:var(--cut)}
+#dnav .d-links .rdot,#dnav .d-links .tbadge{position:static;margin:0}
+#dnav .d-waiver{display:block;text-align:center;padding:12px;background:var(--hot);color:#160800;font-weight:800;font-size:14px;--c:10px;clip-path:var(--cut)}
+
+/* Top bar */
+html body:not(#_) header.top{padding:16px 0 10px}
+html body:not(#_) header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+html body header.top .brand{display:block;order:1;margin-right:auto}
+html body header.top .brand h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+html body:not(#_) header.top #wvlink.wvchip{display:none!important}
+#ptitle{font-size:40px}
+html body:not(#_) header.top .periodbar{order:3;display:flex;align-items:center;gap:14px;margin:0;font-size:13px}
+html body header.top .periodbar :is(#period,#pstatus){display:inline-block}
+html body header.top #updated{flex:0 0 auto;margin:0;font-size:13px;order:1}
+header.top .periodbar #period{order:0}header.top .periodbar #pstatus{display:none!important}
+header.top .periodbar .utils{order:2}
+header .utils>a{min-height:40px}
+html body:not(#_) header.top #lock:not([hidden]){display:flex;order:2;width:auto;margin:0;gap:12px;align-items:baseline;justify-content:flex-start}
+
+/* Page grid: content and right rail */
+html body main.wrap{display:grid;grid-template-columns:minmax(0,1fr) 270px;column-gap:16px;align-items:start}
+html body main.wrap>#side{grid-column:2;grid-row:3;top:12px}
+body[data-view=chat] main.wrap>#side{display:none}
+body[data-view=chat] main.wrap>#view{grid-column:1/-1}
+#side section{padding:14px}
+#side .sdwo li{font-size:14.5px}
+#side .crest{width:26px;height:26px;font-size:10px}
+
+/* Matchup */
+#view .mp-shell{max-width:none;margin:0;padding:0}
+#view .mp-period{margin:0 0 10px;max-width:420px}
+.d-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+#view .d-strip a{display:flex;flex-direction:column;gap:5px;padding:10px 12px;background:var(--panel);border-top:3px solid var(--line);color:var(--ink);text-decoration:none}
+#view .d-strip a:hover{background:var(--panel2)}
+#view .d-strip a[aria-current=page]{border-top-color:var(--hot);background:var(--panel2)}
+.d-team{display:flex;align-items:center;gap:8px;font-weight:700;min-width:0}
+.d-team>span:not(.crest){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d-team .crest{width:24px;height:24px;font-size:9px;flex:none}
+.d-team b{margin-left:auto;font:700 italic 22px "Barlow Condensed",Inter,sans-serif}
+.d-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.d-meta .status{font-size:11px;padding:1px 8px}
+.d-meta small{font-size:12px;color:var(--mute)}
+#view .mp-carousel-nav{display:none}
+#view .mp-scoreboard{padding:16px 18px}
+#view .mp-sides{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:center}
+#view .mp-side{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-auto-flow:row;column-gap:14px;align-items:center;border:0;background:none;padding:0}
+#view .mp-side .mp-identity{grid-column:1;grid-row:1/span 4;justify-content:flex-start;gap:14px}
+#view .mp-side>:not(.mp-identity){grid-column:2;justify-self:end}
+#view .mp-side .crest{width:64px;height:64px;font-size:20px}
+#view .mp-team-name{font-size:34px}
+#view .mp-record{font-size:13px}
+#view .mp-side .mtot{font-size:54px}
+#view .mp-projection,#view .mp-project-score,#view .mp-remaining{font-size:13px}
+#view .mp-sides>.mp-side:last-child{grid-template-columns:auto minmax(0,1fr)}
+#view .mp-sides>.mp-side:last-child .mp-identity{grid-column:2;justify-content:flex-start}
+#view .mp-sides>.mp-side:last-child>:not(.mp-identity){grid-column:1;justify-self:start}
+#view .mp-lineups{margin-top:14px;container-type:inline-size}
+#view .mp-pairs{gap:6px 10px}
+html body #view .mp-card{display:grid;grid-template-columns:48px minmax(0,1fr) auto;column-gap:10px;row-gap:6px;align-items:center;padding:9px 12px;text-align:left}
+html body #view .mp-card:nth-child(even){grid-template-columns:auto minmax(0,1fr) 48px;text-align:right}
+html body #view .mp-card>.portrait{width:48px;height:48px;grid-column:1;grid-row:1;margin:0}
+html body #view .mp-card>.mp-player-meta{grid-column:2;grid-row:1;padding:0}
+html body #view .mp-card>.mp-player-numbers{grid-column:3;grid-row:1;display:flex;flex-direction:column;align-items:flex-end;padding:0}
+html body #view .mp-card:nth-child(even)>.portrait{grid-column:3}
+html body #view .mp-card:nth-child(even)>.mp-player-numbers{grid-column:1;align-items:flex-start}
+html body #view .mp-card:nth-child(even) .mp-player-meta{justify-items:end}
+html body #view .mp-card>:is(.ptag,.mp-player-series,.d-days){grid-column:1/-1;grid-row:auto;margin:0;justify-self:stretch}
+#view .mp-player-meta .nm{font-size:23px}
+#view .mp-player-numbers .sc{font:700 italic 30px/1 "Barlow Condensed",Inter,sans-serif}
+#view .mp-player-numbers small{font-size:11px;color:var(--mute)}
+#view .mp-player-series{min-height:0;padding:6px 0 0;background:none}
+.d-days .fx-days>span{justify-content:center;font-size:12px;padding:4px 6px}
+.d-days .fx-nomatch{text-align:center}
+#view .mp-owner-action,#view .sharebtn{max-width:520px;margin-left:auto;margin-right:auto}
+/* Room for match days beside the name */
+@container (min-width:840px){
+  html body #view .mp-card{grid-template-columns:48px minmax(0,1fr) minmax(0,190px) 72px}
+  html body #view .mp-card:nth-child(even){grid-template-columns:72px minmax(0,190px) minmax(0,1fr) 48px}
+  html body #view .mp-card>.mp-player-numbers{grid-column:4}
+  html body #view .mp-card>:is(.mp-player-series,.d-days){grid-column:3;grid-row:1}
+  html body #view .mp-card:nth-child(even)>.portrait{grid-column:4}
+  html body #view .mp-card:nth-child(even)>.mp-player-meta{grid-column:3}
+  html body #view .mp-card:nth-child(even)>.mp-player-numbers{grid-column:1}
+  html body #view .mp-card:nth-child(even)>:is(.mp-player-series,.d-days){grid-column:2}
+  .d-days .fx-days>span{flex-direction:column;align-items:center;gap:0}
+}
+
+/* Standings */
+.fx-stand th{font-size:12px;height:36px}
+html body .fx-stand td,html body .fx-stand td.num{height:60px;font-size:16px}
+section[aria-labelledby=mu]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;align-content:start}
+section[aria-labelledby=mu]>.mhead{grid-column:1/-1}
+.fx-stand .tnm{font-size:17px}
+.fx-stand .rk b{font-size:24px}
+.fx-stand .crest{width:40px;height:40px;font-size:13px}
+
+/* Team roster and free agents: two columns */
+body[data-view=home] #view{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;align-content:start}
+body[data-view=home] #view>:not(.fx-pc){grid-column:1/-1}
+body[data-view=players] .fx-fa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+}
+/* Narrower PC windows: the rail drops under the page. */
+@media (min-width:1100px) and (max-width:1279px){
+  html body main.wrap{grid-template-columns:minmax(0,1fr)}
+  html body main.wrap>#side{grid-column:1;grid-row:auto;position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:start}
+  .d-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

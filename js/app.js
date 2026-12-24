@@ -623,6 +623,7 @@
       <span class="mp-player-numbers"><strong class="sc">${up ? avg ?? "—" : scoreHtml}</strong><small>${up ? "season avg" : avg ? "avg " + avg : "event pts"}</small></span>
       ${g.id === D.period.id && !g.final && base.flag ? flagTag(base.flag) : ""}
       ${up ? "" : `<span class="mp-player-series">${matchupOrbs(g,info)}</span>`}
+      ${up && g.id === D.period.id && !g.final ? `<span class="d-days d-only">${dayStrip(base)}</span>` : ""}
     </button>`;
   }
   function matchupPairs(g,left,right,a,b,part) {
@@ -642,6 +643,15 @@
     return `<div class="mp-period">${matchupArrow(prev && routeFor(prev),"Previous period","‹")}
       <label class="mp-period-choice"><select data-route aria-label="Scoring period">${groups.map(x => `<option value="${esc(routeFor(x))}"${x === g ? " selected" : ""}>${esc(week(x)+periodName(x.id))}</option>`).join("")}</select><small>${esc(range(g.start,g.end))}</small></label>
       ${matchupArrow(next && routeFor(next),"Next period","›")}</div>`;
+  }
+  // Desktop only (css/desktop.css): every matchup of the period across the top. Same finished values as the scoreboard.
+  function matchupStrip(g, pairings, index, phase) {
+    return `<nav class="d-strip d-only" aria-label="All matchups">${pairings.map((r, i) => {
+      const a = team(r.owner), b = team(r.opp), other = g.rows.find(x => x.owner === b.id && x.opp === a.id);
+      const est = g.id === D.period.id && !g.final ? estMatch(a.id) : null;
+      const line = (t, score) => `<span class="d-team">${crest(t)}<span>${tname(t)}</span><b>${ownerPoints(phase === "up" ? null : score)}</b></span>`;
+      return `<a href="#${esc(matchupRoute(g, r.owner))}"${i === index ? ' aria-current="page"' : ""}>${line(a, r.points)}${line(b, other?.points ?? r.against)}<span class="d-meta">${phaseBadge(g.final ? "final" : "provisional", phase)}${est ? `<small>est. ${pct0(est.win)}–${pct0(1 - est.win)}%</small>` : ""}</span></a>`;
+    }).join("")}</nav>`;
   }
   function teamView(key) {
     if (key === "scores" || key.startsWith("scores/")) return scoresView(key);
@@ -680,7 +690,7 @@
     const mayEdit = current && a.id === myTeam() && !(D.period.locked && !(Date.parse(curLockAt()) > Date.now()));
     const cta = mayEdit ? `<a class="mp-cta" href="#lineup">Set my lineup${Date.parse(D.period.lockAt) > Date.now() ? `<small>locks ${etFull(D.period.lockAt)}</small>` : ""}</a>`
       : g.id !== D.period.id ? `<a class="mp-cta" href="#matchup">Go to ${esc(periodName(D.period.id))}</a>` : "";
-    return `<section class="mp-shell">${heading}
+    return `<section class="mp-shell">${heading}${matchupStrip(g, pairings, index, phase)}
       <div class="mp-scoreboard" data-match-swipe data-prev="${esc(prior || "")}" data-next="${esc(after || "")}">
         <div class="mp-sides">${half(a,row.points,row.result,est,left)}<span class="mp-mid">${phaseBadge(g.final ? "final" : "provisional",phase)}${est ? "<small>Estimate</small>" : ""}</span>${half(b,other?.points ?? row.against,rResult,estOther,right)}</div>${forecast}
         ${controls}
@@ -3321,6 +3331,7 @@
       else a.removeAttribute("aria-label");
     });
     const title = $("#ptitle"); if (title) title.textContent = TITLES[grp] || "";
+    sideMenu(tab);
     // The hash #league also names the brand link, so the browser focuses it; let go of it.
     if (document.activeElement?.id === "league" && location.hash === "#league") document.activeElement.blur();
     let h = "";
@@ -3334,6 +3345,21 @@
     const more = MORE[cur];
     if (more) h += `<nav class="fx-more" aria-label="More pages">${more.map(([id, label]) => `<a href="#${id}"${id === tab ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
     $("#subtabs").innerHTML = h;
+  }
+  // Desktop left menu (index.html #dnav): mark the current page and repeat the phone tabs' badges.
+  function sideMenu(tab) {
+    const links = [...document.querySelectorAll("#dnav [data-r]")];
+    if (!links.length) return;
+    const has = r => links.some(a => a.dataset.r === r);
+    const cur = tab === "team" ? (location.hash.startsWith("#scores") ? "scores" : "matchup") : has(tab) ? tab : has(PARENT[tab]) ? PARENT[tab] : PARENT[PARENT[tab]];
+    const keys = dotKeys();
+    links.forEach(a => {
+      const r = a.dataset.r;
+      a.setAttribute("aria-current", r === cur ? "page" : "false");
+      a.querySelector(".tbadge, .rdot")?.remove();
+      const mark = r === "trades" ? (tradeCount() ? badge(tradeCount()) : "") : r === "moves" || r === "lineup" ? (dotOn(r, keys) ? rdot(true) : "") : r === "chat" ? (chat?.unread() ? rdot(true) : "") : "";
+      if (mark) a.insertAdjacentHTML("beforeend", mark);
+    });
   }
   // League chat (js/chat.js). Signing in, sessions and posting are the same as for Lineups, Trades and Moves.
   const chat = window.FGBFChat && C.lineupUrl ? window.FGBFChat({
@@ -3422,9 +3448,11 @@
     const me = myTeam();
     const st = D.teams.map((x, i) => `${i === 4 ? `<span class="hcut" aria-hidden="true"><span>Playoff line · top 4</span></span>` : ""}<a class="hst${x.id === me ? " mine" : ""}${i < 4 ? " in" : ""}" href="#${esc(x.id)}"><span class="hrk">${esc(x.standing)}${x.move ? moveTag(x.move) : ""}</span>${crest(x)}<span class="hn">${tname(x)}${titleBadge(x)}</span><span class="wl">${record(x.record)}</span></a>`).join("");
     const wo = D.teams.filter(x => x.waiver).sort((a, b) => Number(a.waiver) - Number(b.waiver));
-    el.innerHTML = `<section aria-labelledby="sdst"><div class="mhead"><h2 id="sdst">Standings</h2><a class="sub" href="#league">Full table ›</a></div><div class="sdlist">${st}</div></section>`
-      + (wo.length ? `<section aria-labelledby="sdwo"><div class="mhead"><h2 id="sdwo">Waiver order</h2><a class="sub" href="#moves">Moves ›</a></div><ol class="sdwo">${wo.map(x => `<li>${crest(x)}<span>${tname(x)}</span></li>`).join("")}</ol></section>` : "")
-      + `<section aria-labelledby="sdtx"><div class="mhead"><h2 id="sdtx">Recent moves</h2><a class="sub" href="#league">All ›</a></div>${txList(5, me)}</section>`;
+    const tab = document.body.dataset.view;
+    const stand = `<section aria-labelledby="sdst"><div class="mhead"><h2 id="sdst">Standings</h2><a class="sub" href="#league">Full table ›</a></div><div class="sdlist">${st}</div></section>`;
+    const order = (wo.length ? `<section aria-labelledby="sdwo"><div class="mhead"><h2 id="sdwo">Waiver order</h2><a class="sub" href="#moves">Moves ›</a></div><ol class="sdwo">${wo.map(x => `<li>${crest(x)}<span>${tname(x)}</span></li>`).join("")}</ol></section>` : "");
+    const moves = `<section aria-labelledby="sdtx"><div class="mhead"><h2 id="sdtx">Recent moves</h2><a class="sub" href="#league">All ›</a></div>${txList(5, me)}</section>`;
+    el.innerHTML = (tab === "league" ? order : stand) + (tab === "team" || tab === "league" ? "" : order) + (tab === "activity" ? "" : moves);
   }
 
   // Header button follows the league calendar (2026-12-14 review). Waiver claims open → Submit Waiver Claims; free agency →
