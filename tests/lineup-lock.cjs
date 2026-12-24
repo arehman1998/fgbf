@@ -43,7 +43,7 @@ assert.deepEqual([1, 2, 3, 4].map(k => tab[k][20]), ['Chin1', 'Chin2', 'Chin3', 
 assert.deepEqual([1, 2, 3, 4].map(k => tab[6 + k][25]), ['Tan1', 'Tan2', 'Tan3', 'Tan4']);   // off-roster pick replaced
 assert.ok(r.issues.some(x => x.includes('Gone')));
 assert.equal(st[9][18], 'Provisional'); assert.match(lc[4][0], /^🔒 LOCKED/);
-const w = log.map((x, i) => x === 'write min1.2' ? i : -1).filter(i => i >= 0);
-assert.equal(w.length, 64);
-assert.equal(log.slice(w[0], w[63] + 1).filter(x => x.startsWith('read')).length, 0);
+const w = log.map((x, i) => x.startsWith('write') ? i : -1).filter(i => i >= 0);
+assert.equal(w.length, 66);
+assert.equal(log.slice(w[0], w[65] + 1).filter(x => x.startsWith('read')).length, 0);
 console.log('PASS: lineup lock copies picks, keeps starters, no reads between writes');
