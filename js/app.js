@@ -619,7 +619,7 @@
     const scoreHtml = active ? pscoreHtml(base) : pointValue(score);
     const up = phase === "up", avg = Number.isFinite(st?.avg) ? pointValue(st.avg) : null;
     return `<button type="button" class="mp-card${bench ? " mp-bench" : ""}" data-player="${esc(base.player)}" data-match-period="${esc(g.id)}" data-match-owner="${esc(id)}" aria-label="${esc(base.player)} · ${esc(periodName(g.id))} stats">
-      <span class="mp-player-meta"><strong class="nm ${roleCls(base.role)}">${esc(base.player)}</strong>${roleBadge(base,base.role || "—")}</span>
+      ${portrait(base)}<span class="mp-player-meta"><strong class="nm ${roleCls(base.role)}">${esc(base.player)}</strong>${roleBadge(base,base.role || "—")}</span>
       <span class="mp-player-numbers"><strong class="sc">${up ? avg ?? "—" : scoreHtml}</strong><small>${up ? "season avg" : avg ? "avg " + avg : "event pts"}</small></span>
       ${g.id === D.period.id && !g.final && base.flag ? flagTag(base.flag) : ""}
       ${up ? "" : `<span class="mp-player-series">${matchupOrbs(g,info)}</span>`}
@@ -1234,10 +1234,12 @@
     const name=Object.hasOwn(alias,key)?alias[key]:key;
     const cdlId=Object.hasOwn(cdlPortraits,name)?cdlPortraits[name]:null;
     const path=Object.hasOwn(portraits,name)?portraits[name]:null;
-    const fallback=path?`https://dfpiiufxcciujugzjvgx.supabase.co/storage/v1/render/image/public/players/${path.split("?")[0]}?width=128&height=128&resize=cover`:"";
-    const src=cdlId?`https://telescope.callofduty.com/ts/codp/content/cdl/en/headshots/${cdlId}.png`:fallback;
+    // The small resized picture loads first (much lighter); the full-size official one is the backup.
+    const small=path?`https://dfpiiufxcciujugzjvgx.supabase.co/storage/v1/render/image/public/players/${path.split("?")[0]}?width=128&height=128&resize=cover`:"";
+    const official=cdlId?`https://telescope.callofduty.com/ts/codp/content/cdl/en/headshots/${cdlId}.png`:"";
+    const src=small||official, fallback=small?official:"";
     const badge=`<span class="initials" aria-hidden="true">${esc(key.slice(0,2).toUpperCase())}</span>`;
-    const image=src?`<img class="face" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="${esc(src)}"${cdlId&&fallback?` data-face-fallback="${esc(fallback)}"`:""}>`:"";
+    const image=src?`<img class="face" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="${esc(src)}"${fallback?` data-face-fallback="${esc(fallback)}"`:""}>`:"";
     return `<span class="portrait">${badge}${image}</span>`;
   }
   function miniFace(n) {
@@ -3092,7 +3094,7 @@
       note = last ? `${esc(last.label)}: ${pts(last.score)} pts · Final` : added ? `Added ${esc(String(txDate(added.date)).split(",")[0])}` : "";
     }
     return `<div class="fx-pc${bench ? " bench" : ""}" data-player="${esc(p.player)}" tabindex="0" role="button">
-      <div class="fx-pcrow"><span class="fx-slot ${r}" aria-hidden="true">${p.role === "SMG" ? "SMG" : p.role === "AR/Flex" ? "AR" : "?"}</span>${proLogo(p)}
+      <div class="fx-pcrow">${portrait(p)}${proLogo(p)}
         <span class="fx-who"><span class="fx-name"><span class="nm ${r}">${esc(p.player)}</span><span class="tag ${r}">${esc(p.role || "Role not set")}</span></span>
           <span class="fx-note">${note}${p.flag ? " " + flagTag(p.flag) : ""}</span></span>
         <span class="fx-num"><b>${live ? pscoreHtml(p) : pointValue(p.avg)}</b><small>${live ? (D.period.status === "final" ? "Final" : "Provisional") : "season avg"}</small></span></div>
@@ -3147,7 +3149,7 @@
       return m ? `${ymd(etDate(m.start), { weekday: "short" })} ${etClock(m.start)}` : "No match posted"; };
     const row = p => { const r = roleCls(p.role), wait = availLabel(p.player) === "On waivers";
       return `<li>${C.movesOn ? `<button type="button" class="fx-add" data-add="${esc(p.player)}" aria-label="Add ${esc(p.player)}">+</button>` : ""}
-        <button type="button" class="fx-pl" data-player="${esc(p.player)}">${proLogo(p)}
+        <button type="button" class="fx-pl" data-player="${esc(p.player)}">${portrait(p)}${proLogo(p)}
           <span class="fx-who"><span class="fx-name"><span class="nm ${r}">${esc(p.player)}</span><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${amTag(p.player)}</span>
             <span class="fx-note">${wait ? "On waivers · " : ""}${nextOf(p)}</span></span>
           <b class="fx-val">${pointValue(p.avg)}</b></button></li>`; };
