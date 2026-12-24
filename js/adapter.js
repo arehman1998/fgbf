@@ -190,7 +190,7 @@ window.FGBF_ADAPTER = (() => {
       teams: d.teams.slice(), // keep Standings 2.0 order
       matchups: d.matchups || [], lineups: d.lineups || [],
       periodNames: d.periodNames || {}, proSchedule: d.proSchedule || [], schedule: d.schedule || [], stats: d.stats || [], breakdown: d.breakdown || {}, results: d.results || [], weeks: d.weeks || [], bp: d.bp || [], transactions: d.transactions || null,
-      draft: d.draft || null, trades: d.trades || null, tradeInbox: d.tradeInbox || {}, lineupSaved: d.lineupSaved || null, amPlayers: d.amPlayers || null, waivers: d.waivers || null, newAm: d.newAm || [], periods, transfers: d.transfers || [], playerStatus: d.playerStatus || [],
+      teamRev: d.teamRev || 0, draft: d.draft || null, trades: d.trades || null, tradeInbox: d.tradeInbox || {}, lineupSaved: d.lineupSaved || null, amPlayers: d.amPlayers || null, waivers: d.waivers || null, newAm: d.newAm || [], periods, transfers: d.transfers || [], playerStatus: d.playerStatus || [],
       eventResults: d.eventResults || d.bp || [],
       estimates: d.estimates && d.estimates.v ? d.estimates : null,
       grades: d.grades && d.grades.v ? d.grades : null,

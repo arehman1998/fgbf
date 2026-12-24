@@ -109,6 +109,9 @@ function discordTick() {
       props.setProperty(sentKey, now.toISOString());
     });
 
+    // 1b. Game day phone alert: once per owner per day, when their first starter's series is about to begin.
+    try { gameDayPush_(getCtx, props, now); } catch (e) { console.error('game day: ' + e.message); }
+
     // 2. No-series-left heads-up (at most every CHECK_EVERY_MINUTES)
     var last = Number(props.getProperty('dc:lastCheck') || 0);
     if (now.getTime() - last >= CHECK_EVERY_MINUTES * 60000) {
@@ -260,10 +263,6 @@ function deadStarters_(ctx) {
   // event will have is already listed (static.json nextPeriod.proSeries).
   var np = ctx.st.nextPeriod || {}, started = per.some(function (m) { return m.start <= now; });
   var fullSlate = np.id === periodId && np.proSeries && per.filter(function (m) { return m.home && m.away; }).length >= np.proSeries;
-  var alias = function (v) { var t = String(v || '').trim(); return ({ nemensions: 'Nemi', tjhaly: 'Teej', tjhaley: 'Teej', scrappy: 'Scrap', deceives: 'Decieves' })[t.toLowerCase()] || t; };
-  var pros = {};
-  s.mc.forEach(function (r) { if (r[0] && r[1]) pros[alias(r[0]).toLowerCase()] = String(r[1]).trim(); });
-
   var status = function (pro) {
     var mine = per.filter(function (m) { return m.home === pro || m.away === pro; });
     if (future.some(function (m) { return !m.done && (m.home === pro || m.away === pro); })) return null;   // has a series
@@ -273,16 +272,48 @@ function deadStarters_(ctx) {
     return mine.length ? 'eliminated' : 'not playing this period';
   };
 
-  var res = [], rows = s.lc;
+  var res = [];
+  starters_(s).forEach(function (x) {
+    var why = status(x.pro);                                        // unknown team is already left out: say nothing rather than guess
+    if (why) res.push({ periodId: periodId, owner: x.owner, player: x.player, pro: x.pro, why: why });
+  });
+  return res;
+}
+
+// Only a phone alert (no Discord post). The workbook is opened only when a match is close and someone is still unalerted.
+var GAMEDAY_LEAD_MINUTES = 15;
+function gameDayPush_(getCtx, props, now) {
+  if (typeof pushQueue_ !== 'function' || pushSettings_(props).mode !== 'live') return;
+  var ctx = getCtx();
+  var close = ctx.matches.filter(function (m) {
+    return !m.done && m.start.getTime() - now.getTime() <= GAMEDAY_LEAD_MINUTES * 60000 && now.getTime() - m.start.getTime() <= 3600000;
+  });
+  if (!close.length) return;
+  var day = Utilities.formatDate(now, 'America/New_York', 'yyyy-MM-dd'), sent = {};
+  try { sent = JSON.parse(props.getProperty('dc:gameday') || '{}'); } catch (e) {}
+  if (sent.day !== day) sent = { day: day, owners: [] };
+  if (sent.owners.length >= Object.keys(OWNER_NAMES).length) return;
+  var s = sheet_(ctx), playing = {};
+  close.forEach(function (m) { if (m.periodId === s.periodId) { playing[m.home] = true; playing[m.away] = true; } });
+  var owners = pushOwners_(starters_(s).filter(function (x) { return playing[x.pro]; }).map(function (x) { return x.owner; }))
+    .filter(function (id) { return sent.owners.indexOf(id) < 0; });
+  if (!owners.length || !pushQueue_('gameDay', day + ':' + owners.join(','), owners)) return;
+  sent.owners = sent.owners.concat(owners);
+  props.setProperty('dc:gameday', JSON.stringify(sent));
+}
+
+// Each owner's 4 starters with their pro team, from Lineup Center. A player with no known pro team is left out.
+function starters_(s) {
+  var alias = function (v) { var t = String(v || '').trim(); return ({ nemensions: 'Nemi', tjhaly: 'Teej', tjhaley: 'Teej', scrappy: 'Scrap', deceives: 'Decieves' })[t.toLowerCase()] || t; };
+  var pros = {}, res = [], rows = s.lc;
+  s.mc.forEach(function (r) { if (r[0] && r[1]) pros[alias(r[0]).toLowerCase()] = String(r[1]).trim(); });
   for (var i = 0; i < rows.length; i++) {
     [0, 6].forEach(function (c) {
       if (!rows[i][c] || !/\(\s*\d+\s*[–-]\s*\d+/.test(rows[i][c + 2] || '')) return;
       var owner = String(rows[i][c]).trim();
       for (var j = i + 3; j < i + 7 && j < rows.length; j++) {
-        var name = alias(rows[j][c + 3]); if (!name) continue;
-        var pro = pros[name.toLowerCase()]; if (!pro) continue;    // unknown team: say nothing rather than guess
-        var why = status(pro);
-        if (why) res.push({ periodId: periodId, owner: owner, player: name, pro: pro, why: why });
+        var name = alias(rows[j][c + 3]), pro = name && pros[name.toLowerCase()];
+        if (pro) res.push({ owner: owner, player: name, pro: pro });
       }
     });
   }

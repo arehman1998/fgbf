@@ -58,6 +58,7 @@ One standalone project, **FGBF public feed** (not under the workbook's Extension
 | `GET /exec` | Feed JSON from the kept copy (kept up to 6 hours) |
 | `?fresh=1` | Rebuilds the feed if the copy is over 5 minutes old |
 | `?scoringPeriod=<tab>` | A Final period's scoring archive |
+| `?looks=1` | Owner-chosen team names and logos (`Teams.gs`) |
 | `?trade=1&a=&b=&give=&get=` | Trade analyzer estimate |
 | `?voteTotals=1`, `?pushConfig=1` | Veto counts; public alert settings |
 | `POST` | Sign-in, lineup, trades, moves and alert sign-up; each checks a PIN or session |
@@ -130,17 +131,23 @@ keeps a recent copy or shows "Scores temporarily unavailable" with the last-upda
 **Next period and lock.** These come from Season Setup dates and BP match times. The active period is "next" until its
 first match; then the following one is. With no BP match posted, the site shows the date and "time TBA".
 
+**Player page** (`#player/<name>`, `playerPage()` in `app.js`): news (Player Status note, Breaking Point moves, league adds,
+drops and processed trades), season averages and the game log. Linked from the player pop-up. Feed fields only; no script change.
+
 **Pages** (FGBF look, 2026-12-24; styles in [`css/redesign.css`](css/redesign.css), loaded after `site.css`). Bottom tabs:
 Matchup (launch page), Team (Roster, Lineup, Moves, Trades; `#roster/<id>` shows another team), Players (Search/Leaders =
 `#stats`, Free agents = `#players`, Schedule, Trade; Event and Compare sit under Leaders) and League (Standings, Playoffs =
-`#odds` plus bracket, Activity = `#activity`, History; power, all-play, all rosters and scoring sit under Standings;
-recap, hall of fame and draft under History). The "+" on a free agent only opens the Moves add form with that player
+`#odds` with the playoff picture and bracket, Activity = `#activity`, History; Power rankings (with all-play on the same
+page) and All rosters sit under Standings; recap and hall of fame under History; the draft board opens from Draft recap;
+How scoring works is linked from the footer). Long explanations are folded behind "How this works". The "+" on a free agent only opens the Moves add form with that player
 picked. The Christmas theme is off (`config.js` `christmas.on`).
 
 **PC and browser** (Abdul picked layout "A", 2026-12-24). At 1100px and wider, [`css/desktop.css`](css/desktop.css) swaps
 the bottom tabs for a left menu (`#dnav` in `index.html`), shows all four matchups above the head-to-head
 (`matchupStrip`), shows All scores as a two-by-two grid of all matchups (`scoreGrid`), adds each player's match days to the matchup cards, and keeps a right rail (`sideView`). Below 1100px
 nothing changes; desktop-only elements carry the class `d-only`.
+On Lineup, Moves and Trades the rail is hidden and the page splits into two columns (`.dcols`/`.dc` wrappers in `js/app.js`, `display:contents`
+on phones). On Chat the conversations are a list down the left, beside the messages.
 
 **Chat** (2026-12-24). League tab > Chat, or the speech-bubble button. One league room and a direct thread per pair of
 owners, behind the PIN sign-in. Messages live in a private spreadsheet, "FGBF Chat (private)", created by `Chat.gs` on
@@ -149,6 +156,12 @@ The commissioner can read them, direct ones included, and can delete a row to re
 12 seconds with Chat open and every 90 seconds elsewhere.
 A new message also sends a phone alert at once to the other enrolled owners (no text or names; at most one per
 conversation every 5 minutes for the league room, 1 minute for direct messages). Do not quote direct messages to anyone.
+
+**Team logo and name** (2026-12-24). Team > Roster > "Edit logo & name" (`#look`), behind the PIN sign-in. Owners
+pick a gallery picture (`logos/gallery/`), upload one (shrunk in the browser to a small square JPEG) or keep the default
+set in `config.js` `teamNames`. `feed/Teams.gs` stores each choice in a `TEAM_LOOK_<ID>` script property; the feed carries
+`teamRev`, and pages fetch `?looks=1` when it changes. Display only: scripts, the workbook and Discord keep owner names.
+The commissioner (`ar`) can reset any team from the same page.
 
 **Sign-in.** Visitors browse freely. A PIN is needed only to make changes. "Remember this device" lasts 14 days, otherwise
 30 minutes. The browser keeps a session token, never the PIN.
@@ -210,8 +223,10 @@ Keep `2.0`: Rosters 2.0 reads two cells from it.
 
 ## 6. Lineups
 
-- Four different players from the owner's roster, at most one AM. Five wrong PINs pause that team for 6 hours.
+- Four different players from the owner's roster, at most one AM. Five wrong PINs pause that team for 6 hours (guesses are counted one at a time, so sending many at once doesn't get past it).
 - A save goes to the owner's Private Lineup file and Lineup Submissions. The site shows only the save time.
+- **Tap to swap** (2026-12-24): "Swap players" on your own current matchup uses the same sign-in, private picks, save and
+  lock as the Lineup page. Nothing is sent until Save lineup. Test: `tests/matchup-swap.cjs`.
 - Locked from the period's first match until handoff. If the lock can't be read, saving is refused.
 - No saved lineup means last period's starters. A starter no longer on the roster is replaced and reported.
 
@@ -243,6 +258,8 @@ Keep `2.0`: Rosters 2.0 reads two cells from it.
   opening, roster warnings, weekly results, audit holds and corrections. Keep posts short and ping only affected owners.
 - **Phone alerts:** live since December, opt-in per device, with generic text only. Real delivery wasn't re-checked on
   December 24. Setting `PUSH_MODE` to `off` stops them.
+- **Game day:** `discordTick` sends one phone alert per owner per day, about 15 minutes before the first series with one
+  of their starters (Lineup Center). No Discord post. The site's Matchup page shows the series being played or next.
 - The "no series left" Discord post is off; the site shows it instead.
 
 ## 10. League rules

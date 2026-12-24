@@ -139,6 +139,10 @@ section.fx-stand{padding:0;margin:0;overflow:hidden}
 #view .mp-card:nth-child(even) .mp-player-meta{grid-column:2}
 #view .mp-card:nth-child(even) .mp-player-numbers{grid-column:1}
 #view .mp-card.mp-empty{grid-template-columns:1fr}
+/* Slimmer cards: tighter gaps so the logo and role tag share one line on a phone. */
+@media(max-width:1099px){html body #view .mp-card{column-gap:5px;row-gap:3px;padding:6px 7px}
+#view .mp-card .playerRole{gap:3px}#view .mp-card .playerRole>.tag{padding:0 3px}}
+#view .mp-note{margin:0 0 6px;font-size:12px;color:var(--mute);text-align:center}
 @media (min-width:1100px){html body:not(#_) .bnav{padding:6px max(12px,calc((100% - 1216px)/2))}}
 
 /* League chat and direct messages (js/chat.js) */
@@ -174,3 +178,56 @@ section.fx-stand{padding:0;margin:0;overflow:hidden}
   header .utils>#owner-account-link{padding:0 8px}
 }
 #chat-msgs .fine{border:0;margin:4px 0;padding:0}
+
+/* Team logo and name picker */
+.look-link{display:inline-block;margin-top:6px;font:600 13px Inter,sans-serif}
+.look-preview{display:flex;align-items:center;gap:14px;margin:14px 0 4px;font:italic 700 26px "Barlow Condensed",Inter,sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
+.look-preview .crest{width:72px;height:72px;font-size:22px}
+.look-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px}
+.look-grid button{padding:0;aspect-ratio:1;border:3px solid transparent;background:none;cursor:pointer}
+.look-grid button img{display:block;width:100%;height:100%}
+.look-grid button[aria-pressed="true"]{border-color:var(--gold)}
+.look-reset{list-style:none;padding:0;display:grid;gap:8px}
+.look-reset li{display:flex;align-items:center;gap:10px}
+.look-reset li span:not(.crest){flex:1}
+.look #look-form button[type="submit"]{min-height:48px;border:0;background:var(--hot);color:#0c0c10;font:700 16px Inter,sans-serif;cursor:pointer}
+.look #look-form button[type="submit"]:disabled{opacity:.55}
+
+/* Game day: the series with starters in this matchup, live or next. */
+#view .gd-card{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+#view .gd-card.on{border-color:var(--live)}
+#view .gd-card h2{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin:0 0 6px;font-size:15px}
+#view .gd-card.on h2{color:var(--live)}
+#view .gd-card h2 small{font:400 12px/1.3 Inter,sans-serif;color:var(--mute)}
+#view .gd-card ul{list-style:none;margin:0;padding:0}
+#view .gd-card li+li{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+#view .gd-match{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:6px;margin:0;font-size:12px;text-align:center}
+#view .gd-match .pro{width:24px;height:24px}
+#view .gd-match b{font-size:16px}
+#view .gd-sides{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+#view .gd-sides p{display:flex;flex-direction:column;gap:4px;margin:0;font-size:13px}
+#view .gd-sides p+p{align-items:flex-end;text-align:right}
+#view .gd-none{color:var(--mute);font-size:12px}
+#view .gd-n{color:var(--live)}
+
+/* Tap-to-swap on the matchup screen (your own side). */
+#view .mp-swapbar{margin:0 0 8px}
+#view .mp-swapbar.on{position:sticky;top:0;z-index:5;background:var(--panel);border:1px solid var(--hot);padding:8px}
+#view .mp-swapbar p{margin:4px 0}#view .mp-swapbar p.fine{border-top:0;padding-top:0}
+#view .mp-swapbar button{min-height:44px;padding:8px 14px;border:1px solid var(--hot);border-radius:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+#view .mp-swapbar button:disabled{opacity:.45;cursor:default}
+#view .mp-swapgo{width:100%}
+#view .mp-swapact{display:flex;gap:8px;margin-top:6px}
+#view .mp-swapact button{flex:1}
+#view .mp-swapact .mp-swapsave:not(:disabled){background:var(--hot);color:#160800}
+#view .mp-card.mp-swap{clip-path:none;outline:1px dashed var(--hot);outline-offset:-1px}
+#view .mp-card.mp-swap[aria-pressed="true"]{outline:3px solid var(--hot);outline-offset:-3px;background:rgba(255,106,43,.2)}
+
+/* Player page */
+.ppage section{margin-top:18px}
+.ppage .meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.pp-back{margin:0 0 8px}
+.pact a.pbtn{text-decoration:none;display:inline-flex;align-items:center}
+.pnews{list-style:none;margin:0;padding:0}
+.pnews li{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-bottom:1px solid var(--line,#3334)}
+.ppage .meta .own{display:inline-flex;align-items:center;gap:5px}

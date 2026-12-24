@@ -41,6 +41,8 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.voteTotals === '1') {
     try { return json_(voteTotals_()); } catch (err) { return json_('{"totals":[]}'); }
   }
+  // Owner-chosen team names and logos (Teams.gs).
+  if (e && e.parameter && e.parameter.looks === '1') return json_(JSON.stringify(publicTeamLooks_()));
   // Trade analyzer (Trades.gs): a read-only estimate from the kept copy, never a score.
   if (e && e.parameter && e.parameter.trade) {
     var out; try { out = analyzeTrade_(e.parameter); } catch (x) { out = { ok: false, error: 'The analyzer hit an error. Try again.' }; }
@@ -89,7 +91,11 @@ function warmFeed_(cache) {
 function buildRaw() {
   var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
   if (!id) throw new Error('Set the SHEET_ID script property.');
+  // Where a rebuild's time goes, one Executions log line per build.
+  var last = Date.now(), steps = [];
+  var mark = function (name) { var t = Date.now(); steps.push(name + ' ' + (t - last)); last = t; };
   var ss = SpreadsheetApp.openById(id);
+  mark('open');
   // read(tab, firstRow, firstCol, rows, cols): clamped to the tab's size, so a smaller tab never errors.
   var read = function (tab, r, c, nr, nc) {
     try {
@@ -100,12 +106,14 @@ function buildRaw() {
   };
   var lineupSheet = read('Lineup Center', 1, 1, 60, 15);
   var periodTab = String((lineupSheet[1] || [])[0] || '').split('•')[1];
+  mark('lineup');
 
   var avgSheet = ss.getSheetByName('average2.0');
   var avgRange = avgSheet.getRange(1, 1, Math.min(500, avgSheet.getMaxRows()), Math.min(200, avgSheet.getMaxColumns()));
   var avgVals = avgRange.getDisplayValues(), allForms = avgRange.getFormulas();
   // Only the block tag rows' formulas (they name the pro team / opponent); nothing else.
   var avgForms = avgVals.map(function (r, i) { return String(r[2] || '').trim().toLowerCase() === 'avg' ? allForms[i] : []; });
+  mark('averages');
 
   var tradeRows = read('Trade Proposals', 2, 1, 299, 12);
   var standingsHead = read('Standings 2.0', 1, 1, 1, 40)[0] || [], standings = read('Standings 2.0', 2, 1, 199, 40);
@@ -119,8 +127,9 @@ function buildRaw() {
   try { var sh2 = ss.getSheetByName('Standings 2.0');
     allPlay = allPlay_(sh2.getRange(2, 13, Math.min(199, sh2.getMaxRows() - 1), 8).getValues()); }
   catch (e) { console.error('allplay: ' + e); }
+  mark('standings');
 
-  return {
+  var out = {
     schema: 2,
     raw: {
       lineupSheet: lineupSheet,
@@ -139,6 +148,7 @@ function buildRaw() {
       proNames: read('Season Setup', 29, 1, 32, 1).map(function (r) { return r[0]; }),
       // Newly qualified AM logos use approved direct BP/CDL asset URLs. Never
       // publish arbitrary formulas or unrelated workbook data.
+      teamRev: Number(PropertiesService.getScriptProperties().getProperty('TEAM_LOOK_REV') || 0),
       teamAssets: (function(){
         if(typeof newAmTrustedLogo_!=='function')return [];
         var z=ss.getSheetByName('Season Setup'),r=z.getRange(29,1,32,2),v=r.getDisplayValues(),f=r.getFormulas();
@@ -174,6 +184,9 @@ function buildRaw() {
       builtAt: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX")
     }
   };
+  mark('rest');
+  console.log('feed build ms: ' + steps.join(', '));
+  return out;
 }
 
 // Breaking Point match list (public site data): recent results and upcoming/bracket series, so the site can show

@@ -111,7 +111,7 @@ window.FGBFChat = function (api) {
 
   function render(room) {
     const o = session();
-    if (!o) return `<section class="chat-signin"><h2>Chat</h2><p class="fine">League chat and direct messages are for signed-in owners.</p>${api.signIn()}</section>`;
+    if (!o) return `<section class="lineup chat-signin"><h2>Chat</h2><p class="fine">League chat and direct messages are for signed-in owners.</p>${api.signIn()}</section>`;
     S.me = S.me || o.team;
     S.room = room && room !== o.team && api.teams().some(t => t.id === room) ? room : "league";
     return `<section id="chat"><h2 class="vh">Chat</h2><nav id="chat-rooms" aria-label="Conversations"></nav>

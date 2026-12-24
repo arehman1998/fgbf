@@ -52,7 +52,7 @@ function doPost(e) {
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     act = String(req.action || '');
-    out = /^owner_session_(login|resume|logout)$/.test(act) ? ownerSessionAction_(req) : act.indexOf('chat_') === 0 ? handleChat(req) : act.indexOf('trade') === 0 ? handleTrade(req) : act.indexOf('moves') === 0 ? handleMoves(req) : handleLineup(req);   // chat: Chat.gs, trades: Trades.gs, moves: Moves.gs
+    out = /^owner_session_(login|resume|logout)$/.test(act) ? ownerSessionAction_(req) : act.indexOf('team_') === 0 ? handleTeam(req) : act.indexOf('chat_') === 0 ? handleChat(req) : act.indexOf('trade') === 0 ? handleTrade(req) : act.indexOf('moves') === 0 ? handleMoves(req) : handleLineup(req);   // team logo/name: Teams.gs, chat: Chat.gs, trades: Trades.gs, moves: Moves.gs
   }
   catch (err) { out = { ok: false, error: 'Request unconfirmed. Reload and check before retrying.' }; console.error(err); }
   if (out && out.ok && act !== 'owner_auth' && act !== 'load' && !/_load$/.test(act)) out.confirmedAt = Date.now();
@@ -135,14 +135,22 @@ function checkPin_(team, given) {
   var props = PropertiesService.getScriptProperties(), cache = CacheService.getScriptCache();
   var pin = props.getProperty('PIN_' + team.toUpperCase());
   if (!pin) return 'PINs are not set up for this team yet. Ask the commissioner.';
-  var triesKey = 'tries:' + team, tries = Number(cache.get(triesKey) || 0);
-  if (tries >= MAX_TRIES) return 'Too many wrong PINs. The form is paused for this team for a few hours. Try again later.';
-  if (!sameText(String(given || ''), pin)) {
-    cache.put(triesKey, String(tries + 1), TRY_WINDOW);
-    return 'Wrong PIN.';
-  }
-  if (tries) cache.remove(triesKey);
-  return null;
+  var triesKey = 'tries:' + team, paused = 'Too many wrong PINs. The form is paused for this team for a few hours. Try again later.';
+  if (Number(cache.get(triesKey) || 0) >= MAX_TRIES) return paused;
+  // Count one guess at a time. Without the lock, guesses sent at the same moment all read the same count and get past the limit.
+  // Callers must not already hold the user lock: it is taken and released here.
+  var guard = LockService.getUserLock();
+  if (!guard.tryLock(5000)) return 'League busy. Try again shortly.';
+  try {
+    var tries = Number(cache.get(triesKey) || 0);
+    if (tries >= MAX_TRIES) return paused;
+    if (!sameText(String(given || ''), pin)) {
+      cache.put(triesKey, String(tries + 1), TRY_WINDOW);
+      return 'Wrong PIN.';
+    }
+    if (tries) cache.remove(triesKey);
+    return null;
+  } finally { guard.releaseLock(); }
 }
 
 // One row per owner in the workbook's Lineup Submissions tab, replaced on each save.
@@ -302,6 +310,11 @@ function ownerSessionAction_(req) {
     var row = ownerSessionRows_(props, team).find(function(r){return sameText(r.digest,digest);});
     return row ? {ok:true,verified:true,until:row.until} : {ok:false,error:'Session expired. Sign in again.'};
   }
+  if (req.action === 'owner_session_login') {
+    if (!/^[a-f0-9]{64}$/.test(String(req.entropy || ''))) return {ok:false,error:'Invalid sign-in request.'};
+    var wrong = checkPin_(team, req.pin);   // before the lock below: checkPin_ takes it itself
+    if (wrong) return {ok:false,error:wrong};
+  }
   var guard = LockService.getUserLock();
   if (!ownerLock_(guard, req.action)) return {ok:false,error:'League busy. Try again shortly.'};
   try {
@@ -314,10 +327,7 @@ function ownerSessionAction_(req) {
       if (kept.length !== rows.length) props.setProperty(key, JSON.stringify(kept));
       return {ok:true,verified:true};
     }
-    if (req.action !== 'owner_session_login' || !/^[a-f0-9]{64}$/.test(String(req.entropy || '')))
-      return {ok:false,error:'Invalid sign-in request.'};
-    var bad = checkPin_(team, req.pin);
-    if (bad) return {ok:false,error:bad};
+    if (req.action !== 'owner_session_login') return {ok:false,error:'Invalid sign-in request.'};
     var token = req.entropy + Utilities.getUuid().replace(/-/g,'').toLowerCase();
     var until = Date.now() + (req.remember === true ? 14 * 86400000 : 1800000);
     var digest = ownerSessionDigest_(team, token, props.getProperty('PIN_' + team.toUpperCase()));
