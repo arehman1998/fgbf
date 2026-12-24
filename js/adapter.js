@@ -72,17 +72,24 @@ window.FGBF_ADAPTER = (() => {
   function merge(d, st) {
     const colors = st.teamColors || {}, dates = (st.periods || {})[d.period.id] || {};
     const period = { ...d.period, start: d.period.start || dates.start, end: d.period.end || dates.end };
-    let nextPeriod = d.nextPeriod || null;
+    const setup = d.setupPeriods || [];
+    let nextPeriod = setup.some(p => p.id === d.period.id) ? upcomingPeriod(setup, d.bp || [], d.period, Date.now()) : d.nextPeriod || null;
     if (nextPeriod && st.nextPeriod && st.nextPeriod.id === nextPeriod.id) nextPeriod = { ...st.nextPeriod, ...nextPeriod };
+    const active = new Set([d.period.id, nextPeriod && nextPeriod.id]);
     // Exact times come from the static list (Breaking Point). Series the sheet confirms that aren't in it yet show their date only.
     const known = new Set((st.proSchedule || []).map(s => s.breakingPointMatch).filter(Boolean));
     const extra = (d.slate || []).filter(s => !s.breakingPointMatch || !known.has(s.breakingPointMatch)).map(s => ({
       periodId: s.periodId, date: s.date, start: null, round: "", home: s.home, away: s.away,
       homeLogo: s.home ? `logos/pro/${slug(s.home)}.png` : null, awayLogo: s.away ? `logos/pro/${slug(s.away)}.png` : null,
       breakingPointMatch: s.breakingPointMatch }));
+    const listed = new Set([...known, ...extra.map(s => s.breakingPointMatch)].map(String));
+    const logo = n => n ? `logos/pro/${slug(n)}.png` : null;
+    const fromBp = (d.bp || []).filter(m => !m.w && m.start && active.has(m.periodId) && !listed.has(String(m.id))).map(m => ({
+      periodId: m.periodId, start: m.start, round: m.round || "", home: m.t1 || null, away: m.t2 || null,
+      homeLogo: logo(m.t1), awayLogo: logo(m.t2), breakingPointMatch: String(m.id) }));
     return { ...d, period, nextPeriod, source: "",
       teams: d.teams.map(t => ({ ...t, color: t.color || colors[t.id] })),
-      proSchedule: [...(st.proSchedule || []).map(fillTeams([...(d.bp || []).filter(m => m.t1 && m.t2).map(m => ({ breakingPointMatch: m.id, home: m.t1, away: m.t2 })), ...(d.slate || [])])), ...extra] };
+      proSchedule: [...(st.proSchedule || []).map(fillTeams([...(d.bp || []).filter(m => m.t1 && m.t2).map(m => ({ breakingPointMatch: m.id, home: m.t1, away: m.t2 })), ...(d.slate || [])])), ...extra, ...fromBp] };
   }
 
   // Season Setup rows from the feed: [name, event id, start, end, tab, status]. Draft rows are left out.
@@ -98,6 +105,25 @@ window.FGBF_ADAPTER = (() => {
     const same = periods.filter(p => p.ev === String(ev));
     const hit = same.find(p => p.start <= day && day <= p.end);
     return hit ? hit.id : same.length === 1 ? same[0].id : null;
+  }
+
+  // The period owners are preparing for: the active one until its first match starts, then the one after it.
+  // Dates come from Season Setup; the lock is that period's first Breaking Point match. If the earliest match we know of
+  // starts more than 3 days after the period does, its first match is missing from the list, so no lock time is given.
+  function upcomingPeriod(periods, bp, current, now) {
+    const i = periods.findIndex(p => p.id === current.id);
+    if (i < 0) return null;
+    const starts = p => bp.filter(m => m.periodId === p.id && m.start).map(m => Date.parse(m.start)).filter(Number.isFinite);
+    const midnight = ymd => { // 12:00 a.m. ET
+      const noon = new Date(ymd + "T12:00:00Z");
+      const hour = Number(noon.toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }));
+      return Date.parse(ymd + "T00:00:00Z") + (12 - hour) * 3600000; };
+    const first = p => { const t = Math.min(...starts(p)); return t <= midnight(p.start) + 3 * 86400000 ? t : null; };
+    const begun = current.locked || now >= (first(periods[i]) || midnight(periods[i].start));
+    const p = periods[begun ? i + 1 : i];
+    if (!p) return null;
+    const lock = first(p);
+    return { id: p.id, label: p.name || p.id, start: p.start, end: p.end, state: p.status, ...(lock ? { lockAt: new Date(lock).toISOString() } : {}) };
   }
 
   // opts.fresh: ask the feed to re-read the sheet if its kept copy is over a minute old (slower).
@@ -132,6 +158,7 @@ window.FGBF_ADAPTER = (() => {
       if (d) {
         const withPeriod = m => ({ ...m, periodId: (sp.length ? periodFor(sp, m.ev, m.start) : evp[String(m.ev)]) || null });
         d.bp = bpRaw.map(withPeriod);
+        d.setupPeriods = sp;
         // Retain finished archive matches when they age out of the feed's recent results window.
         d.eventResults = [...new Map([...(st.bp || []).map(withPeriod), ...d.bp].filter(m => m.w)
           .map(m => [String(m.id), { ...m, periodId: m.periodId || evp[String(m.ev)] || null }])).values()];

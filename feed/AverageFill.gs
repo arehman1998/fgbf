@@ -22,6 +22,34 @@ var AVG_WIN_COL = 8, AVG_LOSS_COL = 9;   // H = Win, I = Loss
 function refreshAverage() { var r = averageFill_(false, runStats_(true)); logAverage_(r); return r.writes.length; }
 function previewAverage() { var r = averageFill_(true, runStats_(true)); logAverage_(r); return r.writes.length; }
 
+// Stage averages S1–S4 (columns D:G). A label may read "1.1" or, if Sheets made it a number, "1.10": both match.
+var AVG_STAGES = ['^(min1[.]|1[.]|Major 1)', '^(Minor 2|Qualifier|Major 2)', '^(Minor 3|3[.]|Major 3)', '^(4[.]|Major 4)'];
+
+function stageAverageFormula_(row, label, stage) {
+  var pts = '$M' + row + ':$CG' + row, tags = '$M$' + label + ':$CG$' + label;
+  return '=IFERROR(AVERAGE(FILTER(' + pts + ',ISNUMBER(' + pts + '),REGEXMATCH(TO_TEXT(' + tags + '),"' + AVG_STAGES[stage] + '"))),"")';
+}
+
+// Run once by hand (Dec 24, 2026): swaps the old S1–S4 formulas, which missed most periods, for the ones above.
+// Touches only cells that still hold the exact old formula; running it again changes nothing.
+function previewStageAverages() { return stageAverages_(true); }
+function fixStageAverages() { return stageAverages_(false); }
+function stageAverages_(dryRun) {
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  var sh = ss.getSheetByName(AVG_TAB), forms = sh.getRange(1, 4, sh.getLastRow(), 4).getFormulas(), n = 0;
+  var old = /^=IFERROR\(AVERAGEIF\(\$?M\$(\d+):\$?CG\$\1,"(min1\.1|[234]\.\*)",\$?M(\d+):\$?CG\3\),""\)$/;
+  forms.forEach(function (cells, i) {
+    cells.forEach(function (f, c) {
+      var m = String(f).replace(/\s/g, '').match(old);
+      if (!m || Number(m[3]) !== i + 1 || m[2] !== ['min1.1', '2.*', '3.*', '4.*'][c]) return;
+      n++;
+      if (!dryRun) sh.getRange(i + 1, 4 + c).setFormula(stageAverageFormula_(i + 1, Number(m[1]), c));
+    });
+  });
+  Logger.log((dryRun ? 'Would replace ' : 'Replaced ') + n + ' stage average formulas in ' + AVG_TAB);
+  return n;
+}
+
 function logAverage_(r) {
   (r.colors || []).slice(0, 40).forEach(function (c) { Logger.log(a1_(c.row, c.col) + ' background → ' + c.name + '  (' + c.why + ')'); });
   Logger.log('average2.0: ' + r.writes.length + ' cells to write · ' + r.issues.length + ' issues' + (r.check ? ' · ' + r.check : ''));
@@ -225,7 +253,8 @@ function averageFill_(dryRun, stats) {
 
   if (!dryRun) out.writes.forEach(function (w) {
     var cell = av.getRange(w.row, w.col);
-    if (w.formula) cell.setFormula(w.val); else cell.setValue(w.val);
+    // Period names stay text: Sheets would turn '1.1' into the number 1.10, which no longer matches Season Setup.
+    if (w.formula) cell.setFormula(w.val); else cell.setNumberFormat('@').setValue(w.val);
   });
   if (!dryRun) out.colors.forEach(function (c) { av.getRange(c.row, c.col).setBackground(c.hex); });
   if (!dryRun) SpreadsheetApp.flush();
