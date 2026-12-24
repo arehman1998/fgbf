@@ -1,6 +1,6 @@
 # FGBF 2027: technical handoff for ChatGPT
 
-Last updated: **December 17, 2026** (player performance dashboard; manual period readiness installation pending). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
+Last updated: **December 24, 2026** (app cleanup: Home tab, tap-to-swap lineup, player search; phone alerts are live). Keep this file current: see [section 15](#15-keeping-this-handoff-current).
 
 This file is the single starting point for an assistant (ChatGPT or another AI) that helps the commissioner with
 FGBF 2027, the eight-owner Call of Duty League fantasy league. Read it fully before you touch the workbook, the
@@ -378,10 +378,9 @@ Dec 15. PR #116 was deployed as version 34. The subsequent Trades.gs fix require
   (Standings 2.0 Playoff status) and none from the 4.3 (playoffs) lock on.
 - Accept → 24 h league review. 4 of the 6 uninvolved owners can veto; anonymous (only the count is shown; voters in
   Script properties `veto:T-###`). No commissioner veto. Accepting cancels other open offers involving the same players.
-- Statuses: Proposed (private to the two owners) → Declined / Cancelled / Expired / Under review → Vetoed / Approved → **Processed**.
-- **Manual step (commissioner):** when a trade is Approved, move the players in Rosters 2.0 and the owners'
-  Private Lineup eligible lists (D7:D12, and B/C if needed), add a "Trade" row to Transactions, set Status to Processed.
-  Traded players play for their new team from the next period.
+- Statuses: Proposed (private to the two owners) → Declined / Cancelled / Expired / Under review → Vetoed / **Processed**.
+- **No manual step:** when the review ends without 4 vetoes, `Trades.gs` moves the players and logs it itself, then sets
+  Status to Processed (Approved is a legacy status; never replay old rows). Traded players play for their new team from the next period.
 - Trade analyzer: best 4 of 6 by List2.0 season average before/after, shown as "estimate, not a score".
 
 ---
@@ -565,7 +564,7 @@ python3 -m http.server 8000      # then open http://localhost:8000/
 4. **Don't decide results.** W/L/T, Provisional/Final and rank come from Standings 2.0. Don't mark a week Final by hand; if asked, use `finishWeekNow()` after checking BP.
 5. **Don't rename or move tabs, headers or blocks** (section 4.3). Don't reorder Standings 2.0 rows by hand (`rankLeagueNow()` does it).
 6. **Don't edit Season Setup rows 2–24 or 29–44** except to add/fix a period or logo the commissioner approves (scripts read them).
-7. **Don't touch rosters during a Moves claim run**, and don't process waivers by hand: Moves.gs does it. Only Approved trades are processed by hand (section 8).
+7. **Don't touch rosters during a Moves claim run**, and don't process waivers by hand: Moves.gs does it. Trades are applied by Trades.gs, never by hand (section 8).
 8. **Don't open or quote private data:** Commissioner Waivers, Private Lineup picks, Waiver Claims, Script properties, `veto:*` voters, owner emails, PINs, webhook URL.
 9. **Don't create, delete or duplicate triggers**, and don't run `makePins` (it replaces every PIN). Use the `setup*` / `stop*` functions only when asked.
 10. **Don't create a new web app deployment** (new URL breaks the site); always "New version" on the existing one.
@@ -596,7 +595,7 @@ The shared roleBadge helper places a separate pro team logo before the role. Use
 
 ### Optional OneSignal push notifications · December 16
 
-Pending installation, disabled unless PUSH_MODE is test or live and both ONESIGNAL_APP_ID and ONESIGNAL_REST_API_KEY are configured. See [Push setup](feed/PUSH.md). The separate worker scope /fgbf/push/onesignal/ preserves the offline worker. Owners explicitly enroll each device with their normal PIN; only subscription IDs and verified owner IDs are stored in private Script properties. No PIN, offer, claim or player details go to OneSignal. Generic messages are queued from confirmed existing events and drained by discordTick after its existing work and locks. No new triggers or sheet changes. Test mode restricts enrollment and test delivery to AR. Set PUSH_MODE=off to disable sending immediately. Live phone delivery is not verified until the commissioner confirms the test.
+**Installed and live (checked December 24, 2026: `?pushConfig=1` returns available, not test-only).** Sending still depends on PUSH_MODE and both OneSignal properties. Real delivery to a phone has not been re-verified.  See [Push setup](feed/PUSH.md). The separate worker scope /fgbf/push/onesignal/ preserves the offline worker. Owners explicitly enroll each device with their normal PIN; only subscription IDs and verified owner IDs are stored in private Script properties. No PIN, offer, claim or player details go to OneSignal. Generic messages are queued from confirmed existing events and drained by discordTick after its existing work and locks. No new triggers or sheet changes. Test mode restricts enrollment and test delivery to AR. Set PUSH_MODE=off to disable sending immediately. Live phone delivery is not verified until the commissioner confirms the test.
 
 ### Persistent account sign-in (pending deployment)
 
@@ -631,3 +630,11 @@ At the start of each new chat, before generating the requested work, state the e
 
 AM intake is now per team: a qualified AM team is installed and its new players registered as soon as BP lists it in the target event on two polls 10+ minutes apart and its BP team page shows four stable player IDs, without waiting for all four berths (commissioner chose BP-only on Dec 18; the CDL bracket is not a supported public source). Details, placement rules and test status: `feed/NEW_AM.md` (section "Per-team intake", Dec 18). Reviewed manifest fallback accepts 1–4 teams. Native mixed-workbook installer test PASSED Dec 18 (run #4, after fixing the "Complete" period status and template-row bugs it found). Dec 23: future Pro-Am tabs (Minor 2, Major 2, Minor 3) verified identical to min1.2; native isolated AM claim award/recovery PASSED (20/20). Still open: desktop/installed-PWA owner regression against an isolated backend. All feature flags remain off; not merged or deployed.
 
+## App cleanup · December 24, 2026
+
+- Bottom nav: Matchup (still the launch page), **Home** (`#home`, `#myteam` is an alias), Players, League, Manage. Event moved to Players > Event (`#event` links still work).
+- No automatic sign-in redirect; visitors see scores first. Sign-in is asked only to make changes.
+- The big header button shows only for waiver claims, the last 48 hours before a lock, or a live matchup; otherwise a small Waivers link.
+- Lineup: tap a starter and a bench player to swap (replaces the dropdowns). Same `save` action and checks.
+- Stats has a player search. The public move list no longer shows the Transactions "Note" column (it is still in the feed, so keep private text out of it).
+- `discordTick` now rebuilds the feed copy once it is 3 hours old (`keepFeedWarm_` in `Discord.gs`), so quiet weeks don't leave a cold, slow first load. Needs `Discord.gs` pasted into the editor.
