@@ -36,13 +36,14 @@ assert.equal(env.playerCrest("Unlisted player"),"");
 const cdlTeams = new Set(Object.entries(env.C.proCodes).filter(([code]) => !["HUNT","OMTB","GP","M8G"].includes(code)).map(([,name]) => name));
 const cdlPlayers = env.D.stats.filter(p => cdlTeams.has(p.proTeam));
 assert.equal(cdlPlayers.length, 48);
-// The official headshot is loaded first only when there is no small picture; otherwise it is the backup.
-for (const player of cdlPlayers) assert.match(env.portrait(player), /(src|data-face-fallback)="https:\/\/telescope\.callofduty\.com\/[^" ]+\/headshots\/\d+\.png"/);
+// Every known headshot loads the app's own copy first, with the source picture as the backup.
+const faces = require("node:fs");
+for (const player of cdlPlayers) assert.match(env.portrait(player), /src="logos\/faces\/[a-z0-9]+\.webp" data-face-fallback="https:\/\/telescope\.callofduty\.com\/[^" ]+\/headshots\/\d+\.png"/);
 for (const [name, id] of [["Alluka",750],["Nemensions",753],["TJHaLy",97],["Owakening",227],["JoeDeceives",550],["04",586]]) {
   assert.match(env.portrait({player:name}), new RegExp(`/headshots/${id}\\.png`));
 }
-assert.match(env.portrait({player:"Simp"}), /src="https:\/\/[^" ]+supabase\.co\/[^" ]+width=128[^>]+data-face-fallback="https:\/\/telescope\.callofduty\.com\//);
-assert.match(env.portrait({player:"Lunarz"}), /src="https:\/\/[^" ]+supabase\.co\//);
+for (const player of env.D.stats) { const src = env.portrait(player).match(/src="(logos\/faces\/[^"]+)"/); if (src) assert.ok(faces.existsSync(src[1]), src[1]); }
+assert.match(env.portrait({player:"Lunarz"}), /src="logos\/faces\/lunarz\.webp" data-face-fallback="https:\/\/[^" ]+supabase\.co\//);
 assert.doesNotMatch(env.portrait({player:"Ronin"}), /<img/);
 env.D={stats:[{player:"Scrap",proTeam:"TX"}]};
 assert.match(env.playerLabel("Scrappy"),/optic-texas.png/);
