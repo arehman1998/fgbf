@@ -21,7 +21,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css?v=202612241015">
 <link rel="stylesheet" href="css/signin.css?v=202612162025">
-<link rel="stylesheet" href="css/redesign.css?v=202612242359">
+<link rel="stylesheet" href="css/redesign.css?v=202612250030">
 <link rel="stylesheet" href="css/desktop.css?v=202612242300">
 <style>
 #view .league-review{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#261e16;color:#fff3dc;border:1px solid #ffb655;border-left:5px solid #ffb655;border-radius:12px;padding:14px 16px;margin:0 0 14px;font:500 14px/1.45 system-ui;text-decoration:none;overflow-wrap:anywhere}
@@ -62,8 +62,9 @@
   <div id="picker"></div>
   <div id="view" aria-live="polite"></div>
   <aside id="side" aria-label="League sidebar"></aside>
-  <footer><p>Scores, records and Final results are the league's official numbers; this site only shows them. With your PIN you can set your own lineup, make, answer or veto trades, and make waiver claims and free agent pickups. Every move is checked before it counts.</p>
+  <footer><p>Official scores and results come from the league sheet. Roster moves need your PIN.</p>
     <details class="about"><summary>About the data (commissioner notes)</summary>
+      <p>Scores, records and Final results are the league's official numbers; this site only shows them. With your PIN you can set your own lineup, make, answer or veto trades, and make waiver claims and free agent pickups. Every move is checked before it counts.</p>
       <p>Scores, records and Provisional/Final status come from the league workbook through a read-only public feed, as finished values. Nothing is scored on this site.</p>
       <ul>
         <li>Standings, W–L, points for/against, streak, rank movement, waiver order, playoff status and the Final/Provisional result of each week: Standings 2.0. Rank order is its Rank column (win %, then Final points for, then head-to-head).</li>
@@ -84,7 +85,7 @@
 <script defer src="js/push.js?v=202612242345"></script>
 <script defer src="js/player-dashboard.js?v=202612170055"></script>
 <script defer src="js/chat.js?v=202612242300"></script>
-<script defer src="js/app.js?v=202612242359"></script>
+<script defer src="js/app.js?v=202612250030"></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>
