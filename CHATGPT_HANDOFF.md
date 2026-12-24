@@ -621,3 +621,13 @@ Player clicks from Stats, Event and Matchup share period score, series/map histo
 - When a PR is merged and its scripts are installed, remove it from the "Install status" note in section 2.3 and bump the known web app version in 2.2.
 - When an open item in section 12 is done, delete it (or move it to section 11).
 - Never add secrets; add the **name** of the Script property instead.
+
+
+## Commissioner usage approval preference (Dec 17, 2026)
+
+At the start of each new chat, before generating the requested work, state the expected credit/usage cost and ask for approval. If exact credits are unavailable, say so rather than inventing a number; provide a qualitative estimate and the lowest-usage useful approach. A clear "continue" or "do it now" authorizes the stated work. Avoid repeating completed tests, checkpoint long work, and provide a short handoff before the context/usage grows unnecessarily. This preference is intended for all projects and future chats; it is recorded here for FGBF continuity, not a change to account-wide ChatGPT settings.
+
+## Issue 146 status (Dec 18, 2026, draft PR 149)
+
+AM intake is now per team: a qualified AM team is installed and its new players registered as soon as BP lists it in the target event on two polls 10+ minutes apart and its BP team page shows four stable player IDs, without waiting for all four berths (commissioner chose BP-only on Dec 18; the CDL bracket is not a supported public source). Details, placement rules and test status: `feed/NEW_AM.md` (section "Per-team intake", Dec 18). Reviewed manifest fallback accepts 1–4 teams. Native mixed-workbook installer test PASSED Dec 18 (run #4, after fixing the "Complete" period status and template-row bugs it found). Dec 23: future Pro-Am tabs (Minor 2, Major 2, Minor 3) verified identical to min1.2; native isolated AM claim award/recovery PASSED (20/20). Still open: desktop/installed-PWA owner regression against an isolated backend. All feature flags remain off; not merged or deployed.
+
