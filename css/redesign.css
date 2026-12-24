@@ -4,7 +4,7 @@ html:root[data-theme]{color-scheme:dark;--up:#7fc0ff;--live:#6fe3a0;--bg:#0c0c10
   --ar:#7fb2ff;--smg:#5fe08f;--none:#d5d2dd;--hot:#ff6a2b;--gold:#ffc857;--prov:#ffc857;--fin:#5fe08f;--head:#0c0c10;--drop:#ff8d8d;
   --cut:polygon(0 0,calc(100% - var(--c,12px)) 0,100% var(--c,12px),100% 100%,var(--c,12px) 100%,0 calc(100% - var(--c,12px)))}
 body{background:var(--bg)}
-h1,h2,h3,#ptitle,.bnav a,.subtabs a,.fx-name .nm,.fx-num b,.fx-val,.fx-slot,.stand .rk b{font-family:"Barlow Condensed",Inter,sans-serif;font-style:italic;text-transform:uppercase}
+h1,h2,h3,#ptitle,.bnav a,.subtabs a,.fx-name .nm,.fx-num b,.fx-val,.stand .rk b{font-family:"Barlow Condensed",Inter,sans-serif;font-style:italic;text-transform:uppercase}
 main.wrap{padding-left:12px;padding-right:12px}
 a{color:#ff8d5c}
 
@@ -75,8 +75,6 @@ section.fx-hero{border-top:3px solid var(--hot);padding:12px;margin:0;display:fl
 .fx-pc.bench .fx-name .nm{font-style:italic;font-weight:600}
 .fx-pc:not(.bench) .fx-name .nm{font-style:normal}
 .fx-pcrow{display:flex;gap:9px;align-items:center}
-.fx-slot{flex:none;width:34px;height:38px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;background:var(--panel2);color:var(--none);--c:8px;clip-path:var(--cut)}
-.fx-slot.ar{background:#172a45;color:var(--ar)}.fx-slot.smg{background:#173527;color:var(--smg)}
 .fx-pro{flex:none;width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:#fff;color:#111;--c:5px;clip-path:var(--cut)}
 .fx-pro .pro{width:22px;height:22px;object-fit:contain;background:none;border:0;padding:0;margin:0;color:#111}
 .fx-who{flex:1;display:flex;flex-direction:column;min-width:0;text-align:left}
@@ -129,6 +127,18 @@ section.fx-stand{padding:0;margin:0;overflow:hidden}
 .fx-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .fx-side small{font-size:10px;font-weight:700}.fx-side small.add{color:var(--smg)}.fx-side small.drop{color:var(--drop)}
 .fx-side .fx-name .nm{font-size:16px}
+/* Headshots */
+.fx-pcrow>.portrait{width:44px;height:44px}
+.fx-pl>.portrait{width:36px;height:36px}
+#view .mp-card{grid-template-columns:30px minmax(0,1fr) auto}
+#view .mp-card:nth-child(even){grid-template-columns:auto minmax(0,1fr) 30px}
+#view .mp-card>.portrait{width:30px;height:30px;grid-row:1;grid-column:1}
+#view .mp-card .mp-player-meta{grid-column:2}
+#view .mp-card .mp-player-numbers{grid-column:3}
+#view .mp-card:nth-child(even)>.portrait{grid-column:3}
+#view .mp-card:nth-child(even) .mp-player-meta{grid-column:2}
+#view .mp-card:nth-child(even) .mp-player-numbers{grid-column:1}
+#view .mp-card.mp-empty{grid-template-columns:1fr}
 @media (min-width:1100px){html body:not(#_) .bnav{padding:6px max(12px,calc((100% - 1216px)/2))}}
 
 /* League chat and direct messages (js/chat.js) */
