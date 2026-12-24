@@ -19,6 +19,9 @@ var PUSH_EVENTS = {
   roster: ['Pro roster news','A player on your roster has a status change. Check Lineup.','#lineup',12*3600],
   sub: ['Automatic lineup substitution','Open your matchup to see the substitution.','#matchup',12*3600],
   final: ['Weekly results are final','Open Event to view the published fantasy results.','#event',12*3600],
+  // Chat (Chat.gs) sends these itself, at once; they never wait in the queue. No message text or names.
+  chatLeague: ['New league message','Open Chat to read it.','#chat',3600],
+  chatDirect: ['New private message','Open Chat to read it.','#chat',12*3600],
   test: ['FGBF notification test','Your device can receive FGBF notifications.','#alerts',600]
 };
 

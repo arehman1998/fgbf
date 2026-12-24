@@ -10,12 +10,16 @@
  * property. Whoever owns that file (the commissioner) can read every message,
  * direct ones included, and can delete a row to remove a message.
  *
+ * A new message alerts the other owners' enrolled phones (Push.gs), without its text or the sender's name.
+ *
  * Actions:
  *   chat_load  {team, session, rev?}                 → view {rev, me, rooms} or {rev, unchanged}
  *   chat_send  {team, session, to, text, requestId}  → view (to: "league" or an owner id)
  */
 var CHAT_HEAD = ['Id', 'Sent (ET)', 'Room', 'From', 'Message'];
 var CHAT_MAX_TEXT = 500, CHAT_PER_ROOM = 100, CHAT_PER_MINUTE = 15;
+// One alert per conversation per phone owner in this many seconds, so a busy room doesn't buzz on every line.
+var CHAT_QUIET = { league: 300, direct: 60 };
 
 function handleChat(req) {
   var team = String(req.team || '').toLowerCase();
@@ -39,6 +43,7 @@ function handleChat(req) {
   var id = String(req.requestId || '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, error: 'Reload the page and try again.' };
 
+  var added = false;
   var guard = LockService.getUserLock();
   if (!ownerLock_(guard, req.action)) return { ok: false, error: 'League busy. Message not sent. Try again.' };
   try {
@@ -55,9 +60,28 @@ function handleChat(req) {
       props.setProperty('CHAT_SEQ', String(seq));
       cache.put(seen, '1', 21600);
       cache.put(rateKey, String(sent + 1), 120);
+      added = true;
     }
   } finally { guard.releaseLock(); }
+  if (added) chatAlert_(props, team, to, room);   // after the lock: a slow alert never holds up anyone's save
   return { ok: true, view: chatView_(props, team) };
+}
+
+// Never lets a failed alert fail the message, which is already saved.
+function chatAlert_(props, from, to, room) {
+  try {
+    if (typeof pushSend_ !== 'function') return;
+    var settings = pushSettings_(props);
+    if (settings.mode !== 'live') return;
+    var cache = CacheService.getScriptCache(), quiet = room === 'league' ? CHAT_QUIET.league : CHAT_QUIET.direct;
+    var key = function (owner) { return 'chat:ping:' + room + ':' + owner; };
+    cache.remove(key(from));   // they just wrote here, so the next reply should reach them
+    var owners = (room === 'league' ? Object.keys(OWNER_NAMES) : [to]).filter(function (o) { return o !== from && !cache.get(key(o)); });
+    var ids = pushRecipients_(props, owners);
+    if (!ids.length) return;
+    var result = pushSend_(settings, { kind: room === 'league' ? 'chatLeague' : 'chatDirect', created: Date.now(), uuid: Utilities.getUuid() }, ids);
+    if (result === 'accepted') owners.forEach(function (o) { cache.put(key(o), '1', quiet); });
+  } catch (e) { console.error('Chat alert not sent; the message is saved.'); }
 }
 
 function chatRev_(props) { return String(props.getProperty('CHAT_SEQ') || '0'); }

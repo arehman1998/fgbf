@@ -15,7 +15,7 @@
     const o=currentOwner(), prior=local(), denied=permission()==='denied';
     const active=sdk ? sdk.User.PushSubscription.optedIn && prior && sdk.User.PushSubscription.id===prior.id : prior && permission()==='granted';
     el.innerHTML='<div class="mhead"><h3>Push notifications</h3><span data-push-status class="sub"></span></div>'+
-      '<p class="fine">Important lineup, trade, waiver, roster and weekly-result alerts. No map-by-map pings. OneSignal delivers notifications to this device; sensitive league details stay inside FGBF.</p>'+
+      '<p class="fine">New chat messages, plus lineup, trade, waiver, roster and weekly-result alerts. No map-by-map pings. OneSignal delivers notifications to this device; sensitive league details stay inside FGBF.</p>'+
       '<p class="fine" data-push-note></p><div data-push-actions class="push-actions"></div><p role="status" class="fine" data-push-message></p>';
     const status=el.querySelector('[data-push-status]'), note=el.querySelector('[data-push-note]'), actions=el.querySelector('[data-push-actions]');
     status.textContent=loading?'Working…':active?'Last confirmed enabled':denied?'Blocked by browser':'Off';
