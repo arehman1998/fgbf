@@ -48,7 +48,7 @@ function lineupLockPeriod_(periods, pid, dryRun) {
   var ids = []; periods.forEach(function (p) { if (ids.indexOf(p.id) < 0) ids.push(p.id); });
   var prevId = ids[ids.indexOf(pid) - 1], prev = prevId && ss.getSheetByName(prevId);
 
-  var area = sh.getRange(1, 1, 12, 26).getDisplayValues();
+  var areaRange = sh.getRange(1, 1, 12, 26), area = areaRange.getDisplayValues(), areaForms = areaRange.getFormulas();
   var prevArea = prev ? prev.getRange(1, 1, 12, 26).getDisplayValues() : null;
   var summary = lineupSummary_(sh), rosters = lineupRosters_(ss), subs = lineupSubmissions_(ss);
 
@@ -98,8 +98,9 @@ function lineupLockPeriod_(periods, pid, dryRun) {
     }
     var lc = ss.getSheetByName('Lineup Center');
     writes.forEach(function (w) {
-      sh.getRange(w.row, w.col).setValue(w.name);
-      if (w.total) sh.getRange(w.row, w.scoreCol).setFormula('=' + w.total);
+      // Cells that already hold the right name or link are left alone: every write here costs about a second.
+      if (area[w.row - 1][w.col - 1] !== w.name || areaForms[w.row - 1][w.col - 1]) sh.getRange(w.row, w.col).setValue(w.name);
+      if (w.total && areaForms[w.row - 1][w.scoreCol - 1].replace(/\$/g, '') !== '=' + w.total) sh.getRange(w.row, w.scoreCol).setFormula('=' + w.total);
     });
     if (weekRow) st2.getRange(weekRow, 19).setValue('Provisional');
     if (lc) lc.getRange('A5').setValue('🔒 LOCKED · ' + out.name + ' is underway');

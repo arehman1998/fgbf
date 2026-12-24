@@ -10,7 +10,7 @@ function sheet(name, rows) {
       if (r === 'A5') { r = 5; c = 1; }
       const read = () => { log.push('read ' + name); return Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => String(at(r + i, c + j)))); };
       const set = v => { log.push('write ' + name); rows[r - 1][c - 1] = v; };
-      return { getDisplayValues: read, getValues: read, getDisplayValue: () => read()[0][0], setValue: set, setFormula: set };
+      return { getDisplayValues: read, getValues: read, getDisplayValue: () => read()[0][0], getFormulas: () => read().map(q => q.map(v => v.startsWith('=') ? v : '')), setValue: set, setFormula: set };
     } };
 }
 const slots = [[1, 18], [1, 21], [1, 23], [1, 26], [7, 18], [7, 21], [7, 23], [7, 26]];
@@ -47,3 +47,8 @@ const w = log.map((x, i) => x.startsWith('write') ? i : -1).filter(i => i >= 0);
 assert.equal(w.length, 66);
 assert.equal(log.slice(w[0], w[65] + 1).filter(x => x.startsWith('read')).length, 0);
 console.log('PASS: lineup lock copies picks, keeps starters, no reads between writes');
+// A second lock with nothing changed rewrites only the banner.
+log.length = 0; st[9][18] = 'Provisional';
+ctx.lineupLockPeriod_([{ id: 'min1.1', name: 'Kickoff' }, { id: 'min1.2', name: 'Minor 1' }], 'min1.2', false);
+assert.deepEqual(log.filter(x => x.startsWith('write')), ['write Lineup Center']);
+console.log('PASS: unchanged lineup cells are not rewritten');
