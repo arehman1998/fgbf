@@ -130,3 +130,37 @@ section.fx-stand{padding:0;margin:0;overflow:hidden}
 .fx-side small{font-size:10px;font-weight:700}.fx-side small.add{color:var(--smg)}.fx-side small.drop{color:var(--drop)}
 .fx-side .fx-name .nm{font-size:16px}
 @media (min-width:1100px){html body:not(#_) .bnav{padding:6px max(12px,calc((100% - 1216px)/2))}}
+
+/* League chat and direct messages (js/chat.js) */
+#chatlink{position:relative}
+#chatlink .rdot{position:absolute;top:2px;right:2px;width:10px;height:10px}
+#chat-rooms{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+#chat-rooms a{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:58px;padding:7px 6px;background:var(--panel);border:1px solid var(--line);color:var(--ink);font-size:12px;font-weight:600;text-decoration:none}
+#chat-rooms a[aria-current=page]{border-color:var(--hot);box-shadow:inset 0 -3px 0 var(--hot)}
+#chat-rooms .crest,.chat-msg .crest{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;object-fit:cover}
+#chat-rooms .chat-all{background:var(--hot);font-size:17px}
+#chat-rooms .tbadge{position:absolute;top:2px;right:2px}
+#chat-msgs{height:max(220px,calc(100dvh - 510px));overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);background:var(--panel);padding:8px 10px}
+.chat-day{margin:8px 0;text-align:center;color:var(--mute);font-size:12px}
+.chat-msg{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px}
+.chat-msg>div{min-width:0;max-width:85%;background:var(--panel2);padding:6px 10px;border-radius:12px}
+.chat-msg.mine{justify-content:flex-end}
+.chat-msg.mine>div{background:#3a2117;border:1px solid var(--hot);color:#fff}
+.chat-msg.mine .chat-who{color:#ffd3bf}
+.chat-who{margin:0;font-size:12px;font-weight:700;color:var(--mute)}
+.chat-who time{font-weight:500}
+.chat-text{margin:2px 0 0;font-size:15px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+#chat-form{display:flex;gap:6px;margin:8px 0 4px}
+#chat-input{flex:1;min-width:0;min-height:44px;max-height:120px;resize:vertical;font:400 16px/1.35 Inter,system-ui,sans-serif;padding:10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:10px}
+#chat-send{flex:none;min-height:44px;padding:0 16px;background:var(--hot);color:#fff;border:0;border-radius:10px;font-weight:700}
+#chat-send:disabled{opacity:.55}
+/* Five League tabs and the extra header button must fit a 360px phone. */
+@media(max-width:420px){
+  #subtabs .subtabs{gap:4px;flex-wrap:nowrap}
+  #chat-rooms a{min-width:52px}
+  #subtabs .subtabs a{flex:1 1 auto;font-size:13.5px;letter-spacing:0}
+  header .utils .bellbtn{min-width:38px}
+  header .utils .dcbtn{padding:0 9px}
+  header .utils>#owner-account-link{padding:0 8px}
+}
+#chat-msgs .fine{border:0;margin:4px 0;padding:0}
