@@ -1234,10 +1234,10 @@
     const name=Object.hasOwn(alias,key)?alias[key]:key;
     const cdlId=Object.hasOwn(cdlPortraits,name)?cdlPortraits[name]:null;
     const path=Object.hasOwn(portraits,name)?portraits[name]:null;
-    // The small resized picture loads first (much lighter); the full-size official one is the backup.
-    const small=path?`https://dfpiiufxcciujugzjvgx.supabase.co/storage/v1/render/image/public/players/${path.split("?")[0]}?width=128&height=128&resize=cover`:"";
+    // The app's own small copy (logos/faces) loads first; the full-size official picture is the backup.
     const official=cdlId?`https://telescope.callofduty.com/ts/codp/content/cdl/en/headshots/${cdlId}.png`:"";
-    const src=small||official, fallback=small?official:"";
+    const remote=official||(path?`https://dfpiiufxcciujugzjvgx.supabase.co/storage/v1/render/image/public/players/${path.split("?")[0]}?width=128&height=128&resize=cover`:"");
+    const src=remote?`logos/faces/${name}.webp`:"", fallback=remote;
     const badge=`<span class="initials" aria-hidden="true">${esc(key.slice(0,2).toUpperCase())}</span>`;
     const image=src?`<img class="face" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="${esc(src)}"${fallback?` data-face-fallback="${esc(fallback)}"`:""}>`:"";
     return `<span class="portrait">${badge}${image}</span>`;
