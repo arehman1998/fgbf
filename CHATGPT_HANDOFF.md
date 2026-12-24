@@ -223,7 +223,7 @@ Keep `2.0`: Rosters 2.0 reads two cells from it.
 
 ## 6. Lineups
 
-- Four different players from the owner's roster, at most one AM. Five wrong PINs pause that team for 6 hours.
+- Four different players from the owner's roster, at most one AM. Five wrong PINs pause that team for 6 hours (guesses are counted one at a time, so sending many at once doesn't get past it).
 - A save goes to the owner's Private Lineup file and Lineup Submissions. The site shows only the save time.
 - **Tap to swap** (2026-12-24): "Swap players" on your own current matchup uses the same sign-in, private picks, save and
   lock as the Lineup page. Nothing is sent until Save lineup. Test: `tests/matchup-swap.cjs`.
