@@ -139,7 +139,7 @@ picked. The Christmas theme is off (`config.js` `christmas.on`).
 
 **PC and browser** (Abdul picked layout "A", 2026-12-24). At 1100px and wider, [`css/desktop.css`](css/desktop.css) swaps
 the bottom tabs for a left menu (`#dnav` in `index.html`), shows all four matchups above the head-to-head
-(`matchupStrip`), adds each player's match days to the matchup cards, and keeps a right rail (`sideView`). Below 1100px
+(`matchupStrip`), shows All scores as a two-by-two grid of all matchups (`scoreGrid`), adds each player's match days to the matchup cards, and keeps a right rail (`sideView`). Below 1100px
 nothing changes; desktop-only elements carry the class `d-only`.
 
 **Chat** (2026-12-24). League tab > Chat, or the speech-bubble button. One league room and a direct thread per pair of

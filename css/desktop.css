@@ -1,6 +1,7 @@
 /* PC and browser layout (Abdul picked "A", 2026-12-24): left menu, all matchups on top, wide head-to-head, right rail.
    Everything here is behind min-width:1100px, so phones and tablets are unchanged. Loaded after redesign.css. */
 @media not all and (min-width:1100px){.d-only{display:none!important}}
+.d-hide{display:contents}
 
 @media (min-width:1100px){
 html body{padding:0 0 32px 232px;font-size:16px}
@@ -104,6 +105,33 @@ html body #view .mp-card>:is(.ptag,.mp-player-series,.d-days){grid-column:1/-1;g
   .d-days .fx-days>span{flex-direction:column;align-items:center;gap:0}
 }
 
+/* All scores: the four matchups two by two */
+body:has(.d-grid) main.wrap>#side,body:has(.d-grid) #ptitle,body:has(.d-grid) #view>.d-hide,body:has(.d-grid) #picker .subtabs{display:none}
+body:has(.d-grid) main.wrap>#view{grid-column:1/-1}
+body:has(.d-grid) #picker .route-menu{margin:0 0 10px}
+#view .d-scores h2{font-size:38px;margin:0;line-height:1.1}
+.d-sub{margin:0 0 14px;color:var(--mute);font-size:14px}
+.d-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#view .d-tile{margin:0;padding:14px;border-top:3px solid var(--hot);display:flex;flex-direction:column}
+.d-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto minmax(0,1fr) auto;align-items:center;gap:10px;padding-bottom:10px}
+.d-head .crest{width:40px;height:40px;font-size:13px}
+#view .d-head h3{margin:0;font:700 italic 26px/1.1 "Barlow Condensed",Inter,sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
+#view .d-head h3:last-of-type{text-align:right}
+.d-tot{font:700 italic 30px/1 "Barlow Condensed",Inter,sans-serif}
+.d-head .status{font-size:12px;padding:3px 10px}
+.d-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;border-top:1px solid var(--line)}
+.d-pl{display:flex;align-items:center;gap:10px;min-height:56px;min-width:0;padding:4px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.d-pl:hover{background:var(--panel2)}
+.d-pl.d-r{flex-direction:row-reverse;text-align:right}
+.d-pl .portrait{width:40px;height:40px;flex:none}
+.d-who{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.d-who>b{font:700 20px/1.1 "Barlow Condensed",Inter,sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
+.d-pl.d-r .playerRole{justify-content:flex-end}
+.d-who .tag{font-size:10px;padding:1px 3px}
+.d-pl>strong{font:700 italic 24px/1 "Barlow Condensed",Inter,sans-serif}
+#view .d-pl>strong .owner-points,#view .d-pl>strong [data-point-band]{color:var(--ink)}
+.d-foot{display:flex;justify-content:space-between;gap:10px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line);color:var(--mute);font-size:13px}
+
 /* Standings */
 .fx-stand th{font-size:12px;height:36px}
 html body .fx-stand td,html body .fx-stand td.num{height:60px;font-size:16px}
@@ -123,4 +151,6 @@ body[data-view=players] .fx-fa{display:grid;grid-template-columns:repeat(2,minma
   html body main.wrap{grid-template-columns:minmax(0,1fr)}
   html body main.wrap>#side{grid-column:1;grid-row:auto;position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:start}
   .d-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .d-grid{grid-template-columns:minmax(0,1fr)}
+  html body:has(.d-grid) main.wrap>#side{display:none}
 }
