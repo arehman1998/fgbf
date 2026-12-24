@@ -15,7 +15,7 @@ function reh_(stage) {
     var res = UrlFetchApp.fetch('https://raw.githubusercontent.com/arehman1998/fgbf/43ed280/feed/' + f + '.gs');
     (0, eval)(res.getContentText());
   });
-  var props = PropertiesService.getScriptProperties(), before = props.getProperty('SHEET_ID');
+  var props = PropertiesService.getScriptProperties(), before = props.getProperty('NEW_AM_STAGING_SHEET_ID');
   var cache = CacheService.getScriptCache();
   cache.removeAll(['fgbf:periods','fgbf:bp','bp:matches','raw:n','raw:at','snap:fgbf:lock']);
   props.setProperty('SHEET_ID', REH_COPY);
