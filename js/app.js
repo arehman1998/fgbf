@@ -681,7 +681,7 @@
         <div class="mp-sides">${half(a,row.points,row.result,est,left)}<span class="mp-vs">VS</span>${half(b,other?.points ?? row.against,rResult,estOther,right)}</div>${forecast}
         ${controls}
       </div>
-      <div class="mp-owner-action">${myTeam() && focus !== myTeam() ? `<a href="#${esc(matchupRoute(g,myTeam()))}">My matchup</a>` : !myTeam() ? '<a href="#myteam">Choose my team</a>' : ""}</div>
+      <div class="mp-owner-action">${a.id === myTeam() && g.id === D.period.id && !g.final && !(D.period.locked && !(Date.parse(curLockAt()) > Date.now())) ? '<a href="#lineup">Change lineup</a>' : ""}${myTeam() && focus !== myTeam() ? `<a href="#${esc(matchupRoute(g,myTeam()))}">My matchup</a>` : !myTeam() ? '<a href="#myteam">Choose my team</a>' : ""}</div>
       <div class="mp-lineups"><div class="mhead"><h2>Starters</h2>${phase === "up" ? '<span class="sub">No scores yet</span>' : ""}</div>
         ${left?.preview || right?.preview ? '<p class="mp-preview">Current roster preview · future starters are not locked.</p>' : ""}
         <div class="mp-roster-labels"><span>${crest(a)}${tname(a)}</span><span>${crest(b)}${tname(b)}</span></div>
@@ -789,7 +789,7 @@
   }
 
   // Season averages from the sheet's average2.0 tab. Sorting and filtering only reorder what the sheet gives.
-  let statSort = "avg", statTeam = "", statAvail = "", statKind = "", statWeek = "", statGroup = "score";
+  let statSort = "avg", statTeam = "", statAvail = "", statKind = "", statWeek = "", statQuery = "", statGroup = "score";
   // Latest series points (average2.0 order = oldest → newest).
   // Last 5: mean of the sheet's per-series points for the player's most recent 5 series (fewer if they have played fewer).
   // A display aggregate only; nothing official is scored here.
@@ -879,11 +879,22 @@
           `<button type="button" data-skind="${k}" aria-pressed="${k === statKind}">${l}</button>`).join("")}</div>
         <div class="seg" role="group" aria-label="Sort by">${[["avg", wk ? "Wk " + wk.week : "Avg"], ["win", "Win"], ["loss", "Loss"], ["last5", "Last 5"]].map(([k, l]) =>
           `<button type="button" data-sort="${k}" aria-pressed="${k === statSort}">${l}</button>`).join("")}</div></div></details>
+      <div class="stsearch"><input type="search" data-stat-search aria-label="Find a player" placeholder="Find a player" value="${esc(statQuery)}"></div>
       <div class="event-sort stats-group-toggle" role="group" aria-label="Group player scores"><button type="button" data-stat-group="score" aria-pressed="${statGroup === "score"}">Score</button><button type="button" data-stat-group="team" aria-pressed="${statGroup === "team"}">Team</button></div>
       <p class="fine scount">${!wk && statSort === "last5" ? "Sorted by average points over each player's last 5 series (fewer if they've played fewer). " : ""}${wk ? `Week ${wk.week} · ${esc(periodName(wk.periodId))}: ${g && !showPeriod ? "Not started yet. " : "Period points and individual series average. "}` : ""}${list.length} player${list.length === 1 ? "" : "s"}${statAvail === "fa" ? " not on any roster" : statAvail === "watch" ? " on your watchlist (this device only)" : ""}</p>
       ${g?.final && g.id !== D.period.id && !archive?.data ? `<p class="fine">${archive?.failed ? "Archived official scores are unavailable for some players; available series averages are shown." : "Loading official period scores…"}</p>` : ""}${statAvail === "fa" ? phaseLine() : ""}
       ${list.length ? `<div class="slist">${rows}</div>` : `<p class="empty">${statAvail === "watch" && !watchList().length ? "Your watchlist is empty. Open a player and tap ☆ Watch; the list stays on this device only." : D.stats.length ? "No players match these filters." : "No stats yet."}</p>`}</section>`;
   }
+  function filterStats() {
+    const q = statQuery.trim().toLowerCase(), box = document.querySelector("#view .slist"); if (!box) return;
+    let head = null, seen = false;
+    for (const el of box.children) {
+      if (el.tagName === "H3") { if (head) head.hidden = !seen; head = el; seen = false; continue; }
+      el.hidden = !!q && !String(el.dataset.player || "").toLowerCase().includes(q); if (!el.hidden) seen = true;
+    }
+    if (head) head.hidden = !seen;
+  }
+  document.addEventListener("input", e => { if (e.target.matches("[data-stat-search]")) { statQuery = e.target.value; filterStats(); } });
   document.addEventListener("change", e => { if (e.target.id === "st-week") { statWeek = e.target.value; route(); } });
   document.addEventListener("click", e => { const b = e.target.closest("[data-steam]"); if (b) { statTeam = b.dataset.steam; route(); } });
   document.addEventListener("click", e => { const k = e.target.closest("[data-skind]"); if (k) { statKind = k.dataset.skind; route(); } });
@@ -1477,10 +1488,12 @@
     if (!tx.length) return `<p class="empty">No moves logged yet.</p>`;
     return txListOf(tx, n, me);
   }
+  const txDate = v => { const m = String(v || "").match(/^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d{1,2}:\d\d)(?::\d\d)?\s*([AP]M)?)?$/i);
+    return !m ? v : ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m[2] - 1] + " " + Number(m[3]) + (m[4] ? ", " + m[4] + (m[5] ? " " + m[5].toUpperCase() : "") + " ET" : ""); };
   function txListOf(tx, n, me) {
     return `<ul class="txl">${tx.slice(0, n).map(x => { const t = team(x.teamId);
-      return `<li class="${x.teamId === me ? "mine" : ""}">${t ? crest(t) : ""}<span class="txb"><span class="txh"><b>${t ? tname(t) : esc(x.teamId)}</b><span class="txt">${esc(x.type || "Move")}</span><span class="txd">${esc(x.date)}</span></span>
-        ${x.added ? `<span class="txa">+ <span data-player="${esc(x.added)}" class="plink">${playerLabel(x.added)}</span></span>` : ""}${x.dropped ? `<span class="txr">− ${playerLabel(x.dropped)}</span>` : ""}${x.note ? `<span class="txn">${esc(x.note)}</span>` : ""}</span></li>`; }).join("")}</ul>`;
+      return `<li class="${x.teamId === me ? "mine" : ""}">${t ? crest(t) : ""}<span class="txb"><span class="txh"><b>${t ? tname(t) : esc(x.teamId)}</b><span class="txt">${esc(x.type || "Move")}</span><span class="txd">${esc(txDate(x.date))}</span></span>
+        ${x.added ? `<span class="txa">+ <span data-player="${esc(x.added)}" class="plink">${playerLabel(x.added)}</span></span>` : ""}${x.dropped ? `<span class="txr">− ${playerLabel(x.dropped)}</span>` : ""}</span></li>`; }).join("")}</ul>`;
   }
 
   // Playoff picture: seeds are the Standings 2.0 order; status ("In contention"/"Eliminated") and the clinch number
@@ -2016,18 +2029,20 @@
     const list = D.proSchedule.filter(s => s.start ? Date.parse(s.start) > now - 3 * 3600e3 : s.date && s.date >= todayEt)
       .sort((a, b) => (a.start || a.date + "T23:59").localeCompare(b.start || b.date + "T23:59"));
     const dayOf = s => s.start ? etDay(s.start) : ymd(s.date, { weekday: "long", month: "short", day: "numeric" });
-    let h = `<section aria-labelledby="pr"><div class="mhead"><h2 id="pr">Still to play in ${esc(D.period.label)}</h2><span class="sub">All times ET</span></div>`;
+    const sameNext = D.nextPeriod && D.nextPeriod.id === D.period.id;
+    const skipCurrent = sameNext && !list.length;
+    let h = skipCurrent ? "" : `<section aria-labelledby="pr"><div class="mhead"><h2 id="pr">Still to play in ${esc(D.period.label)}</h2><span class="sub">All times ET</span></div>`;
     const days = [...new Set(list.map(dayOf))];
-    h += days.length ? days.map(day => `<h3 class="day">${esc(day)}</h3>` + list.filter(s => dayOf(s) === day).map(s => {
+    if (!skipCurrent) h += days.length ? days.map(day => `<h3 class="day">${esc(day)}</h3>` + list.filter(s => dayOf(s) === day).map(s => {
         const who = [...owners(s.home), ...owners(s.away)];
         return `<div class="series${s.home || s.away ? "" : " slim"}"><div class="when"><b>${s.start ? etClock(s.start) : "Time TBA"}</b>${s.round ? " · " + esc(s.round) : ""}</div>
         ${s.home || s.away ? `<div class="sline">${side(s.home, s.homeLogo)}<span class="v">vs</span>${side(s.away, s.awayLogo)}</div>` : `<div class="sline tbd">Teams set by bracket results</div>`}
         ${s.home || s.away ? `<p class="who-plays">${who.length ? "Fantasy starters: " + who.join(", ") : "No fantasy starters in this series."}</p>` : ""}</div>`; }).join("")).join("")
       : `<p class="empty">No more series this period.</p>`;
-    h += `</section>`;
+    if (!skipCurrent) h += `</section>`;
     if (D.nextPeriod) {
       const np = D.nextPeriod, ms = D.schedule.filter(s => s.periodId === np.id);
-      h += `<section aria-labelledby="np"><div class="mhead"><h2 id="np">Next: ${esc(np.label)}</h2><span class="sub nw">${esc(np.id)} · ${esc(range(np.start, np.end))}</span></div>
+      h += `<section aria-labelledby="np"><div class="mhead"><h2 id="np">${sameNext ? "Coming up" : "Next"}: ${esc(np.label)}</h2><span class="sub nw">${esc(range(np.start, np.end))} · ET</span></div>
         ${np.lockAt ? `<p class="lockline"><span aria-hidden="true">🔒</span> Rosters lock <b>${etFull(np.lockAt)}</b>, when the first match of the weekend starts.</p>` : ""}
         ${np.proSeries ? `<p class="who-plays">${esc(np.event || "")}: ${esc(np.proSeries)} series, ${etFull(np.firstMatch)} to ${etFull(np.lastMatch)}. Bracket teams not set yet.</p>` : ""}
         <h3>Fantasy matchups</h3>
@@ -2066,21 +2081,22 @@
         : `<p class="lumsg open">Open for changes${lk.locksAt ? ` until ${etTime(lk.locksAt)}` : ""}.</p>`;
       const current = L.defaults, pending = current.map((x, i) => L.changes[i] || x);
       const hasPending = L.changes.some(Boolean) && pending.join("|") !== current.join("|");
-      if (lk.locked) h += lineupWarn(current, L.eligible.filter(p => !current.includes(p)), "form");
-      h += block("Current starters", "bench below, not counted", current);
-      if (hasPending) h += block("Your pending change", "starts at the next lock unless the commissioner overrides it", pending)
-        + `<p class="fine">${esc(L.savedNote || "This change wasn't made on this site.")}</p>`;
-      if (!lk.locked) {
+      if (lk.locked) {
+        h += lineupWarn(current, L.eligible.filter(p => !current.includes(p)), "form");
+        h += block("Current starters", "bench below, not counted", current);
+        if (hasPending) h += block("Your pending change", "starts at the next lock unless the commissioner overrides it", pending);
+      } else {
         const dup = LU.picks.filter((p, i) => p && LU.picks.indexOf(p) !== i);
         const bench = L.eligible.filter(p => !LU.picks.includes(p));
+        const avgOf = n => { const s = (D.stats || []).find(x => x.player.toLowerCase() === String(canonName(n) || "").toLowerCase()); return s && typeof s.avg === "number" ? "avg " + pointValue(s.avg) : ""; };
+        const pick = (key, p, label) => { const rl = p ? roleOf(canonName(p)) : null;
+          return `<button type="button" class="lupick" data-lupick="${esc(key)}" aria-pressed="${LU.sel === key}"><span class="sl">${label}</span>
+            ${p ? `${miniFace(p)}<span class="who"><span class="nm ${roleCls(rl)}">${esc(p)}</span><span class="meta">${roleBadge(p, rl || "Role not set")}<span>${avgOf(p)}</span>${flagTag(flagOfName(p))}</span></span>` : `<span class="who">Empty slot</span>`}</button>`; };
+        if (hasPending) h += `<p class="fine">Your saved change (shown below) starts at the next lock unless the commissioner overrides it. ${esc(L.savedNote || "")} Current starters: ${current.map(esc).join(", ")}.</p>`;
         h += lineupWarn(LU.picks.filter(Boolean), bench, "form");
-        h += `<form id="lusave" class="lupicks"><h3>Change for the next lock</h3>${[0, 1, 2, 3].map(i => {
-            const cur = LU.picks[i], r = roleCls(roleOf(canonName(cur)));
-            return `<label class="luslot"><span class="sl">${miniFace(cur)}Starter ${i + 1}</span>
-              <select name="s${i}" class="nm ${r}">${cur ? "" : '<option value="" selected disabled>Choose player</option>'}${L.eligible.map(p => { const f = flagOfName(p);
-                return `<option value="${esc(p)}"${p === cur ? " selected" : ""}>${esc(p)}${f ? " ⚠ " + esc(FLAGWORD[f.kind] || "Out") : ""}</option>`; }).join("")}</select>
-              ${roleBadge(cur, roleOf(canonName(cur)) || "Role not set")}${flagTag(flagOfName(cur), true)}</label>`; }).join("")}
-          <div class="benchbox"><h3>Bench with these picks <span class="sub">not counted</span></h3><ul class="lubench">${bench.map(p => tagged(p, true)).join("")}</ul></div>
+        h += `<form id="lusave" class="lupicks"><p class="fine">Tap a starter, then the bench player to swap in.</p>
+          <h3>Starters</h3>${[0, 1, 2, 3].map(i => pick("s:" + i, LU.picks[i], i + 1)).join("")}
+          <h3>Bench <span class="sub">not counted</span></h3>${bench.map(p => pick("b:" + p, p, "BN")).join("")}
           ${startSit(L.eligible, LU.picks.filter(Boolean), "Start/sit helper")}
           ${dup.length ? `<p class="lumsg err">${esc(dup[0])} is picked twice.</p>` : ""}
           <button type="submit"${dup.length || LU.picks.some(p => !L.eligible.includes(p)) || LU.busy ? " disabled" : ""}>Save lineup</button>
@@ -2135,9 +2151,16 @@
   document.addEventListener("submit", e => {
     if (e.target.id === "lusave") { e.preventDefault(); lineupCall({ action: "save", starters: LU.picks }); }
   });
-  document.addEventListener("change", e => {
-    const m = e.target.name && e.target.closest("#lusave") && e.target.name.match(/^s(\d)$/);
-    if (m) { LU.dirty = true; LU.picks[+m[1]] = e.target.value; LU.msg = ""; route(); }
+  // Swap: one starter slot plus one bench player, tapped in either order.
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-lupick]"); if (!b || b.disabled) return;
+    const key = b.dataset.lupick, prev = LU.sel;
+    if (prev && prev !== key && prev[0] !== key[0]) {
+      const slot = +(prev[0] === "s" ? prev : key).slice(2), name = (prev[0] === "b" ? prev : key).slice(2);
+      LU.picks[slot] = name; LU.dirty = true; LU.msg = ""; LU.sel = "";
+    } else LU.sel = prev === key ? "" : key;
+    route();
+    [...document.querySelectorAll("[data-lupick]")].find(x => x.dataset.lupick === key)?.focus();
   });
 
   // Trades between owners with a league veto (commissioner's rules, 2026-12-11). The public list is the feed's
@@ -2520,12 +2543,11 @@
   function firstOwnerLaunch() {
     const saved = rememberedOwner();
     const hash = location.hash.slice(1);
-    loginReturn = hash && hash !== "signin" && hash !== "home" ? hash : "matchup";
+    loginReturn = hash && hash !== "signin" ? hash : "matchup";
     if (saved && team(saved.team) && /^[a-f0-9]{96}$/.test(saved.token) && saved.until > Date.now()) {
       restoreOwner(saved);
     } else {
       forgetSession();
-      if (!isGuest() && (!hash || hash === "home" || hash === "matchup")) location.hash = "signin";
     }
   }
   async function signOutOwner() {
@@ -3019,8 +3041,9 @@
     const me = myTeam(), t = me && team(me);
     const pick = `<div class="hpick">${D.teams.map(x => `<button type="button" class="chip" data-myteam="${esc(x.id)}" aria-pressed="${x.id === me}">${crest(x)}<span>${tname(x)}</span></button>`).join("")}</div>`;
     if (!t) return `<section class="owner-home"><h2>Choose your team</h2>
-      <p class="fine">Open your roster and lineup tools. Your PIN is required to make changes.</p>${pick}
-      <a class="owner-shortcut" href="#scores">See all matchups ›</a></section>`;
+      <p class="fine">See your matchup and lineup here. Your PIN is only needed to make changes.</p>${pick}</section>
+      <section aria-labelledby="hgm"><div class="mhead"><h2 id="hgm">${esc(D.period.label)}</h2><a class="sub" href="#scores">All scores ›</a></div>
+        <div class="hgames">${D.matchups.filter(x => x.periodId === D.period.id).map(x => hgame(x, null)).join("")}</div></section>`;
 
     const period = D.period, now = Date.now();
     const currentLock = Date.parse(curLockAt());
@@ -3040,6 +3063,7 @@
       <div class="owner-identity">${crest(t)}<div><p class="owner-kicker">My Team</p><h2 id="owner-title">${tname(t)}</h2></div>
       <a class="owner-record" href="#league">${record(t.record)}</a></div>
       <div class="owner-week"><strong>${esc(period.label)}</strong><span>${esc(lockLabel)}</span></div>
+      ${game ? `<div class="hgames mine-now">${hgame(game, t.id)}</div>` : ""}
       <nav class="owner-actions" aria-label="Manage your team">
         ${action("lineup", locked ? "View lineup" : "Set lineup", locked ? "Starters are locked" : "Choose 4 starters", true)}
         ${C.movesOn ? action("moves", "Add or drop", "Waivers and free agents") : ""}
@@ -3147,14 +3171,15 @@
     b.setAttribute("aria-label", n ? `Alerts, ${n} new` : "Alerts");
   }
   const ordinal = n => { n = Number(n); if (!n) return "—"; const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+  function hgame(x, me) { const a = team(x.home.teamId), b = team(x.away.teamId); if (!a || !b) return "";
+    const lead = id => (x.status === "final" ? x.winnerTeamId : preEvent() ? null : x.leaderTeamId) === id ? " ld" : "";
+    return `<a class="hgame${a.id === me || b.id === me ? " mine" : ""}" href="#${esc(a.id)}"><span class="ht${lead(a.id)}">${crest(a)}<span>${tname(a)}</span><b>${totalPoints(x, x.home)}</b></span><span class="ht${lead(b.id)}">${crest(b)}<span>${tname(b)}</span><b>${totalPoints(x, x.away)}</b></span></a>`;
+  }
   function homeLeague(me) {
     const ms = D.matchups.filter(x => x.periodId === D.period.id);
-    const row = x => { const a = team(x.home.teamId), b = team(x.away.teamId); if (!a || !b) return "";
-      const lead = id => (x.status === "final" ? x.winnerTeamId : preEvent() ? null : x.leaderTeamId) === id ? " ld" : "";
-      return `<a class="hgame${a.id === me || b.id === me ? " mine" : ""}" href="#${esc(a.id)}"><span class="ht${lead(a.id)}">${crest(a)}<span>${tname(a)}</span><b>${totalPoints(x, x.home)}</b></span><span class="ht${lead(b.id)}">${crest(b)}<span>${tname(b)}</span><b>${totalPoints(x, x.away)}</b></span></a>`; };
     const st = D.teams.map((x, i) => `${i === 4 ? `<span class="hcut" aria-hidden="true"><span>Playoff line · top 4</span></span>` : ""}<a class="hst${x.id === me ? " mine" : ""}${i < 4 ? " in" : ""}" href="#${esc(x.id)}"><span class="hrk">${esc(x.standing)}${x.move ? moveTag(x.move) : ""}</span>${crest(x)}<span class="hn">${tname(x)}${titleBadge(x)}</span><span class="wl">${record(x.record)}</span></a>`).join("");
     const links = [["#rosters", "Rosters"], ["#league", "Standings"], ["#recap", "Weekly recap"], ["#stats", "Player stats"], ["#compare", "Compare players"], ["#schedule", "Pro schedule"], ["#lineup", "Set lineup"], ["#trades", "Trades"]].concat(C.movesOn ? [["#moves", "Waivers & pickups"]] : []);
-    return `<section aria-labelledby="hgm"><div class="mhead"><h2 id="hgm">This week</h2><span class="sub">${esc(D.period.label)}</span><a class="sub" href="#scores">All scores ›</a></div><div class="hgames">${ms.map(row).join("")}</div>
+    return `<section aria-labelledby="hgm"><div class="mhead"><h2 id="hgm">This week</h2><span class="sub">${esc(D.period.label)}</span><a class="sub" href="#scores">All scores ›</a></div><div class="hgames">${ms.map(x => hgame(x, me)).join("")}</div>
         <p class="fine">${preEvent() ? `${esc(D.period.label)} starts ${D.period.start ? esc(md(D.period.start)) : "soon"}. Team totals show once its first pro match begins.` : `Live totals; the highlighted side is the ${ms.some(x => x.status === "final") ? "winner" : "provisional leader"}.`}</p>${ROUND_NOTE}</section>
       <section aria-labelledby="htx"><div class="mhead"><h2 id="htx">Recent moves</h2><a class="sub" href="#league">All ›</a></div>${txList(3, me)}</section>
       <section aria-labelledby="hstn"><div class="mhead"><h2 id="hstn">Standings</h2><a class="sub" href="#league">Full table ›</a></div><div class="hsts">${st}</div></section>
@@ -3179,8 +3204,8 @@
   const rdot = on => on ? `<span class="rdot" aria-label="new"></span>` : "";
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
   // Five bottom tabs; Players, League and Manage hold sub-tabs. Every old link (#trades, #stats, ...) still works.
-  const GROUPS = { home: "home", myteam: "manage", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", draft: "league", hof: "league", scoring: "league", lineup: "manage", trades: "manage", moves: "manage" };
-  const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["power", "Power rankings"], ["odds", "Playoff odds"], ["allplay", "All-play"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["history", "History"], ["draft", "Draft board"], ["scoring", "Scoring"]],
+  const GROUPS = { home: "home", event: "players", myteam: "home", alerts: "home", team: "team", rosters: "players", stats: "players", schedule: "players", compare: "players", league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", draft: "league", hof: "league", scoring: "league", lineup: "manage", trades: "manage", moves: "manage" };
+  const SUBS = { players: [["rosters", "Rosters"], ["stats", "Stats"], ["event", "Event"], ["compare", "Compare"], ["schedule", "Pro schedule"]], league: [["league", "Standings"], ["power", "Power rankings"], ["odds", "Playoff odds"], ["allplay", "All-play"], ["recap", "Recap"], ["hof", "Hall of Fame"], ["history", "History"], ["draft", "Draft board"], ["scoring", "Scoring"]],
                  manage: [["lineup", "Lineup"], ["moves", "Add or drop"], ["trades", "Trades"]] };
   const lastSub = {};
   // Labels are escaped team names or fixed navigation strings.
@@ -3225,9 +3250,9 @@
 
   function route() {
     const hash = location.hash.slice(1);
-    // Older installs launch #home. Keep that route as an alias for the new home.
-    const k = !hash || hash === "home" ? "matchup" : hash;
-    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "home" : k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "signin", "myteam", "alerts", "league", "power", "odds", "allplay", "recap", "history", "draft", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    // Matchup is the launch page; #myteam (older links) shows Home.
+    const k = !hash ? "matchup" : hash === "myteam" ? "home" : hash;
+    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "event" : k === "compare" || k.startsWith("compare/") ? "compare" : ["home", "signin", "alerts", "league", "power", "odds", "allplay", "recap", "history", "draft", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     if (TR.view) reconcileVotes(TR.view.reviews);
     applyVoteTotals(D.trades);
     checkVoteTotals();
@@ -3236,7 +3261,7 @@
     const accountLink = $("#owner-account-link"); if (accountLink) accountLink.textContent = owner?.ready ? "Account" : "Sign in";
     sideView();
     bellRender();
-    $("#view").innerHTML = tab === "home" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "myteam" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "draft" ? draftView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    $("#view").innerHTML = tab === "event" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "home" ? homeView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "draft" ? draftView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
     const pushSettings = document.querySelector("#push-settings");
     if (pushSettings && window.FGBFPush) window.FGBFPush.mount(pushSettings, () => owner, C.lineupUrl);
     const pinInput = document.querySelector("#owner-login input[name=pin]");
@@ -3244,6 +3269,7 @@
     if ((tab === "lineup" && LU.busy) || (tab === "trades" && TR.busy) || (tab === "moves" && MV.busy)) {
       document.querySelectorAll("#view form input, #view form select, #view form button").forEach(el => { el.disabled = true; });
     }
+    if (tab === "stats" && statQuery) filterStats();
     if (tab === "schedule") $("#view").insertAdjacentHTML("afterbegin", cdlRail());
     if (tab !== "signin") $("#view").insertAdjacentHTML("afterbegin", reviewBanner(tab));
     if (notificationPrompt && owner?.ready && tab !== "alerts") $("#view").insertAdjacentHTML("afterbegin", `<div class="owner-notice"><span>Turn on important league alerts for this device.</span><button type="button" data-alert-prompt-open>Set up alerts</button><button type="button" data-alert-prompt-dismiss>Not now</button></div>`);
@@ -3285,7 +3311,9 @@
     if (k === ctaLast) return; ctaLast = k;
     a.textContent = c[0]; a.href = c[1];
     a.dataset.kind = c[1] === "#moves" ? "moves" : c[1] === "#lineup" ? "lineup" : c[1] === "#recap" ? "results" : "live";
-    if (wl) wl.hidden = c[1] === "#moves";
+    const urgent = c[1] === "#lineup" || c[0] === "View Live Matchup" || (c[1] === "#moves" && c[0] !== "Browse Free Agents");
+    a.hidden = !urgent;
+    if (wl) wl.hidden = urgent && c[1] === "#moves";
   }
   // Roster lock countdown: counts to the first match of the next weekend that hasn't started.
   // Lock times come from the feed (period/nextPeriod lockAt, Breaking Point times in ET); nothing is guessed.

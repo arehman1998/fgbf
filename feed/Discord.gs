@@ -61,10 +61,19 @@ function previewDiscord() {
 
 // ── Trigger ────────────────────────────────────────────────────────────────
 
+// The kept feed copy lasts 6 hours (Code.gs). In a quiet week nothing else rebuilds it, and the next visitor then waits
+// about a minute. Rebuild it once it is 3 hours old.
+function keepFeedWarm_() {
+  if (typeof warmFeed_ !== 'function') return;
+  var cache = CacheService.getScriptCache(), at = Number(cache.get('raw:at') || 0);
+  if (!cache.get('raw:building') && (!readCache(cache) || Date.now() - at > 3 * 3600000)) warmFeed_(cache);
+}
+
 function discordTick() {
   // Steps that don't need the script lock run first, so a busy stats run (about a minute) no longer skips them:
   // keep the tab copies warm, then settle trades and moves under the USER lock (the one site writes use).
   try { warmCaches_(); } catch (e) { console.error(e); }
+  try { keepFeedWarm_(); } catch (e) { console.error(e); }
   var ulock = LockService.getUserLock();
   if (ulock.tryLock(20000)) {
     try {
