@@ -42,7 +42,7 @@ const context={
   myTeam:()=>"ar", team:id=>D.teams.find(t=>t.id===id),
   range:(a,b)=>a+"–"+b, md:s=>s, etTime:s=>s, h2hView:()=>"",seasonView:()=>"",
   flagTag:()=>"", startSit:()=>"",lineupWarn:()=>"", dayStrip:()=>"",
-  starBtn:()=>"",formGraph:(s,label)=>"<div>"+label+":"+s.series?.map(x=>x.score).join(",")+"</div>",
+  starBtn:()=>"",pageBtn:()=>"",formGraph:(s,label)=>"<div>"+label+":"+s.series?.map(x=>x.score).join(",")+"</div>",
   AVG_NOTE:"",ROUND_NOTE:"",breakdownView:bd=>"Where the points came from · "+bd.modes[0].mode,
   dashboardWeek:()=> "Weekly analytics", dashboardSeason:()=> "Season performance", eventSeriesMaps:()=> "Series and map stats", Date:class extends Date{constructor(...args){super(...(args.length?args:["2026-12-16T19:00:00Z"]))}}
 };

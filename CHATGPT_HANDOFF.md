@@ -131,6 +131,9 @@ keeps a recent copy or shows "Scores temporarily unavailable" with the last-upda
 **Next period and lock.** These come from Season Setup dates and BP match times. The active period is "next" until its
 first match; then the following one is. With no BP match posted, the site shows the date and "time TBA".
 
+**Player page** (`#player/<name>`, `playerPage()` in `app.js`): news (Player Status note, Breaking Point moves, league adds,
+drops and processed trades), season averages and the game log. Linked from the player pop-up. Feed fields only; no script change.
+
 **Pages** (FGBF look, 2026-12-24; styles in [`css/redesign.css`](css/redesign.css), loaded after `site.css`). Bottom tabs:
 Matchup (launch page), Team (Roster, Lineup, Moves, Trades; `#roster/<id>` shows another team), Players (Search/Leaders =
 `#stats`, Free agents = `#players`, Schedule, Trade; Event and Compare sit under Leaders) and League (Standings, Playoffs =

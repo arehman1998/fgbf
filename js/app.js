@@ -841,7 +841,7 @@
     const graph = series.length ? formGraph({...st,series}, "Selected period") : phase === "up" ? formGraph(st) : "";
     return `<header class="ph pd-header">${portrait(base)}<div><h2 class="nm ${roleCls(base.role)}">${esc(base.player)}</h2><p class="meta">${roleBadge(base,base.role || "Role not set")}<span>${esc(base.proTeam || "")}</span><span>${team(id) ? tname(team(id)) : ""}${benched ? " · bench" : ""}</span></p></div>
       <button type="button" class="x" data-close aria-label="Close">✕</button></header>
-      <div class="pact">${starBtn(base.player)}<button type="button" class="pbtn" data-cmp="${esc(base.player)}">⇄ Compare</button></div>
+      <div class="pact">${starBtn(base.player)}<button type="button" class="pbtn" data-cmp="${esc(base.player)}">⇄ Compare</button>${pageBtn(base.player)}</div>
       <div class="ptot pd-score"><span>${esc(periodName(g.id))} score</span><b>${pointValue(score)}</b>${phaseBadge(g.final ? "final" : "provisional",phase)}</div>
       ${dashboardWeek(g,st,phase==="up"?null:bd,phase==="up"?[]:series,score)}${matchupOrbs(g,info)}${graph}
       ${benched ? '<p class="fine">Bench: this score does not count toward the team total.</p>' : ""}
@@ -1095,6 +1095,65 @@
     }).join("");
     return `<h3 class="pm">Game log <span class="sub">newest first</span></h3>${body}
       <p class="fine">Points per series${typeof p.avg === "number" ? "; green = at or above season avg" : ""}. Date, round and pro series score from Breaking Point. Tap a series with ▾ for its maps.</p>`;
+  }
+
+  // ---- Player page (#player/<name>): news, averages and game log in one place. Display only, league-facing feed fields. ----
+  // News = what the feed already carries about the player: the commissioner's Player Status note, Breaking Point pro roster
+  // moves, and this league's adds, drops and processed trades. Nothing is written or inferred here.
+  const playerHref = n => "#player/" + encodeURIComponent(n);
+  const pageBtn = n => `<a class="pbtn" data-ppage href="${esc(playerHref(n))}">Player page ›</a>`;
+  function playerNews(name, pro) {
+    const k = lc(canonName(name)), is = n => lc(canonName(n)) === k, items = [];
+    const day = v => /^\d{4}-\d{2}-\d{2}/.test(v || "") ? md(String(v).slice(0, 10)) : v || "";
+    (D.playerStatus || []).filter(r => r && r[1] && is(r[0])).forEach(r => items.push({ date: r[3], src: "Commissioner", text: String(r[1]).trim() + (r[2] ? ": " + String(r[2]).trim() : "") }));
+    const tag = (C.bpTags || {})[k] || k;
+    (D.transfers || []).filter(x => lc(x.tag) === tag || is(x.tag)).forEach(x => {
+      const role = lc(x.roleTo), to = x.to || x.from || "their team";
+      const text = role === "player" ? (x.to ? "Joined " + x.to : "Listed as a player") : role === "benched" ? "Benched by " + to
+        : role === "substitute" ? "Substitute" + (x.to ? " at " + x.to : "") : (x.from ? "Left " + x.from : "Released") + (x.roleTo ? " (" + lc(x.roleTo) + ")" : "");
+      items.push({ date: x.date, src: "Breaking Point", text });
+    });
+    const who = id => { const t = team(id); return t ? (t.name || t.ownerName || t.owner) : id; };
+    (D.transactions || []).forEach(x => {
+      if (x.added && is(x.added)) items.push({ date: x.date, src: "FGBF", text: `Added by ${who(x.teamId)}${x.type ? " (" + x.type + ")" : ""}` });
+      if (x.dropped && is(x.dropped)) items.push({ date: x.date, src: "FGBF", text: `Dropped by ${who(x.teamId)}${x.type ? " (" + x.type + ")" : ""}` });
+    });
+    (D.trades || []).filter(x => x.status === "Processed").forEach(x => {
+      const got = x.give.some(is) ? [x.from, x.to] : x.get.some(is) ? [x.to, x.from] : null;
+      if (got) items.push({ date: x.ends || x.accepted, src: "FGBF", text: `Traded from ${who(got[0])} to ${who(got[1])}` });
+    });
+    const when = i => Date.parse(String(i.date || "").replace(/ ET$/, "")) || 0;
+    items.sort((a, b) => when(b) - when(a));
+    return `<section aria-labelledby="ppn"><h3 class="pm" id="ppn">News</h3>${items.length
+      ? `<ul class="pnews">${items.map(i => `<li><b>${esc(i.text)}</b><span class="sub">${esc(i.src)}${i.date ? " · " + esc(i.src === "FGBF" ? txDate(i.date) : day(i.date)) : ""}</span></li>`).join("")}</ul>`
+      : `<p class="empty">No roster news for this player.</p>`}</section>`;
+  }
+  function playerPage(k) {
+    $("#picker").innerHTML = "";
+    let raw = k.slice(7); try { raw = decodeURIComponent(raw); } catch (e) {}
+    const name = canonName(raw), key = lc(name), find = list => list.find(p => lc(canonName(p.player)) === key);
+    const st = find(D.stats || []), lp = find(D.lineups.filter(l => l.periodId === D.period.id).flatMap(l => [...l.starters, ...(l.bench || [])]));
+    const base = lp || st || find(allPlayers());
+    const back = `<p class="pp-back"><a href="#stats">‹ All players</a></p>`;
+    if (!base) return `${back}<section><h2>Player not found</h2><p class="empty">The feed has no player named ${esc(raw)}.</p></section>`;
+    const pro = base.proTeam || playerTeamInfo(base.player)?.name || "", role = base.role || st?.role || roleOf(base.player);
+    const flag = lp?.flag || (window.FGBF_FLAG ? FGBF_FLAG(base.player, pro || null, D.transfers, D.playerStatus, C.bpTags) : null);
+    const benched = D.lineups.some(l => l.periodId === D.period.id && (l.bench || []).some(p => lc(canonName(p.player)) === key));
+    const score = periodScore(base.player);
+    const bd = preEvent() ? null : (D.breakdown || {})[key];
+    const splits = st ? [["Win", st.win], ["Loss", st.loss], ["S1", st.s1], ["S2", st.s2], ["S3", st.s3], ["S4+", st.s4], ["Online", st.online], ["LAN", st.lan]].filter(x => x[1] != null) : [];
+    return `${back}<article class="ppage">
+      <header class="ph pd-header">${portrait(base)}<div><h2 class="nm ${roleCls(role)}">${esc(base.player)}</h2>
+        <p class="meta">${roleBadge(base, role || "Role not set")}<span>${esc(pro)}</span>${whereIs(base.player)}${benched ? "<span>bench</span>" : ""}</p></div></header>
+      <div class="pact">${starBtn(base.player)}<button type="button" class="pbtn" data-cmp="${esc(base.player)}">⇄ Compare</button></div>
+      ${flag ? `<p class="pflag">${flagTag(flag, true)} <span class="sub">${esc(flag.source)}${flag.date ? ", " + esc(flag.date) : ""}</span></p>` : ""}
+      <div class="ptot pd-score"><span>${esc(periodName(D.period.id))} score</span><b>${pointValue(score)}</b>${phaseBadge(D.period.status === "final" ? "final" : "provisional", periodPhase())}</div>
+      ${benched ? '<p class="fine">Bench: this score does not count toward the team total.</p>' : ""}
+      ${playerNews(base.player, pro)}
+      <section aria-labelledby="ppa"><h3 class="pm" id="ppa">Averages</h3>
+        ${dashboardSeason(base.player)}
+        ${splits.length ? `<h3 class="pm">Splits</h3><div class="kvs">${splits.map(([l, v]) => `<span class="kv"><span>${l}</span><b>${pointValue(v)}</b></span>`).join("")}</div>` : ""}${AVG_NOTE}</section>
+      <section>${gameLog(st || base, bd)}</section></article>`;
   }
 
   // ---- Compare: two players side by side, before a pickup or trade. Display only; higher number highlighted. ----
@@ -1543,7 +1602,7 @@
     let h = `<header class="ph pd-header">${portrait(base)}<div><h2 class="nm ${r}">${esc(base.player)}</h2>
       <p class="meta">${roleBadge(base, base.role || "Role not set")}<span>${esc(base.proTeam || "")}</span>${lu ? `<span>${tname(team(lu.teamId))}${benched ? " · bench" : ""}</span>` : ""}</p></div>
       <button type="button" class="x" data-close aria-label="Close">✕</button></header>
-      <div class="pact">${starBtn(base.player)}<button type="button" class="pbtn" data-cmp="${esc(base.player)}">⇄ Compare</button></div>
+      <div class="pact">${starBtn(base.player)}<button type="button" class="pbtn" data-cmp="${esc(base.player)}">⇄ Compare</button>${pageBtn(base.player)}</div>
       ${dashboardPeriodPicker(name,g)}
       <div class="ptot pd-score"><span>${esc(periodName(g.id))} score</span><b>${score==null&&lp&&phase!=="up"?pscoreHtml(lp):pointValue(score)}</b>${phaseBadge(g.final?"final":"provisional",phase)}</div>
       ${dashboardWeek(g,st,bd,series,score)}`;
@@ -1584,6 +1643,8 @@
     if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); }
     dlg.scrollTop = 0; pumpSeasonArchives();
   }
+  // Following the link to the full page closes the sheet (also when the page behind it is already that player).
+  document.addEventListener("click", e => { if (e.target.closest("[data-ppage]") && dlg) dlg.close ? dlg.close() : dlg.removeAttribute("open"); });
   dlg?.addEventListener("close", () => {matchupPlayerContext = null; generalPlayerContext=null;});
   document.addEventListener("click", e => {
     if (e.target.closest("[data-close]") || e.target === dlg) { dlg.close ? dlg.close() : dlg.removeAttribute("open"); return; }
@@ -3400,14 +3461,14 @@
   const badge = n => n ? `<span class="tbadge">${n > 9 ? "9+" : n}</span>` : "";
   // Four bottom tabs (redesign 2026-12-24): Matchup, Team, Players, League. Every old link (#trades, #stats, ...) still works.
   const GROUPS = { look: "manage", home: "manage", myteam: "manage", alerts: "manage", lineup: "manage", trades: "manage", moves: "manage", team: "team",
-    players: "players", stats: "players", event: "players", compare: "players", schedule: "players",
+    players: "players", stats: "players", player: "players", event: "players", compare: "players", schedule: "players",
     league: "league", chat: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", draft: "league", hof: "league", scoring: "league", activity: "league", rosters: "league" };
   const SUBS = { manage: [["home", "Roster"], ["lineup", "Lineup"], ["moves", "Moves"], ["trades", "Trades"]],
     league: [["league", "Standings"], ["odds", "Playoffs"], ["activity", "Activity"], ["history", "History"], ["chat", "Chat"]],
     players: [["stats", "Search"], ["players", "Free agents"], ["stats", "Leaders"], ["schedule", "Schedule"], ["trades", "Trade"]] };
   const FIRST = { manage: "home", players: "players", league: "league" };
   // Older pages stay reachable as a second row under the screen they belong to.
-  const PARENT = { look: "home", power: "league", allplay: "league", scoring: "league", rosters: "league", recap: "history", hof: "history", draft: "history", event: "stats", compare: "stats" };
+  const PARENT = { look: "home", power: "league", allplay: "league", scoring: "league", rosters: "league", recap: "history", hof: "history", draft: "history", event: "stats", compare: "stats", player: "stats" };
   const MORE = { stats: [["stats", "Player stats"], ["event", "Event"], ["compare", "Compare"]],
     league: [["league", "Standings"], ["power", "Power rankings"], ["rosters", "All rosters"]],
     history: [["history", "History"], ["recap", "Recap"], ["hof", "Hall of Fame"]] };
@@ -3612,11 +3673,12 @@
     lookCall({ action: "team_save", name: LK.name ?? saved.name ?? "", ...(LK.logo === undefined ? {} : { logo: LK.logo }) });
   });
 
+  let routed = "";
   function route() {
     const hash = location.hash.slice(1);
     // Matchup is the launch page; #myteam (older links) shows Home.
     const k = !hash ? "matchup" : hash === "myteam" ? "home" : hash;
-    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "event" : k === "compare" || k.startsWith("compare/") ? "compare" : k.startsWith("roster/") ? "home" : k === "chat" || k.startsWith("chat/") ? "chat" : ["players", "activity", "home", "signin", "alerts", "league", "power", "odds", "allplay", "recap", "history", "draft", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves", "look"].includes(k) ? k : "team";
+    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "event" : k === "compare" || k.startsWith("compare/") ? "compare" : k.startsWith("player/") ? "player" : k.startsWith("roster/") ? "home" : k === "chat" || k.startsWith("chat/") ? "chat" : ["players", "activity", "home", "signin", "alerts", "league", "power", "odds", "allplay", "recap", "history", "draft", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves", "look"].includes(k) ? k : "team";
     if (TR.view) reconcileVotes(TR.view.reviews);
     applyVoteTotals(D.trades);
     checkVoteTotals();
@@ -3629,7 +3691,7 @@
     chatRender();
     // A feed refresh must not rebuild the chat screen under someone who is typing.
     if (tab === "chat" && chat && owner?.ready && $("#chat") && chat.roomOnScreen() === (k.slice(5) || "league")) { $("#picker").innerHTML = ""; chat.update(); return; }
-    $("#view").innerHTML = tab === "event" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "home" ? homeView(k.startsWith("roster/") ? k.slice(7) : "") : tab === "players" ? playersView() : tab === "activity" ? activityView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" || tab === "allplay" ? powerPage() : tab === "odds" ? oddsPage() + bracket() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "draft" ? draftView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : tab === "look" ? lookView() : tab === "chat" ? chatView(k.slice(5)) : teamView(k);
+    $("#view").innerHTML = tab === "event" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "home" ? homeView(k.startsWith("roster/") ? k.slice(7) : "") : tab === "players" ? playersView() : tab === "activity" ? activityView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" || tab === "allplay" ? powerPage() : tab === "odds" ? oddsPage() + bracket() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "draft" ? draftView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "player" ? playerPage(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : tab === "look" ? lookView() : tab === "chat" ? chatView(k.slice(5)) : teamView(k);
     if (tab === "chat" && chat) chat.open();
     const chip = document.querySelector("#view .mp-dots a[aria-current]");
     if (chip) chip.parentElement.scrollLeft = chip.offsetLeft - (chip.parentElement.clientWidth - chip.offsetWidth) / 2;
@@ -3640,6 +3702,8 @@
     if ((tab === "lineup" && LU.busy) || (tab === "trades" && TR.busy) || (tab === "moves" && MV.busy)) {
       document.querySelectorAll("#view form input, #view form select, #view form button").forEach(el => { el.disabled = true; });
     }
+    if (tab === "player" && routed !== k) window.scrollTo(0, 0);
+    routed = k;
     if (tab === "stats" && statQuery) filterStats();
     if (tab === "stats" && wantSearch) { wantSearch = false; document.querySelector("#view [data-stat-search]")?.focus(); }
     if (tab === "schedule") $("#view").insertAdjacentHTML("afterbegin", cdlRail());

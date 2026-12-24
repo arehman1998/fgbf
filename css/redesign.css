@@ -222,3 +222,12 @@ section.fx-stand{padding:0;margin:0;overflow:hidden}
 #view .mp-swapact .mp-swapsave:not(:disabled){background:var(--hot);color:#160800}
 #view .mp-card.mp-swap{clip-path:none;outline:1px dashed var(--hot);outline-offset:-1px}
 #view .mp-card.mp-swap[aria-pressed="true"]{outline:3px solid var(--hot);outline-offset:-3px;background:rgba(255,106,43,.2)}
+
+/* Player page */
+.ppage section{margin-top:18px}
+.ppage .meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.pp-back{margin:0 0 8px}
+.pact a.pbtn{text-decoration:none;display:inline-flex;align-items:center}
+.pnews{list-style:none;margin:0;padding:0}
+.pnews li{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-bottom:1px solid var(--line,#3334)}
+.ppage .meta .own{display:inline-flex;align-items:center;gap:5px}
