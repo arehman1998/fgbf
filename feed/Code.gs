@@ -91,7 +91,11 @@ function warmFeed_(cache) {
 function buildRaw() {
   var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
   if (!id) throw new Error('Set the SHEET_ID script property.');
+  // Where a rebuild's time goes, one Executions log line per build.
+  var last = Date.now(), steps = [];
+  var mark = function (name) { var t = Date.now(); steps.push(name + ' ' + (t - last)); last = t; };
   var ss = SpreadsheetApp.openById(id);
+  mark('open');
   // read(tab, firstRow, firstCol, rows, cols): clamped to the tab's size, so a smaller tab never errors.
   var read = function (tab, r, c, nr, nc) {
     try {
@@ -102,12 +106,14 @@ function buildRaw() {
   };
   var lineupSheet = read('Lineup Center', 1, 1, 60, 15);
   var periodTab = String((lineupSheet[1] || [])[0] || '').split('•')[1];
+  mark('lineup');
 
   var avgSheet = ss.getSheetByName('average2.0');
   var avgRange = avgSheet.getRange(1, 1, Math.min(500, avgSheet.getMaxRows()), Math.min(200, avgSheet.getMaxColumns()));
   var avgVals = avgRange.getDisplayValues(), allForms = avgRange.getFormulas();
   // Only the block tag rows' formulas (they name the pro team / opponent); nothing else.
   var avgForms = avgVals.map(function (r, i) { return String(r[2] || '').trim().toLowerCase() === 'avg' ? allForms[i] : []; });
+  mark('averages');
 
   var tradeRows = read('Trade Proposals', 2, 1, 299, 12);
   var standingsHead = read('Standings 2.0', 1, 1, 1, 40)[0] || [], standings = read('Standings 2.0', 2, 1, 199, 40);
@@ -121,8 +127,9 @@ function buildRaw() {
   try { var sh2 = ss.getSheetByName('Standings 2.0');
     allPlay = allPlay_(sh2.getRange(2, 13, Math.min(199, sh2.getMaxRows() - 1), 8).getValues()); }
   catch (e) { console.error('allplay: ' + e); }
+  mark('standings');
 
-  return {
+  var out = {
     schema: 2,
     raw: {
       lineupSheet: lineupSheet,
@@ -177,6 +184,9 @@ function buildRaw() {
       builtAt: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX")
     }
   };
+  mark('rest');
+  console.log('feed build ms: ' + steps.join(', '));
+  return out;
 }
 
 // Breaking Point match list (public site data): recent results and upcoming/bracket series, so the site can show
