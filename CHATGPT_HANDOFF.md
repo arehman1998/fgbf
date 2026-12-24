@@ -46,7 +46,7 @@ One standalone project, **FGBF public feed** (not under the workbook's Extension
 
 - [Editor](https://script.google.com/home/projects/1ybmyyZ7FkRbBnXk6Ov7_9AKwyCXwuQO_5hjPLXEMTOu1ZFK11z6UWbnD/edit) ·
   [Executions log](https://script.google.com/home/projects/1ybmyyZ7FkRbBnXk6Ov7_9AKwyCXwuQO_5hjPLXEMTOu1ZFK11z6UWbnD/executions)
-- The web app URL is `feedUrl` in [`js/config.js`](js/config.js). Access: Anyone. Version 45 was deployed December 23 *(notes)*.
+- The web app URL is `feedUrl` in [`js/config.js`](js/config.js). Access: Anyone. Version 46 was deployed December 24 *(notes)*.
 - GitHub `main` is the source of truth. On December 24 all 25 saved script files matched it.
 - Since December 24 the commissioner has Claude merge its own tested pull requests and paste scripts, until he says otherwise.
 - `TurnOnNewAm.gs`, a one-time switch helper, is installed live but is not in this repository *(notes)*.
