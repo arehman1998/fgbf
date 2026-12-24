@@ -151,7 +151,7 @@ score" when rounded totals match; all times ET; estimates labelled; no sheet jar
 | Lineup Center | Public view of the active tab; A5 lock note |
 | Rosters 2.0 | **The only roster.** Owner blocks B, F, J, N; R free agents; U waivers; N19:N26 waiver order |
 | List2.0 | A:I sorted list; K:S season and stage averages; U:X roles and Pro/AM |
-| average2.0 | Points per series, M:CG; win/loss, stage, online and LAN averages |
+| average2.0 | Points per series, M:GR; win/loss, stage, online and LAN averages |
 | Matchup Center | J:K player → pro team; matchup forecast |
 | Lineup Submissions, Transactions, Trade Proposals, Player Status | Saved lineups, moves, trades, manual player news |
 | Stats Fill, SnD Objectives | Script reports |
@@ -254,8 +254,7 @@ The Season Playbook of December 9, 2026 is background only. Where it differs, th
 
 ## 12. Open items and limits
 
-- **average2.0 may run out of columns** around late April (estimate). Old formulas in BU:CF must be cleared and the range widened.
-- **AM setup space:** new blocks fit only in average2.0 rows 129–220. `Code.gs` reads to the same row. Widen both before Major 2, April 2.
+- **average2.0 room (widened December 24):** series columns M:GR (188 series); new AM blocks can use rows 129–500. Scripts read the same 200 columns and 500 rows. The old-season formulas that sat in BU:CF were cleared.
 - **AM setup is unproven with a real team.** Minor 1 (January 8) is its first live use. Watch Executions when BP lists the teams.
 - **Old text for owners:** Lineup Center rows 4 and 6, and Free Agents & Waivers.
 - **New AM logos in List2.0:** the logo formula lists 16 fixed teams, so a new team shows its name.

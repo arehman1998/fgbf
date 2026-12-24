@@ -102,7 +102,7 @@ function buildRaw() {
   var periodTab = String((lineupSheet[1] || [])[0] || '').split('•')[1];
 
   var avgSheet = ss.getSheetByName('average2.0');
-  var avgRange = avgSheet.getRange(1, 1, Math.min(220, avgSheet.getMaxRows()), Math.min(85, avgSheet.getMaxColumns()));
+  var avgRange = avgSheet.getRange(1, 1, Math.min(500, avgSheet.getMaxRows()), Math.min(200, avgSheet.getMaxColumns()));
   var avgVals = avgRange.getDisplayValues(), allForms = avgRange.getFormulas();
   // Only the block tag rows' formulas (they name the pro team / opponent); nothing else.
   var avgForms = avgVals.map(function (r, i) { return String(r[2] || '').trim().toLowerCase() === 'avg' ? allForms[i] : []; });
