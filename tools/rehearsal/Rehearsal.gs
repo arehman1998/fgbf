@@ -1,7 +1,7 @@
 // Minor 1 game-week rehearsal. Runs main's script code against a COPY of the workbook with fake match data.
 // Staging only. Nothing is posted to Discord and no live file is opened.
 var REH_COPY = '1k7KU-IocrD1gOMuTcCU3CVD3qWh2yQTfZd4oPa2UyXY';
-var REH_FILES = ['Periods','Code','SnD','Stats','Lineups','LineupLock','AverageFill','Audit','Standings','Grades','Moves','Roster','Estimates','AllPlay','Discord','Push','Trades'];
+var REH_FILES = ['Periods','Code','SnD','Stats','Lineups','LineupLock','AverageFill','Audit','Standings','Grades','Moves','Roster','Estimates','AllPlay','Discord','Push','Trades','Teams'];
 
 function reh1Lock() { reh_('lock'); }
 function reh2Live() { reh_('live'); }
