@@ -21,7 +21,13 @@ window.FGBF_CONFIG = {
   teamNames: {
     ar: { name: "ClaudAR", ownerName: "Abdul Rehman", logo: "logos/teams/ar.jpg" },
     ilya: { name: "GLAM", ownerName: "Ilya", logo: "logos/teams/ilya.jpg" },
-    shah: { logo: "logos/teams/shah.jpg" }
+    shah: { logo: "logos/teams/shah.jpg" },
+    // Default pictures until the owner picks their own (Team > Edit logo & name, feed/Teams.gs).
+    chin: { logo: "logos/gallery/bolt.svg" },
+    huq: { logo: "logos/gallery/crown.svg" },
+    lij: { logo: "logos/gallery/flame.svg" },
+    roho: { logo: "logos/gallery/shield.svg" },
+    tan: { logo: "logos/gallery/wing.svg" }
   },
   // Same player under two names in different sheet tabs → the name the scoring tabs use. Lowercase keys.
   playerAliases: { nemensions: "Nemi", tjhaly: "Teej", tjhaley: "Teej", scrappy: "Scrap", deceives: "Decieves" },

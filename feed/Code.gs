@@ -41,6 +41,8 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.voteTotals === '1') {
     try { return json_(voteTotals_()); } catch (err) { return json_('{"totals":[]}'); }
   }
+  // Owner-chosen team names and logos (Teams.gs).
+  if (e && e.parameter && e.parameter.looks === '1') return json_(JSON.stringify(publicTeamLooks_()));
   // Trade analyzer (Trades.gs): a read-only estimate from the kept copy, never a score.
   if (e && e.parameter && e.parameter.trade) {
     var out; try { out = analyzeTrade_(e.parameter); } catch (x) { out = { ok: false, error: 'The analyzer hit an error. Try again.' }; }
@@ -139,6 +141,7 @@ function buildRaw() {
       proNames: read('Season Setup', 29, 1, 32, 1).map(function (r) { return r[0]; }),
       // Newly qualified AM logos use approved direct BP/CDL asset URLs. Never
       // publish arbitrary formulas or unrelated workbook data.
+      teamRev: Number(PropertiesService.getScriptProperties().getProperty('TEAM_LOOK_REV') || 0),
       teamAssets: (function(){
         if(typeof newAmTrustedLogo_!=='function')return [];
         var z=ss.getSheetByName('Season Setup'),r=z.getRange(29,1,32,2),v=r.getDisplayValues(),f=r.getFormulas();
