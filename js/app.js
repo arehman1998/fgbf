@@ -2459,7 +2459,7 @@
     }
     const id = selectedOwner || myTeam();
     return `<form id="owner-login" class="luform" data-tab="${tab}" autocomplete="off">
-      <p class="fine">Sign in once to access Lineups, Trades and Moves.</p>
+      <p class="fine">Sign in once to access Lineups, Trades, Moves and Chat.</p>
       <label>Team<select name="team" required><option value="">Choose your team</option>${D.teams.map(t =>
         `<option value="${esc(t.id)}"${t.id === id ? " selected" : ""}>${tname(t)}</option>`).join("")}</select></label>
       <label>PIN<input name="pin" type="password" inputmode="numeric" autocomplete="off" required></label>
@@ -2525,7 +2525,7 @@
     route();
   }
   async function signInOwner(tab, id, pin, remember) {
-    if (owner || !id || !pin || (tab !== "signin" && !ownerTabs[tab])) return;
+    if (owner || !id || !pin || (tab !== "signin" && tab !== "chat" && !ownerTabs[tab])) return;
     pendingPin = ""; selectedOwner = id; loginError = "";
     owner = {team:id, ready:false, revision:0, until:0};
     const session = owner;
@@ -3290,9 +3290,9 @@
   // Four bottom tabs (redesign 2026-12-24): Matchup, Team, Players, League. Every old link (#trades, #stats, ...) still works.
   const GROUPS = { home: "manage", myteam: "manage", alerts: "manage", lineup: "manage", trades: "manage", moves: "manage", team: "team",
     players: "players", stats: "players", event: "players", compare: "players", schedule: "players",
-    league: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", draft: "league", hof: "league", scoring: "league", activity: "league", rosters: "league" };
+    league: "league", chat: "league", power: "league", odds: "league", allplay: "league", recap: "league", history: "league", draft: "league", hof: "league", scoring: "league", activity: "league", rosters: "league" };
   const SUBS = { manage: [["home", "Roster"], ["lineup", "Lineup"], ["moves", "Moves"], ["trades", "Trades"]],
-    league: [["league", "Standings"], ["odds", "Playoffs"], ["activity", "Activity"], ["history", "History"]],
+    league: [["league", "Standings"], ["odds", "Playoffs"], ["activity", "Activity"], ["history", "History"], ["chat", "Chat"]],
     players: [["stats", "Search"], ["players", "Free agents"], ["stats", "Leaders"], ["schedule", "Schedule"], ["trades", "Trade"]] };
   const FIRST = { manage: "home", players: "players", league: "league" };
   // Older pages stay reachable as a second row under the screen they belong to.
@@ -3327,11 +3327,33 @@
       h = `<nav class="fx-tools" aria-label="Player tools">${SUBS.players.map(([id, label]) =>
         `<a href="#${id}"${label === "Search" ? " data-psearch" : ""}${label !== "Search" && id === cur ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
     } else if (SUBS[grp]) {
-      h = `<nav class="subtabs" aria-label="${TITLES[grp]} sections">${SUBS[grp].map(([id, label]) => `<a href="#${id}"${id === cur ? ' aria-current="page"' : ""}>${label}${id === "trades" ? badge(tradeCount()) : id === "moves" ? rdot(dots.moves) : id === "lineup" ? rdot(dots.lineup) : ""}</a>`).join("")}</nav>`;
+      h = `<nav class="subtabs" aria-label="${TITLES[grp]} sections">${SUBS[grp].map(([id, label]) => `<a href="#${id}"${id === cur ? ' aria-current="page"' : ""}>${label}${id === "trades" ? badge(tradeCount()) : id === "moves" ? rdot(dots.moves) : id === "lineup" ? rdot(dots.lineup) : id === "chat" ? rdot(chat?.unread()) : ""}</a>`).join("")}</nav>`;
     }
     const more = MORE[cur];
     if (more) h += `<nav class="fx-more" aria-label="More pages">${more.map(([id, label]) => `<a href="#${id}"${id === tab ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
     $("#subtabs").innerHTML = h;
+  }
+  // League chat (js/chat.js). Signing in, sessions and posting are the same as for Lineups, Trades and Moves.
+  const chat = window.FGBFChat && C.lineupUrl ? window.FGBFChat({
+    esc, owner: () => owner, teams: () => D?.teams || [],
+    post: body => ownerPost(body, true),
+    name: id => team(id) ? tname(team(id)) : esc(id),
+    plainName: id => { const t = team(id); return t ? t.name || t.ownerName || t.owner : id; },
+    crest: id => team(id) ? crest(team(id)) : "",
+    signIn: () => ownerBar("chat"),
+    changed: () => { chatRender(); if (GROUPS[document.body.dataset.view] === "league") navRender(document.body.dataset.view); }
+  }) : null;
+  function chatRender() {
+    const a = $("#chatlink"); if (!a) return;
+    a.hidden = !chat;
+    const n = chat ? chat.unread() : 0, dot = a.querySelector(".rdot");
+    if (dot) dot.remove();
+    if (n) a.insertAdjacentHTML("beforeend", '<span class="rdot"></span>');
+    a.setAttribute("aria-label", n ? `Chat, ${n} unread` : "Chat");
+  }
+  function chatView(room) {
+    $("#picker").innerHTML = "";
+    return chat ? chat.render(room) : `<p class="fine">Chat is unavailable.</p>`;
   }
   // Labels are escaped team names or fixed navigation strings.
   function routeMenu(label, items, selected) {
@@ -3359,7 +3381,7 @@
     const hash = location.hash.slice(1);
     // Matchup is the launch page; #myteam (older links) shows Home.
     const k = !hash ? "matchup" : hash === "myteam" ? "home" : hash;
-    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "event" : k === "compare" || k.startsWith("compare/") ? "compare" : k.startsWith("roster/") ? "home" : ["players", "activity", "home", "signin", "alerts", "league", "power", "odds", "allplay", "recap", "history", "draft", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
+    const tab = k === "event" || k.startsWith("event/") || k.startsWith("event-player/") ? "event" : k === "compare" || k.startsWith("compare/") ? "compare" : k.startsWith("roster/") ? "home" : k === "chat" || k.startsWith("chat/") ? "chat" : ["players", "activity", "home", "signin", "alerts", "league", "power", "odds", "allplay", "recap", "history", "draft", "hof", "scoring", "schedule", "rosters", "stats", "lineup", "trades", "moves"].includes(k) ? k : "team";
     if (TR.view) reconcileVotes(TR.view.reviews);
     applyVoteTotals(D.trades);
     checkVoteTotals();
@@ -3368,7 +3390,11 @@
     const accountLink = $("#owner-account-link"); if (accountLink) accountLink.textContent = owner?.ready ? "Account" : "Sign in";
     sideView();
     bellRender();
-    $("#view").innerHTML = tab === "event" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "home" ? homeView(k.startsWith("roster/") ? k.slice(7) : "") : tab === "players" ? playersView() : tab === "activity" ? activityView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() + bracket() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "draft" ? draftView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : teamView(k);
+    chatRender();
+    // A feed refresh must not rebuild the chat screen under someone who is typing.
+    if (tab === "chat" && chat && owner?.ready && $("#chat") && chat.roomOnScreen() === (k.slice(5) || "league")) { $("#picker").innerHTML = ""; chat.update(); return; }
+    $("#view").innerHTML = tab === "event" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "home" ? homeView(k.startsWith("roster/") ? k.slice(7) : "") : tab === "players" ? playersView() : tab === "activity" ? activityView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" ? powerPage() : tab === "odds" ? oddsPage() + bracket() : tab === "allplay" ? allPlayView() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "draft" ? draftView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : tab === "chat" ? chatView(k.slice(5)) : teamView(k);
+    if (tab === "chat" && chat) chat.open();
     const chip = document.querySelector("#view .mp-dots a[aria-current]");
     if (chip) chip.parentElement.scrollLeft = chip.offsetLeft - (chip.parentElement.clientWidth - chip.offsetWidth) / 2;
     const pushSettings = document.querySelector("#push-settings");
@@ -3381,8 +3407,8 @@
     if (tab === "stats" && statQuery) filterStats();
     if (tab === "stats" && wantSearch) { wantSearch = false; document.querySelector("#view [data-stat-search]")?.focus(); }
     if (tab === "schedule") $("#view").insertAdjacentHTML("afterbegin", cdlRail());
-    if (tab !== "signin") $("#view").insertAdjacentHTML("afterbegin", reviewBanner(tab));
-    if (notificationPrompt && owner?.ready && tab !== "alerts") $("#view").insertAdjacentHTML("afterbegin", `<div class="owner-notice"><span>Turn on important league alerts for this device.</span><button type="button" data-alert-prompt-open>Set up alerts</button><button type="button" data-alert-prompt-dismiss>Not now</button></div>`);
+    if (tab !== "signin" && tab !== "chat") $("#view").insertAdjacentHTML("afterbegin", reviewBanner(tab));
+    if (notificationPrompt && owner?.ready && tab !== "alerts" && tab !== "chat") $("#view").insertAdjacentHTML("afterbegin", `<div class="owner-notice"><span>Turn on important league alerts for this device.</span><button type="button" data-alert-prompt-open>Set up alerts</button><button type="button" data-alert-prompt-dismiss>Not now</button></div>`);
     if (!HIST) loadHistory(); else fillTitles();
     pumpSeasonArchives();
   }
@@ -3573,7 +3599,7 @@
   // Pull down at the top of the page to refresh (phone installs have no browser refresh button).
   (function () {
     let y0 = null, dy = 0; const el = document.createElement("div"); el.id = "ptr"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el);
-    addEventListener("touchstart", e => { y0 = window.scrollY <= 0 && e.touches.length === 1 && !document.querySelector("dialog[open]") ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+    addEventListener("touchstart", e => { y0 = window.scrollY <= 0 && e.touches.length === 1 && !document.querySelector("dialog[open]") && !e.target.closest?.("#chat-msgs") ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
     addEventListener("touchmove", e => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy > 8) { el.textContent = dy > 90 ? "Release to refresh" : "Pull to refresh"; el.style.transform = `translate(-50%, ${Math.min(dy, 120) - 40}px)`; el.classList.add("on"); } }, { passive: true });
     addEventListener("touchend", () => { if (y0 != null && dy > 90) { refreshNow(el); } else el.classList.remove("on"); y0 = null; dy = 0; }, { passive: true });
   })();

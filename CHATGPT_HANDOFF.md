@@ -26,7 +26,7 @@ Breaking Point ──► Apps Script "FGBF public feed" ──► Workbook "FGBF
 
 - **The workbook is the official record.** Scores, totals, W–L, Provisional/Final and standings come from its formulas.
 - **Apps Script is the only automated writer.** It types raw stats, never scores. No AI scores anything.
-- **The website only displays results.** Its only writes are owner forms (lineup, trades, moves, alert sign-up).
+- **The website only displays results.** Its only writes are owner forms (lineup, trades, moves, alert sign-up, chat).
 - **An AI assistant's role** is to explain, review and build through pull requests. It doesn't score, process moves or deploy.
 
 | What | Where |
@@ -115,6 +115,7 @@ The OneSignal library is used only for optional alerts.
 | [`js/config.js`](js/config.js) | Feed URL, names, logos, aliases, scoring text, colours |
 | [`js/adapter.js`](js/adapter.js) | Loads, validates and merges data; works out the next period |
 | [`js/feedmap.js`](js/feedmap.js) | Sheet ranges → one normalized object |
+| [`js/chat.js`](js/chat.js) | League chat and direct messages (`#chat`); script side is `feed/Chat.gs` |
 | [`js/app.js`](js/app.js) | Pages; reuse `pstate()`, `pscoreParts()` and `totalTxt()` for any score |
 | [`js/cdl-events.js`](js/cdl-events.js), [`js/player-dashboard.js`](js/player-dashboard.js) | Event results and CDL standings; player cards |
 | [`js/flags.js`](js/flags.js) | Player flags; same rules as `Roster.gs` |
@@ -135,6 +136,12 @@ Matchup (launch page), Team (Roster, Lineup, Moves, Trades; `#roster/<id>` shows
 `#odds` plus bracket, Activity = `#activity`, History; power, all-play, all rosters and scoring sit under Standings;
 recap, hall of fame and draft under History). The "+" on a free agent only opens the Moves add form with that player
 picked. The Christmas theme is off (`config.js` `christmas.on`).
+
+**Chat** (2026-12-24). League tab > Chat, or the speech-bubble button. One league room and a direct thread per pair of
+owners, behind the PIN sign-in. Messages live in a private spreadsheet, "FGBF Chat (private)", created by `Chat.gs` on
+the first message (`CHAT_SHEET_ID`, `CHAT_SEQ` script properties), never in the league workbook or the public feed.
+The commissioner can read them, direct ones included, and can delete a row to remove a message. The site checks every
+12 seconds with Chat open and every 90 seconds elsewhere. Do not quote direct messages to anyone.
 
 **Sign-in.** Visitors browse freely. A PIN is needed only to make changes. "Remember this device" lasts 14 days, otherwise
 30 minutes. The browser keeps a session token, never the PIN.
