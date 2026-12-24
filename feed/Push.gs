@@ -22,6 +22,7 @@ var PUSH_EVENTS = {
   // Chat (Chat.gs) sends these itself, at once; they never wait in the queue. No message text or names.
   chatLeague: ['New league message','Open Chat to read it.','#chat',3600],
   chatDirect: ['New private message','Open Chat to read it.','#chat',12*3600],
+  gameDay: ['Your starters are about to play','Open your matchup to follow along.','#matchup',3*3600],
   test: ['FGBF notification test','Your device can receive FGBF notifications.','#alerts',600]
 };
 

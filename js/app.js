@@ -642,6 +642,30 @@
     }
     return orbs.length ? `<span class="ostrip mp-orbs" role="group" aria-label="Series this period">${orbs.join("")}</span>` : '<span class="mp-no-series">No series posted</span>';
   }
+  // Game day (display only, from Breaking Point match times and results; no scores are read or compared here).
+  function starterProgress(starters) {
+    let live = 0, left = 0, done = 0;
+    for (const p of starters) {
+      const k = pstate(p).k;
+      if (k === "live") live++; else if (k === "pre" || k === "up" || (k === "done" && p.seriesLeft > 0)) left++; else done++;
+    }
+    return `<small class="mp-remaining">${[live ? `<b class="gd-n">${live} playing</b>` : "", `${left} to play`, done ? `${done} done` : ""].filter(Boolean).map(x => `<span class="nw">${x}</span>`).join(" · ")}</small>`;
+  }
+  // The pro series being played now with a starter from this matchup in it, else the next one.
+  function gameDayCard(sides) {
+    const now = Date.now();
+    const starters = sides.flatMap(s => (s.lineup?.starters || []).filter(p => p.proTeam).map(p => ({ ...p, teamId: s.id })));
+    const games = (D.bp || []).filter(m => m.periodId === D.period.id && m.start && !m.w && starters.some(p => p.proTeam === m.t1 || p.proTeam === m.t2))
+      .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+    const live = games.filter(m => Date.parse(m.start) <= now && now - Date.parse(m.start) < LIVE_MS);
+    const next = games.find(m => Date.parse(m.start) > now && Date.parse(m.start) - now < 864e5);   // within a day
+    const shown = live.length ? live : next ? [next] : [];
+    if (!shown.length) return "";
+    const logo = n => proBadge(n || "TBD", n ? D.teamAssets?.[n.toLowerCase()] || `logos/pro/${proSlug(n)}.png` : null);
+    const row = m => `<li><p class="gd-match">${logo(m.t1)}<span>${esc(m.t1 || "TBD")}</span><b>${live.length && m.s1 != null && m.s2 != null ? esc(m.s1) + "–" + esc(m.s2) : "vs"}</b><span>${esc(m.t2 || "TBD")}</span>${logo(m.t2)}</p>
+      <div class="gd-sides">${sides.map(s => `<p>${starters.filter(p => p.teamId === s.id && (p.proTeam === m.t1 || p.proTeam === m.t2)).map(p => `<span class="gd-p"><span class="nm ${roleCls(p.role)}">${esc(p.player)}</span> ${roleBadge(p, p.role || "No role")}</span>`).join("") || '<span class="gd-none">No starters</span>'}</p>`).join("")}</div></li>`;
+    return `<section class="gd-card${live.length ? " on" : ""}" aria-labelledby="gdh"><h2 id="gdh">${live.length ? "Playing now" : "Next series"}<small>${live.length ? "Series score, not fantasy points" : esc(etFull(next.start))}</small></h2><ul>${shown.map(row).join("")}</ul></section>`;
+  }
   function matchupCard(g, p, id, bench) {
     if (!p) return '<div class="mp-card mp-empty">Lineup unavailable</div>';
     const info = matchupPlayerInfo(g,p), {base,phase,score,st} = info;
@@ -710,7 +734,7 @@
         <b class="mtot">${ownerPoints(phase === "up" ? null : score)}</b>
         ${winner ? '<span class="mp-result">Winner</span>' : tie ? '<span class="mp-result">Tie</span>' : g.final && result==="L" ? '<span class="mp-result mp-loss">Loss</span>' : ""}
         ${e ? `<span class="mp-projection">${pct0(e.win)}% win estimate</span><span class="mp-project-score">Proj ${ownerPoints(e.proj)}</span>` : ""}
-        ${g.id === D.period.id && !g.final && l && phase !== "up" ? `<small class="mp-remaining">${l.starters.filter(p => ["pre","up"].includes(pstate(p).k)).length} starters yet to play</small>` : ""}
+        ${g.id === D.period.id && !g.final && l && phase !== "up" ? starterProgress(l.starters) : ""}
       </div>`;
     };
     const rResult = other?.result || (row.result === "W" ? "L" : row.result === "L" ? "W" : row.result);
@@ -725,6 +749,7 @@
         <div class="mp-sides">${half(a,row.points,row.result,est,left)}<span class="mp-mid">${phaseBadge(g.final ? "final" : "provisional",phase)}${est ? "<small>Estimate</small>" : ""}</span>${half(b,other?.points ?? row.against,rResult,estOther,right)}</div>${forecast}
         ${controls}
       </div>
+      ${g.id === D.period.id && !g.final ? gameDayCard([{ id: a.id, lineup: left }, { id: b.id, lineup: right }]) : ""}
       <div class="mp-lineups"><h2 class="sr">Starters</h2>
         ${left?.preview || right?.preview ? '<p class="mp-preview">Current roster preview · future starters are not locked.</p>' : ""}
         ${matchupPairs(g,left,right,a.id,b.id,"starters")}

@@ -252,6 +252,8 @@ Keep `2.0`: Rosters 2.0 reads two cells from it.
   opening, roster warnings, weekly results, audit holds and corrections. Keep posts short and ping only affected owners.
 - **Phone alerts:** live since December, opt-in per device, with generic text only. Real delivery wasn't re-checked on
   December 24. Setting `PUSH_MODE` to `off` stops them.
+- **Game day:** `discordTick` sends one phone alert per owner per day, about 15 minutes before the first series with one
+  of their starters (Lineup Center). No Discord post. The site's Matchup page shows the series being played or next.
 - The "no series left" Discord post is off; the site shows it instead.
 
 ## 10. League rules
