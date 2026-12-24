@@ -61,8 +61,8 @@ assert.doesNotMatch(css,/body\[data-view="event"\] #cta/);
 assert.match(css,/body\[data-view="event"\] #side\{display:none\}/);
 assert.match(html,/id="cta" class="waiver"/);
 assert.match(app,/\["Browse Free Agents", "#moves"\]/);
-assert.ok(html.indexOf('data-grp="team"')<html.indexOf('data-grp="home"'));
-assert.match(html,/href="#home" data-grp="home"/);
+assert.ok(html.indexOf('data-grp="team"')<html.indexOf('data-grp="manage"'));
+assert.match(html,/href="#home" data-grp="manage"/);   // Home lives under My team
 assert.match(html,/id="league" href="#matchup"/);
 assert.equal(manifest.start_url,"./#matchup");
 // Verify route dispatch for new / legacy PWA launches and live/archived Event links.
