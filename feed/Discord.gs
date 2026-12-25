@@ -77,8 +77,10 @@ function discordTick() {
   var ulock = LockService.getUserLock();
   if (ulock.tryLock(20000)) {
     try {
-      try { tradeTick_(); } catch (e) { console.error(e); }   // finish 24-hour reviews, expire old offers (Trades.gs)
-      try { if (typeof movesTick_ === 'function') movesTick_(); } catch (e) { console.error(e); }   // run claims, clear waivers (Moves.gs)
+      var mode = typeof backendMode_ === 'function' ? backendMode_() : '';   // Backend.gs: who runs the league
+      if (mode === 'live') backendTick_();   // copy the backend's moves instead of running any here
+      if (!mode) try { tradeTick_(); } catch (e) { console.error(e); }   // finish 24-hour reviews, expire old offers (Trades.gs)
+      if (!mode) try { if (typeof movesTick_ === 'function') movesTick_(); } catch (e) { console.error(e); }   // run claims, clear waivers (Moves.gs)
     } finally { ulock.releaseLock(); }
   }
   var guard = LockService.getScriptLock();

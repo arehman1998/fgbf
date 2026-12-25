@@ -206,6 +206,8 @@ function buildRawFrom_(id, reader) {
       draft: read('Draft', 26, 1, 7, 20),
       newAm: typeof readNewAmPublic_ === 'function' ? readNewAmPublic_() : [],
       waivers: read('Rosters 2.0', 2, 21, 199, 1).map(function (r) { return r[0]; }).filter(String),
+      // Who runs the league: empty for this workbook, or closed / live (Backend.gs).
+      backendMode: typeof backendMode_ === 'function' ? backendMode_() : '',
       updatedAt: Utilities.formatDate(DriveApp.getFileById(id).getLastUpdated(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"),
       // When this copy was read from the sheet (the site uses it to decide whether to ask for a fresher one).
       builtAt: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX")

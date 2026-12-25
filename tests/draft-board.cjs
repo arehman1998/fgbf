@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const app = fs.readFileSync("js/app.js","utf8");
-const ctx = {window:{}, D:require("../data/sample.json"), $:()=>({}), esc:String, portrait:p=>'<span class="portrait">'+p.player+'</span>', crest:t=>'<span class="crest"></span>',
+const ctx = {window:{}, URLSearchParams, location:{search:""}, D:require("../data/sample.json"), $:()=>({}), esc:String, portrait:p=>'<span class="portrait">'+p.player+'</span>', crest:t=>'<span class="crest"></span>',
   proBadge:(n,l)=>'<img src="'+l+'">', playerTeamInfo:()=>null,
   team:id=>ctx.D.teams.find(t=>t.id===id), proSlug:n=>n.toLowerCase().replace(/[^a-z0-9]+/g,"-"), canonName:n=>n, ownerId:n=>n.toLowerCase()==="han"?"roho":n.toLowerCase()};
 vm.runInNewContext(fs.readFileSync("js/config.js","utf8"),ctx);

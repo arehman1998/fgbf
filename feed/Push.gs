@@ -84,6 +84,7 @@ function pushQueue_(kind, eventId, owners) {
     var props = PropertiesService.getScriptProperties(), s = pushSettings_(props);
     if (s.mode !== 'live' || !Object.prototype.hasOwnProperty.call(PUSH_EVENTS,kind) || kind==='test') return false;
     if (owners !== null && (!Array.isArray(owners) || !owners.length || owners.some(function(o){return !Object.prototype.hasOwnProperty.call(OWNER_NAMES,o);}))) return false;
+    if (typeof backendMode_ === 'function' && backendMode_() === 'live' && BACKEND_PUSH.indexOf(kind) >= 0) return false;   // sent from there
     var key = 'push:event:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,kind+':'+eventId)).replace(/=+$/,'');
     if (props.getProperty(key)) return true;
     props.setProperty(key,JSON.stringify({kind:kind,owners:owners,created:Date.now(),uuid:Utilities.getUuid(),status:'pending'}));

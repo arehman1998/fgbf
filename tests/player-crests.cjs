@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict"), fs = require("node:fs"), vm = require("node:vm");
 const app = fs.readFileSync("js/app.js","utf8");
-const env = {window:{},D:require("../data/sample.json"),esc:String};
+const env = {window:{},URLSearchParams,location:{search:""},D:require("../data/sample.json"),esc:String};
 vm.runInNewContext(fs.readFileSync("js/config.js","utf8"),env);
 env.C=env.window.FGBF_CONFIG;
 vm.runInNewContext([

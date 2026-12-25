@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const app = fs.readFileSync("js/app.js", "utf8");
-const env = { window: {}, D: { proSchedule: [{ home: "New AM", homeLogo: "https://example.test/am.png" }] } };
+const env = { window: {}, URLSearchParams, location: { search: "" }, D: { proSchedule: [{ home: "New AM", homeLogo: "https://example.test/am.png" }] } };
 vm.runInNewContext(fs.readFileSync("js/config.js", "utf8"), env);
 env.C = env.window.FGBF_CONFIG;
 vm.runInNewContext([

@@ -52,7 +52,8 @@ function doPost(e) {
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     act = String(req.action || '');
-    out = /^owner_session_(login|resume|logout)$/.test(act) ? ownerSessionAction_(req) : act.indexOf('team_') === 0 ? handleTeam(req) : act.indexOf('chat_') === 0 ? handleChat(req) : act.indexOf('trade') === 0 ? handleTrade(req) : act.indexOf('moves') === 0 ? handleMoves(req) : handleLineup(req);   // team logo/name: Teams.gs, chat: Chat.gs, trades: Trades.gs, moves: Moves.gs
+    // Once the league runs on the new backend, nothing is saved here (Backend.gs).
+    out = (typeof backendBlocks_ === 'function' && backendBlocks_(act)) || (/^owner_session_(login|resume|logout)$/.test(act) ? ownerSessionAction_(req) : act.indexOf('team_') === 0 ? handleTeam(req) : act.indexOf('chat_') === 0 ? handleChat(req) : act.indexOf('trade') === 0 ? handleTrade(req) : act.indexOf('moves') === 0 ? handleMoves(req) : handleLineup(req));   // team logo/name: Teams.gs, chat: Chat.gs, trades: Trades.gs, moves: Moves.gs
   }
   catch (err) { out = { ok: false, error: 'Request unconfirmed. Reload and check before retrying.' }; console.error(err); }
   if (out && out.ok && act !== 'owner_auth' && act !== 'load' && !/_load$/.test(act)) out.confirmedAt = Date.now();
