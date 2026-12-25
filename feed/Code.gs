@@ -68,10 +68,11 @@ function finalScoringPeriod_(periodId) {
   if (!rows.length || !rows.every(function (r) { return String(r[6]).trim().toLowerCase() === 'final'; })) return {ok:false};
   var tab = ss.getSheetByName(periodId);
   if (!tab) return {ok:false};
-  // Only score summaries and stat blocks are needed. Omit the lineup area.
+  // Only score summaries and stat blocks are needed. The lineup area (R:Z) goes apart: the Final starters, after auto-subs.
   var values = tab.getRange(1, 1, Math.min(420,tab.getMaxRows()), Math.min(160,tab.getMaxColumns())).getDisplayValues();
+  var lineup = values.slice(0,12).map(function (r) { return r.slice(17,26); });
   for (var i=0; i<Math.min(25,values.length); i++) values[i] = values[i].slice(0,12);
-  return {ok:true, periodId:periodId, scoring:trim(values)};
+  return {ok:true, periodId:periodId, scoring:trim(values), lineup:lineup};
 }
 
 function json_(body) { return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON); }

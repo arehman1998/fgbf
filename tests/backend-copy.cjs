@@ -5,10 +5,10 @@ const free = ['Free1', 'Free2', 'FreeAm'], isAm = n => n.endsWith('Am');
 const players = [...Object.values(rosters).flat(), ...free].map(name => ({ name, role: 'SMG', am: isAm(name) }));
 const starters = Object.fromEntries(OWNERS.map(o => [o, rosters[o].slice(0, 4)]));
 const day = 864e5, now = Date.now();
-let locked = false, feed;
+let locked = false, feed, asked;
 const build = () => league({ rosters, starters, players, order: [...OWNERS], agents: free, periods: [{ id: 'min1.2', name: 'Minor 1' }, { id: '1.1', name: '1.1' }],
   windows: () => [{ periodId: '1.1', name: '1.1', from: new Date(now + (locked ? -36e5 : 3 * day)), to: new Date(now + 5 * day) }],
-  globals: { UrlFetchApp: { fetch: () => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(feed) }) }, movesPhase_: () => ({ kind: 'running', periodId: 'min1.2' }),
+  globals: { UrlFetchApp: { fetch: url => { asked = url; return { getResponseCode: () => 200, getContentText: () => JSON.stringify(feed) }; } }, movesPhase_: () => ({ kind: 'running', periodId: 'min1.2' }),
     LOCK_COPY_SINCE: new Date(0) } });
 const same = () => ({ backend: true, movesOpen: true, lineupsLocked: false, period: { id: '1.1' }, waivers: [], transactions: [],
   teams: OWNERS.map((o, i) => ({ id: o.toLowerCase(), waiver: i + 1 })), amPlayers: players.filter(p => p.am).map(p => p.name),
@@ -32,6 +32,9 @@ for (const action of ['load', 'moves_load', 'trade_load', 'chat_load', 'owner_se
 // A backend that differs without a move to explain it is not followed.
 feed = same(); swap(feed, 'ar', 'AR5', 'Free1');
 assert.throws(() => w.ctx.backendGoLive(), /without a move that explains it/); assert.equal(w.ctx.backendMode_(), 'closed');
+// F-03: not before the backend itself says it is open, read past its 30-second copy.
+for (const open of [false, undefined, 'true']) { feed = { ...same(), movesOpen: open }; assert.throws(() => w.ctx.backendGoLive(), /does not say it is open/); assert.equal(w.ctx.backendMode_(), 'closed'); }
+assert.match(asked, /\?fresh=1$/);
 feed = same(); w.ctx.backendGoLive(); assert.equal(w.ctx.backendMode_(), 'live');
 assert.match(w.post({ action: 'save', team: 'ar' }).error, /Reload the page/);
 console.log('PASS: closing and going live');
@@ -95,3 +98,17 @@ w.ctx.backendRollback();
 assert.equal(w.ctx.backendMode_(), ''); assert.equal(w.roster('Huq')[4], 'Free2');
 assert.equal(w.ctx.backendBlocks_('save'), null); assert.equal(w.ctx.pushQueue_('final', 'x', null), true);
 console.log('PASS: switching back');
+
+// F-04: the backend was opened, but the workbook never went live. Both ways out, and neither may leave two leagues open.
+const fa = { date: 'Tue Jan 12, 9:30 AM ET', teamId: 'huq', type: 'Free agent', added: 'Free2', dropped: 'Huq5' };
+locked = false; w = build(); w.ctx.backendClose(); feed = same();
+assert.throws(() => w.ctx.backendReopen(), /backend is open/); assert.throws(() => w.ctx.backendRollback(), /Close the backend first/);
+feed.movesOpen = false; swap(feed, 'huq', 'Huq5', 'Free2'); feed.transactions = [fa];
+assert.throws(() => w.ctx.backendReopen(), /1 moves this workbook lacks/); assert.equal(w.ctx.backendMode_(), 'closed');
+w.ctx.backendRollback();
+assert.equal(w.ctx.backendMode_(), ''); assert.equal(w.roster('Huq')[4], 'Free2'); assert.equal(w.book.Transactions.g.filter(r => r[3] === 'Free2').length, 1);
+// Never opened, and the backend's copy is older: its rosters must not overwrite the workbook's.
+w = build(); w.ctx.backendClose(); feed = { ...same(), movesOpen: false }; swap(feed, 'huq', 'Huq5', 'Free2');
+assert.throws(() => w.ctx.backendRollback(), /run backendReopen/); assert.equal(w.roster('Huq')[4], 'Huq5');
+w.ctx.backendReopen(); assert.equal(w.ctx.backendMode_(), ''); assert.equal(w.roster('Huq')[4], 'Huq5');
+console.log('PASS: the way back from half a switch');
