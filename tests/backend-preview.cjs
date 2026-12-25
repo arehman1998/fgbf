@@ -21,7 +21,8 @@ const fake = `window.__saved = null; window.__calls = []; window.supabase = { cr
   const rpcs = {
     lineup_period: () => [{ code: 'min1.2', name: 'Minor 1', locks_at: '2027-01-08T17:00:00Z', locked: false }],
     set_lineup: a => { window.__saved = a; rows.lineup_slot = a.starters.map(player_id => ({ period_code: 'min1.2', team_id: 'T', player_id, starter: true })); return null; },
-    moves_phase: () => [{ kind: 'claims', period_code: 'min1.1', period_name: 'Kickoff', claims_to: '2027-01-05T05:00:00Z', locks_at: '2027-01-08T17:00:00Z' }],
+    moves_phase: () => [{ kind: window.__phase || 'claims', period_code: 'min1.1', period_name: 'Kickoff', claims_to: '2027-01-05T05:00:00Z', locks_at: '2027-01-08T17:00:00Z' }],
+    new_ams: () => window.__newAms || [],
     submit_claim: a => { rows.waiver_claim.push({ id: 7, league_id: 'L', team_id: 'T', period_code: 'min1.1', rank: 1, add_id: a.add_player, drop_id: a.drop_player, status: 'Pending' }); return 'Claim 1 saved.'; },
     set_claims: a => { rows.waiver_claim.forEach(c => { if (!a.claims.includes(c.id)) c.status = 'Cancelled'; }); return 'Your claims are saved.'; },
     trade_window: () => [{ is_open: true, cutoff: '2027-01-07T17:00:00Z' }],
@@ -75,6 +76,13 @@ const srv = http.createServer((q, r) => {
     await page.click('[data-mvact="moves_cancel"]');
     await page.waitForSelector('text=Claim cancelled.');
     assert.deepEqual(await called('set_claims'), [{ team: 'T', claims: [] }]);
+    // A new AM can be claimed during free agency; everyone else is added at once.
+    await page.evaluate(() => { window.__phase = 'fa'; window.__newAms = [{ playerId: 9, name: 'Free Pro', phase: 'claim', deadline: new Date(Date.now() + 864e5).toISOString(), reason: null }]; });
+    await go('home'); await page.click('[data-refresh-owner]').catch(() => {}); await go('moves');
+    await page.evaluate(() => fetch(window.FGBF_CONFIG.lineupUrl, { method: 'POST', body: JSON.stringify({ action: 'moves_load', team: 'ar' }) }).then(r => r.json()).then(r => { window.__view = r.view; }));
+    const am = await page.evaluate(() => window.__view.available.find(x => x.name === 'Free Pro'));
+    assert.equal(am.individualClaim, true); assert.equal(am.onWaivers, true);
+    assert.equal(await page.evaluate(() => window.__view.newAm.length), 1);
     // Trade offer.
     await go('trades');
     await page.selectOption('#trnew select[name=to]', 'ilya');

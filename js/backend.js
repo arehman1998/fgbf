@@ -94,23 +94,28 @@
   async function movesView(me, p) {
     var res = await Promise.all([
       rpc("moves_phase", { league: me.league }),
-      from("waiver_claim", "id,period_code,rank,add_id,drop_id,status,note", { league_id: me.league, team_id: me.id })
+      from("waiver_claim", "id,period_code,rank,add_id,drop_id,status,note", { league_id: me.league, team_id: me.id }),
+      rpc("new_ams", { league: me.league })
     ]);
     var ph = res[0][0], now = Date.now(), open = ph.kind === "claims" || ph.kind === "fa";
-    var claims = res[1].filter(function (c) { return c.period_code === ph.period_code && c.status !== "Cancelled"; })
+    // New AMs have a claim window of their own, also during free agency.
+    var ams = new Map(res[2].map(function (a) { return [a.playerId, a]; }));
+    var claims = res[1].filter(function (c) { return c.status === "Pending" || (c.period_code === ph.period_code && c.status !== "Cancelled"); })
       .sort(function (a, b) { return (a.status === "Pending" ? 0 : 1) - (b.status === "Pending" ? 0 : 1) || a.rank - b.rank; });
     var order = me.teams.filter(function (t) { return t.waiver_spot; }).sort(function (a, b) { return a.waiver_spot - b.waiver_spot; });
     return {
       phase: { kind: ph.kind, reason: ph.reason, periodId: ph.period_code, name: ph.period_name, claimsFrom: ph.claims_from, claimsTo: ph.claims_to, lockAt: ph.locks_at },
       roster: p.rosters[me.team],
       claims: claims.map(function (c) {
-        return { id: String(c.id), rank: c.rank, add: p.name(c.add_id), drop: p.name(c.drop_id), status: c.status, note: c.note, editable: c.status === "Pending" && ph.kind === "claims" };
+        return { id: String(c.id), rank: c.rank, add: p.name(c.add_id), drop: p.name(c.drop_id), status: c.status, note: c.note, editable: c.status === "Pending" && open };
       }),
-      newAm: [],
+      newAm: res[2],
       waiverSpot: order.findIndex(function (t) { return t.id === me.id; }) + 1 || null,
       waiverOrder: order.map(function (t) { return t.owner_name; }),
       available: !open ? [] : p.all.filter(function (x) { return !p.held.has(x.player_id); }).map(function (x) {
-        return { name: x.name, role: x.role, avg: "", pro: "", onWaivers: ph.kind !== "fa" || Date.parse(x.waivers_until) > now };
+        var am = ams.get(x.player_id);
+        return { name: x.name, role: x.role, avg: "", pro: "", onWaivers: !!am || ph.kind !== "fa" || Date.parse(x.waivers_until) > now,
+          individualClaim: !!am && am.phase === "claim", individualLocked: !!am && am.phase !== "claim", deadline: am ? am.deadline : null };
       })
     };
   }
