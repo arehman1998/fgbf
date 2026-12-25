@@ -2445,21 +2445,22 @@
   // each team's best 4 of 6 by the sheet's 2.0 Avg before and after, from Rosters 2.0 and List2.0. The site only
   // shows the finished numbers it sends back. An estimate for comparing rosters, never a score or a result.
   const AN = {}; let anTimer;
+  const anUrl = () => C.tradeUrl ?? C.feedUrl;
   const anKey = (a, b, give, get) => [a, b, [...give].sort().join(","), [...get].sort().join(",")].join("|");
   async function analyze(a, b, give, get) {
-    const k = anKey(a, b, give, get); if (!C.feedUrl || (AN[k] && (AN[k].busy || AN[k].res))) return;
+    const k = anKey(a, b, give, get), from = anUrl(); if (!from || (AN[k] && (AN[k].busy || AN[k].res))) return;
     AN[k] = { busy: true }; route();
     const q = new URLSearchParams({ trade: "1", a, b, give: give.join(","), get: get.join(",") });
     try {
       const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 45000);
-      const r = await (await fetch(C.feedUrl + (C.feedUrl.includes("?") ? "&" : "?") + q, { signal: ctl.signal })).json();
+      const r = await (await fetch(from + (from.includes("?") ? "&" : "?") + q, { signal: ctl.signal })).json();
       clearTimeout(tm);
       AN[k] = r && r.ok && Array.isArray(r.sides) ? { res: r } : { err: (r && r.error) || "The trade analyzer isn't available yet." };
     } catch (e) { AN[k] = { err: "Couldn't reach the analyzer. Check your connection and try again." }; }
     route();
   }
   function anBox(a, b, give, get, auto) {
-    if (!C.feedUrl || !give.length || give.length !== get.length) return "";
+    if (!anUrl() || !give.length || give.length !== get.length) return "";
     const k = anKey(a, b, give, get), st = AN[k], data = esc(JSON.stringify([a, b, give, get]));
     if (!st && auto) { clearTimeout(anTimer); anTimer = setTimeout(() => analyze(a, b, give, get), 600); }
     if (!st && !auto) return `<div class="anbox"><button type="button" class="trb ghost" data-an="${data}">📊 Analyze this trade</button></div>`;

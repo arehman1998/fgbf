@@ -71,6 +71,8 @@ if (new URLSearchParams(location.search).get("backend") === "1") {
   const leagues = { main: "d8140f55-9051-4197-85b6-db48f176c72d", test: "717d031e-3e80-48d9-ab6d-4a291a4fdab8" };
   Object.assign(window.FGBF_CONFIG, {
     backend: { url, key: "sb_publishable_6OwKiHLvd2Ryjw-EnZWl1g_mb1pgDGw", site, league: leagues[site] },
-    feedUrl: url + "/functions/v1/feed" + (site === "test" ? "/test" : ""), lineupUrl: "https://backend.invalid/owner"
+    feedUrl: url + "/functions/v1/feed" + (site === "test" ? "/test" : ""), lineupUrl: "https://backend.invalid/owner",
+    // The trade analyzer's estimate is still worked out by the league script, from its copy of the rosters. FGBF only.
+    tradeUrl: site === "main" ? window.FGBF_CONFIG.feedUrl : ""
   });
 }
