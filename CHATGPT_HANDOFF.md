@@ -2,6 +2,7 @@
 
 Last updated: **December 24, 2026**. Checked that day against the code on `main`, the live feed and the workbook formulas.
 Items marked *(notes)* come from project notes and were not re-checked in the live script editor.
+An assistant without commissioner approval to change things (ChatGPT) is read-only: review, drafting and test checklists.
 
 Read this before touching the workbook, the Apps Script project, the website or Discord. **Section 14 is the list of
 rules that keep the running season safe.** This file holds current facts only; older decisions and diary entries are in
@@ -11,7 +12,7 @@ this file's GitHub history. It never contains PINs, tokens, webhook URLs or othe
 5 [Scoring](#5-scoring) · 6 [Lineups](#6-lineups) · 7 [Waivers and free agency](#7-waivers-and-free-agency) · 8 [Trades](#8-trades) ·
 9 [Notifications](#9-notifications) · 10 [League rules](#10-league-rules) · 11 [Playbook changes](#11-playbook-changes) ·
 12 [Open items and limits](#12-open-items-and-limits) · 13 [Test, deploy, roll back](#13-test-deploy-roll-back) ·
-14 [Safety rules](#14-safety-rules) · 15 [Keeping this current](#15-keeping-this-current)
+14 [Safety rules](#14-safety-rules) · 15 [Keeping this current](#15-keeping-this-current) · 16 [New backend and switch plan](#16-new-backend-and-switch-plan)
 
 ---
 
@@ -304,13 +305,13 @@ The Season Playbook of December 9, 2026 is background only. Where it differs, th
   skipped and retried, keeps its own scoring block, and doesn't hold back the others. If it never fills in, the commissioner reviews it.
 - **Game-week rehearsal:** `tools/rehearsal/Rehearsal.gs` runs lock, live scores, a held week and Final with fake matches on a **copy** of the
   workbook, from the staging script project. Point `REH_COPY` at a new copy each time. Never run it in the live project.
-- **Old text for owners:** Lineup Center rows 4 and 6, and Free Agents & Waivers.
 - **New AM logos in List2.0:** the logo formula lists 16 fixed teams, so a new team shows its name.
 - **Name aliases** (Nemi, Teej, Scrap, Decieves, Owake) are repeated in `config.js`, `feedmap.js`, `Estimates`, `Roster`, `SnD`, `Trades` and some sheet formulas. Update them all.
 - **Clinch and elimination** formulas don't fully count other teams' ties.
-- **Not yet approved:** the grade method and a lineup suggestion note. Live matchup progress was shelved (PR 106).
-- **Not confirmed:** the 2024 and 2025 champions, and whether the old Google Form still accepts responses.
-- **Database:** no move from Sheets mid-season. Branch `fgbf-local-postgres` holds an unmerged local experiment.
+- **Decided December 24:** manager grades stay, no start/sit suggestion, 3-digit PINs stay this season. 2024 champion AR and
+  2025 champion Ilya are confirmed; the old Google waiver form is closed.
+- **January 5, noon ET:** check the AM team rosters on BP before Minor 1 locks (January 8, 10:00 AM ET).
+- **Database:** a move to the new backend this season is planned (section 16). Nothing switches without the commissioner's go.
 
 ## 13. Test, deploy, roll back
 
@@ -349,3 +350,21 @@ for t in tests/*.cjs; do node "$t"; done      # all tests
 - Put new rules in section 10 with the approval date, and delete finished items from section 12.
 - Commissioner preferences: keep usage low, run one thread at a time, state the expected cost before large work, and
   don't repeat tests that already passed on the same code.
+
+## 16. New backend and switch plan
+
+A separate private repository (`fgbf-backend`, Supabase) built beside the live league; its README holds the detail.
+State on December 24, 2026:
+
+- **Live, practice only:** score import (every minute during matches, checked against the sheet every 15), lineups, records,
+  standings and auto-subs, chat and Web Push alerts. Waivers and trades run in a Test league and are off for FGBF until the switch.
+- **Proven:** Kickoff scores, results and table match the sheet. Auto-subs, ties and playoffs only with made-up games.
+- **Sign-in:** Google, with a single-use invite per owner, at <https://fgbf-league.pages.dev>. Target: everyone joined by January 3.
+- **In progress:** stats and estimates in the backend feed, copies of rosters and lineups between sheet and backend, a
+  full-season simulation. **Not built:** the new AM claim window there, adding new players automatically.
+- **Switch (needs the commissioner's go):** keep this website and point `feedUrl` at the backend; keep the sheet current as the
+  fallback. Target Monday, January 11, after Minor 1 is Final. If any check fails, stay on the sheet.
+- **Checks:** all player and team totals, lock time, auto-subs, results and standings match; scores arrive sooner; every owner
+  has signed in and saved a lineup; moves pass in the Test league; a real phone gets an alert; private data stays private;
+  a new AM player can be added and scored; switching back has been tried once.
+- **Breaking Point** written consent has been requested and is required before any public launch.
