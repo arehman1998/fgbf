@@ -573,7 +573,7 @@ function clearExpiredWaivers_(ctx) {
 // ── Checks and writes ─────────────────────────────────────────────────────
 
 // add must be on no roster (and, for free agent adds, not on waivers); drop must be on the team's roster;
-// the roster afterwards keeps at most one AM player. Returns the sheet spellings or { error }.
+// the roster keeps 5 Pro spots and 1 AM spot, so an AM is only replaced by an AM (commissioner, 2026-12-24). Returns the sheet spellings or { error }.
 function moveCheck_(ctx, team, add, drop, freeAgent) {
   if (!add || !drop) return { error: add && !drop ? 'No drop was picked for this claim.' : 'Pick a player to add and one to drop.' };
   var roster = ctx.rosters[team];
@@ -594,6 +594,7 @@ function moveCheck_(ctx, team, add, drop, freeAgent) {
   if (!am) return { error: "Can't read the Pro/AM column in List2.0 right now, so moves are paused. Try again shortly." };
   var after = roster.map(function (x) { return x.name; }).filter(function (n) { return key_(n) !== key_(drop); }).concat([p.name]);
   if (after.filter(function (n) { return am[key_(n)]; }).length > 1) return { error: 'That would give you two AM players. Each roster has one AM spot.' };
+  if (am[key_(d.name)] && !am[key_(p.name)]) return { error: d.name + ' is your AM player. That spot can only be filled by another AM.' };
   return { add: p.name, drop: d.name };
 }
 

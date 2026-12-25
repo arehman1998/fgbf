@@ -2827,7 +2827,7 @@
       <li>Claims run at the end of the window in waiver order. A team that wins a claim drops to the back of the order.</li>
       <li>After that it's <b>free agency</b> until the next lock: first come, first served, added right away.</li>
       <li>Rosters are 6 players (4 starters, 2 bench), so every add needs a drop. A dropped player sits on waivers for 24 hours.</li>
-      <li>One AM (Pro-Am) player per roster. Newly registered AMs have an individual claim window.</li>
+      <li>One AM (Pro-Am) player per roster, and an AM can only be swapped for another AM. Newly registered AMs have an individual claim window.</li>
       <li>Nothing changes while rosters are locked.</li></ul>`;
   function waiverCard() {
     const sp = MV.view && MV.view.phase, w = waiverPhase() || {}, kind = sp ? sp.kind : w.kind;
@@ -2842,7 +2842,7 @@
       : fact("Waivers open", "Mon 12:00 AM ET, once the week is Final");
     const go = kind === "claims" ? "Submit claim" : kind === "fa" ? "Add a free agent" : "";
     return `<div class="wvcard ${S[0]}"><p class="wvstate"><span class="wvdot" aria-hidden="true"></span>${S[1]}</p>
-      <dl class="wvfacts">${when}${fact(t ? "Your priority" : "Priority", spot ? `#${esc(spot)}` : `<span class="mute">Sign in to check</span>`)}${fact("AM players", "Max 1")}${fact("Roster size", "6 (4 + 2 bench)")}</dl>
+      <dl class="wvfacts">${when}${fact(t ? "Your priority" : "Priority", spot ? `#${esc(spot)}` : `<span class="mute">Sign in to check</span>`)}${fact("AM players", "1, AM for AM only")}${fact("Roster size", "6 (4 + 2 bench)")}</dl>
       <div class="wvbtns">${go ? `<button type="button" class="wvgo" data-mvgo>${go}</button>` : ""}<button type="button" class="wvmore" data-mvrules aria-expanded="${!!MV.rules}" aria-controls="wvrules">${MV.rules ? "Hide full rules" : "View full rules"}</button></div>
       <div id="wvrules"${MV.rules ? "" : " hidden"}>${RULES}</div></div>`;
   }

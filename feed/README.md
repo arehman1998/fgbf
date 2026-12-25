@@ -159,7 +159,7 @@ Every roster has 5 Pro spots and 1 AM spot, so no roster holds more than one AM 
 
 - Trades (`Trades.gs`): an AM can only be traded for an AM, and neither roster may end up with more than one AM. Checked when an offer is made, when it's accepted, and again when the review ends.
 - Lineups (`Lineups.gs`): a lineup with two AM starters is refused.
-- Moves (`Moves.gs`): a waiver claim or free agent add that would leave two AM players is refused. `Discord.gs` still checks Lineup Center every 30 minutes and posts a roster-check message (no @everyone) if any roster has more than one AM.
+- Moves (`Moves.gs`): a waiver claim or free agent add that would leave two AM players, or fill the AM spot with a Pro, is refused. `Discord.gs` still checks Lineup Center every 30 minutes and posts a roster-check message (no @everyone) if any roster has more than one AM.
 - The feed reads List2.0 U:Z (header row too), so the site can tag AM players.
 
 ## Estimates: projections, power rankings, playoff odds (`Estimates.gs`, Dec 14, 2026)
