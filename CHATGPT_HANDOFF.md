@@ -86,6 +86,7 @@ One standalone project, **FGBF public feed** (not under the workbook's Extension
 | `Estimates`, `AllPlay`, `Grades` | Unofficial projections, all-play and weekly grades | Script properties |
 | `Readiness` | `previewNextPeriodReadiness()`: read-only check of the next period's tabs | – |
 | `NewAm`, `NewAmDiscovery`, `NewAmQualification`, `NewAmRegistration`, `NewAmStructure` | Automatic AM team setup and 48-hour claim windows. Log: [`NEW_AM.md`](feed/NEW_AM.md) | Scoring tabs, average2.0, List2.0, Matchup Center, Season Setup logos, Waiver Claims |
+| `Backend` | The switch to the new backend: stops owner changes here, then copies the backend's rosters, moves, waiver order and locked starters into the workbook. **Off** (section 16) | Rosters 2.0, Private Lineup files, Lineup Submissions, Transactions, waiver order; only when live |
 | `NewAmFaceit`, `NewAmStaging` | Optional monitor (off); isolated test helpers | Test workbooks only |
 
 ### 2.3 Triggers
@@ -93,7 +94,7 @@ One standalone project, **FGBF public feed** (not under the workbook's Extension
 | Handler | Every | Create / stop | Order of work |
 |---|---|---|---|
 | `refreshStats` | 15 min | `setupStats` / `stopStats` | Lineup lock → stats → correction alerts → averages → audit → feed rebuild |
-| `discordTick` | 5 min | `setupDiscord` / `stopDiscord` | Keep feed warm → trades → moves → lock reminder → news and roster checks → phone alerts → AM discovery |
+| `discordTick` | 5 min | `setupDiscord` / `stopDiscord` | Keep feed warm → trades → moves → lock reminder → news and roster checks → phone alerts → AM discovery. With `BACKEND_MODE` live, the backend copy replaces trades and moves |
 | `refreshSnD` | 15 min | `setupSnD` / Triggers page | S&D report |
 
 Expect exactly one of each. The account has 90 minutes of trigger time a day, so don't add faster ones.
@@ -106,6 +107,7 @@ page can't add new ones; set them from code *(notes)*. Never press Save on a set
 - **Secret:** `PIN_<OWNER>`, `DISCORD_WEBHOOK`, `ONESIGNAL_REST_API_KEY`, `FACEIT_API_KEY`, session digests, `veto:*` voters.
 - **Settings:** `SHEET_ID`, `STATIC_URL`, `DISCORD_MENTION`, `DISCORD_USER_<OWNER>`, `TRANSFERS_SINCE`, `PUSH_MODE` (off, test, live), `ONESIGNAL_APP_ID`.
 - **AM switches:** `NEW_AM_DISCOVERY_ENABLED` and `NEW_AM_STRUCTURE_ENABLED` are **on** since December 23 *(notes)*. The FACEIT and primary monitors are off.
+- **Backend switch:** `BACKEND_MODE` (empty = the workbook runs the league, `closed`, `live`), `BACKEND_COPY` (last copy), optional `BACKEND_FEED_URL`. Change the mode only with the steps in `Backend.gs`.
 - **Script state, don't edit:** `finalDone:*`, `auditHeld:*`, `lineupsDone:*`, `claimsRun:*`, `est:*`, `grades:*`, `dc:*`, `newAm:*`.
 
 ## 3. Website
@@ -362,8 +364,11 @@ State on December 24, 2026:
 - **Sign-in:** Google, with a single-use invite per owner, at <https://fgbf-league.pages.dev>. Target: everyone joined by January 3.
 - **Feed:** season stats and the map breakdown come from the database; estimates, grades and all-play are passed through
   from the sheet's public feed.
-- **In progress:** copies of rosters and lineups between sheet and backend, a
-  full-season simulation. **Not built:** the new AM claim window there, adding new players automatically.
+- **Sheet copy:** the database side is live; it follows the sheet's rosters, moves, waiver order, looks and locked starters
+  every 15 minutes once its function is redeployed. New AM claim windows (48 hours, 6-hour clearance) are in the database too.
+- **Way back:** written and rehearsed on a throwaway database and a stand-in workbook, both directions; not yet on a copy of
+  the real workbook. Steps and evidence: `ROLLBACK.md` in `fgbf-backend`. Script side: `Backend.gs`, in this repository but
+  **not installed in the live project yet**, with small gates in `Lineups`, `Discord`, `Push`, `LineupLock` and `Code`.
 - **Switch (needs the commissioner's go):** keep this website and point `feedUrl` at the backend; keep the sheet current as the
   fallback. Target Monday, January 11, after Minor 1 is Final. If any check fails, stay on the sheet.
 - **Checks:** all player and team totals, lock time, auto-subs, results and standings match; scores arrive sooner; every owner

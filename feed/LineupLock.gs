@@ -23,13 +23,16 @@ function previewLineupLock() { var r = lineupLock_(true, true); Logger.log(JSON.
 function lineupLock_(dryRun, force) {
   var now = new Date(), props = PropertiesService.getScriptProperties();
   var periods = seasonPeriods_(), windows = periodWindows_(periods, cachedBp_());
-  var report = [];
+  var report = [], live = !force && typeof backendMode_ === 'function' && backendMode_() === 'live';
   windows.forEach(function (w) {
     var key = 'lineupsDone:' + w.periodId;
     if (!force) {
       if (now < w.from || now >= w.to || w.from < LOCK_COPY_SINCE || props.getProperty(key)) return;
     } else if (w.from < LOCK_COPY_SINCE || now >= w.to || report.length) return;  // preview: next lock only
-    var r = lineupLockPeriod_(periods, w.periodId, dryRun);
+    // On the new backend the picks are over there. Its starters arrive a few minutes after the lock; until then, wait.
+    var given = live ? backendStarters_(backendFeed_(), w.periodId) : null;
+    if (live && !given) { console.log(w.periodId + ': waiting for the backend to lock its lineups'); return; }
+    var r = lineupLockPeriod_(periods, w.periodId, dryRun, given);
     report.push(r);
     if (!dryRun && r.ok) {
       props.setProperty(key, new Date().toISOString());
@@ -39,7 +42,8 @@ function lineupLock_(dryRun, force) {
   return report;
 }
 
-function lineupLockPeriod_(periods, pid, dryRun) {
+// given: the backend's locked starters. They are copied exactly or not at all, never replaced by a guess.
+function lineupLockPeriod_(periods, pid, dryRun, given) {
   var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
   var out = { period: pid, name: (periods.filter(function (p) { return p.id === pid; })[0] || {}).name || pid,
               ok: false, owners: [], issues: [], writes: 0 };
@@ -50,7 +54,7 @@ function lineupLockPeriod_(periods, pid, dryRun) {
 
   var areaRange = sh.getRange(1, 1, 12, 26), area = areaRange.getDisplayValues(), areaForms = areaRange.getFormulas();
   var prevArea = prev ? prev.getRange(1, 1, 12, 26).getDisplayValues() : null;
-  var summary = lineupSummary_(sh), rosters = lineupRosters_(ss), subs = lineupSubmissions_(ss);
+  var summary = lineupSummary_(sh), rosters = lineupRosters_(ss), subs = given || lineupSubmissions_(ss);
 
   // Read everything first and write at the end. A read after a write makes Sheets recalculate the whole workbook, and doing
   // that per owner took almost 3 minutes of the 6 a run may use (Minor 1 rehearsal, 2026-12-24).
@@ -65,7 +69,10 @@ function lineupLockPeriod_(periods, pid, dryRun) {
     var onRoster = function (n) { return roster.some(function (x) { return statsKey_(x) === statsKey_(n); }); };
     // A player dropped on the Moves tab is replaced by whoever took their roster spot (Moves.gs), never copied back.
     var swaps = typeof movesSwaps_ === 'function' ? movesSwaps_(ss, owner) : {};
-    if (roster.length) picks = picks.map(function (n, i) {
+    if (given) {
+      var off = picks.filter(function (n) { return !onRoster(n) || !summary[statsKey_(n)]; });
+      if (off.length) { out.issues.push(owner + ': ' + off.join(', ') + ' not on the roster or in ' + pid + "'s player list yet"); out.held = true; }
+    } else if (roster.length) picks = picks.map(function (n, i) {
       if (onRoster(n)) return n;
       for (var sw = n, hops = 0; sw && hops < 6; hops++) {
         sw = swaps[key_(sw)];
@@ -87,6 +94,7 @@ function lineupLockPeriod_(periods, pid, dryRun) {
     });
     out.owners.push(o);
   });
+  if (out.held) { console.error('Lineups not copied from the backend: ' + out.issues.join('; ')); return out; }
   out.ok = out.owners.length > 0;
   if (!dryRun && out.ok) {
     // The week is now in play: Standings 2.0 shows it as Provisional (its points formula waits for this), and the
