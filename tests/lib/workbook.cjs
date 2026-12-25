@@ -80,7 +80,8 @@ function league({ rosters, starters, players, order, waivers = [], agents = [], 
       }
     } } },
     Utilities: { formatDate: (d, z, f) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: z, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).formatToParts(new Date(d)).map(x => [x.type, x.value]));
-      return f.startsWith('EEE') ? `${p.weekday} ${p.month} ${p.day}, ${p.hour}:${p.minute} ${p.dayPeriod}` : new Date(d).toISOString(); } },
+      return f.startsWith('EEE') ? `${p.weekday} ${p.month} ${p.day}, ${p.hour}:${p.minute} ${p.dayPeriod}` :
+        f === 'yyyy-MM-dd h:mm a' ? `${new Intl.DateTimeFormat('sv-SE', { timeZone: z, dateStyle: 'short' }).format(new Date(d))} ${p.hour}:${p.minute} ${p.dayPeriod}` : new Date(d).toISOString(); } },
     ContentService: { createTextOutput: t => ({ setMimeType: () => t }), MimeType: { JSON: 1 } },
   });
   for (const f of ['Lineups', 'Trades', 'Moves', 'Push', 'LineupLock', 'Backend']) vm.runInContext(fs.readFileSync(`${FEED}/${f}.gs`, 'utf8'), ctx, { filename: f + '.gs' });

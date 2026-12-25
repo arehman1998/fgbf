@@ -86,7 +86,7 @@ One standalone project, **FGBF public feed** (not under the workbook's Extension
 | `Estimates`, `AllPlay`, `Grades` | Unofficial projections, all-play and weekly grades | Script properties |
 | `Readiness` | `previewNextPeriodReadiness()`: read-only check of the next period's tabs | – |
 | `NewAm`, `NewAmDiscovery`, `NewAmQualification`, `NewAmRegistration`, `NewAmStructure` | Automatic AM team setup and 48-hour claim windows. Log: [`NEW_AM.md`](feed/NEW_AM.md) | Scoring tabs, average2.0, List2.0, Matchup Center, Season Setup logos, Waiver Claims |
-| `Backend` | The switch to the new backend: stops owner changes here, then copies the backend's rosters, moves, waiver order and locked starters into the workbook. **Off** (section 16) | Rosters 2.0, Private Lineup files, Lineup Submissions, Transactions, waiver order; only when live |
+| `Backend` | The switch to the new backend: stops owner changes here, then copies the backend's rosters, moves, waiver order and locked starters into the workbook. Also watches the backend for outages in every mode. **Off** (section 16) | Rosters 2.0, Private Lineup files, Lineup Submissions, Transactions, waiver order; only when live |
 | `NewAmFaceit`, `NewAmStaging` | Optional monitor (off); isolated test helpers | Test workbooks only |
 
 ### 2.3 Triggers
@@ -390,7 +390,11 @@ State on December 24, 2026:
   waits until every match was read again after the week ended; `backendGoLive` needs the backend to say it is open;
   `backendReopen` refuses while the backend is open or has moves the workbook lacks; `backendRollback` also works from `closed`.
   `Code.gs` now adds `lineup` (R1:Z12, the Final starters after auto-subs) to the archive of a Final period only. Until that file is
-  installed, the backend reports Minor 1's auto-subs as "not compared", so it goes in before January 10.
+  installed, the backend reports Minor 1's auto-subs as "not compared", so it goes in before January 10. `backendGoLive`, and
+  `backendRollback` from `closed`, replay the backend's new moves and refuse any roster, waiver order or waivers list difference those moves don't explain.
+- **Outage alert (needs `Backend` and `Discord` installed):** `backendWatch_`, called by `discordTick`, reads the backend's `/health`
+  every 5 minutes in every mode. After about 30 minutes without a recent check it posts once to Discord, and once when it is back.
+  State: script property `BACKEND_WATCH`. The backend can't report its own database or scheduler being down.
 - **Commissioner alert, live on the backend December 25** (`watch` job, every 5 minutes): one phone alert when the sheet
   comparison differs or stops, the import fails or stops, or a finished week is held from Final, each after a grace time.
   It reaches the commissioner only, and only once alerts are turned on for their phone on the new backend's site.
