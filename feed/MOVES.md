@@ -17,7 +17,8 @@ roster cells listed below).
 | Free agency | After the claim run until the next lock | Add a free agent instantly, first come first served, with a drop. No waiver spot used. |
 
 - Rosters are 6 players (4 starters + 2 bench). Every add needs a drop.
-- Pro-Am: never more than one AM player on a roster after a move (List2.0 "Pro/AM" column, already used by trades).
+- Pro-Am: 5 Pro spots and 1 AM spot. Never more than one AM on a roster, and an AM can be dropped only for another AM
+  (commissioner, 2026-12-24; List2.0 "Pro/AM" column, already used by trades).
 - A player dropped during free agency is **On waivers** for 24 hours, then a free agent. If the lock comes first they
   stay on waivers into the next claims window.
 - A player dropped by a waiver claim goes on waivers too (24 hours, same rule).

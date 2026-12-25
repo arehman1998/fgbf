@@ -41,6 +41,12 @@ const claim=(team,drop,rank=1)=>({id:'W-'+team,team,period:'N-001',add:'Nemi',dr
 const ctx={now:d(20),phase:fa(36),rows:[record],rosters,pool:[{name:'Nemi',status:'Waivers'}],waivers:['Nemi'],am:{nemi:true,otheram:true}};
 assert.ok(context.moveCheck_(ctx,'ar','Nemi','A',false).error);
 assert.equal(context.moveCheck_(ctx,'ar','Nemi','OtherAM',false).add,'Nemi');
+{ // The AM spot takes only an AM; a Pro still swaps for a Pro.
+  const plain={...ctx,rows:[],pool:[{name:'Pro1',status:'Free agent'}],waivers:[]};
+  assert.match(context.moveCheck_(plain,'ar','Pro1','OtherAM',true).error,/only be filled by another AM/);
+  assert.match(context.moveCheck_(plain,'ar','Pro1','OtherAM',false).error,/only be filled by another AM/);
+  assert.equal(context.moveCheck_(plain,'ar','Pro1','A',true).add,'Pro1');
+}
 assert.ok(context.moveCheck_(ctx,'huq','Nemi','F',true).error);
 assert.equal(context.newAmAvailable_(ctx,'Nemensions').phase,'claim');
 ctx.rows.push(claim('ar','OtherAM'),claim('huq','F'));

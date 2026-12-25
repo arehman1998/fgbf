@@ -240,7 +240,8 @@ Keep `2.0`: Rosters 2.0 reads two cells from it.
 | Claim run | Normally Tuesday 12:00 a.m. ET | – |
 | Free agency | After the run → next lock | Add and drop at once, first come first served |
 
-- Every add needs a drop. An AM can be replaced only by an AM.
+- Every add needs a drop. An AM can be replaced only by an AM (approved December 24). `Moves.gs` checks this when a claim is
+  entered, again at the claim run, and on every free agent add.
 - Rolling order: a winner moves to the back. In one run the first winner ends 8th, the next 7th.
 - A player dropped in free agency is on waivers for 24 hours.
 - New AM players get their own 48-hour claim window, closing at least 6 hours before the first match.
