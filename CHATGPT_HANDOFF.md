@@ -388,4 +388,7 @@ State on December 24, 2026:
 - **Commissioner alert, live on the backend December 25** (`watch` job, every 5 minutes): one phone alert when the sheet
   comparison differs or stops, the import fails or stops, or a finished week is held from Final, each after a grace time.
   It reaches the commissioner only, and only once alerts are turned on for their phone on the new backend's site.
+- **Game day and pro roster news alerts, on the backend since December 25:** same rules as here, silent for FGBF until the switch
+  and always for the Test league. At the switch `BACKEND_PUSH` in `Backend.gs` stops this script's phone alerts for both; Discord
+  posts stay here. The backend's feed carries transfers and the Player Status tab under `side`, so player flags work there.
 - **Breaking Point** written consent has been requested and is required before any public launch.
