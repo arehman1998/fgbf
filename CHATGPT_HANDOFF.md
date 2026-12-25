@@ -375,8 +375,9 @@ State on December 24, 2026:
 - **Switch (needs the commissioner's go):** keep this website and point `feedUrl` at the backend; keep the sheet current as the
   fallback. `backendClose` on Sunday, January 10, while rosters are locked; the backend opens on Monday, January 11, once Minor 1
   is Final on both sides (never before 12:00 a.m. ET). If any check fails, or it isn't open by 12:00 p.m. ET, stay on the sheet.
-- **Checks:** all player and team totals, lock time, auto-subs, results and standings match; scores arrive sooner; every owner
-  has signed in and saved a lineup; moves pass in the Test league; a real phone gets an alert; private data stays private;
+- **Checks:** all player and team totals, lock time, auto-subs, results and standings match; scores arrive sooner; the commissioner
+  has signed in and saved a lineup (other owners don't hold the switch up, decided December 25: until they join, their last
+  starters repeat and they can't claim or trade, and their PIN stops working); moves pass in the Test league; a real phone gets an alert; private data stays private;
   a new AM player can be added and scored; switching back has been tried once.
 - **Bar (picked by the commissioner December 24):** Minor 1 alone, but every match, map, player, lineup, auto-sub and result
   must agree. Any miss postpones the switch.
