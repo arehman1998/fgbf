@@ -385,4 +385,7 @@ State on December 24, 2026:
 - **Audit fixes, live on the backend December 24:** a period can't be Final while any match, map or stat line on Breaking
   Point's list is missing; the sheet comparison covers every map, series, starter, roster and result both ways (Kickoff: 370 of
   370); lock, result and move alerts stay with the sheet's side until the switch, so nobody is told twice.
+- **Commissioner alert, live on the backend December 25** (`watch` job, every 5 minutes): one phone alert when the sheet
+  comparison differs or stops, the import fails or stops, or a finished week is held from Final, each after a grace time.
+  It reaches the commissioner only, and only once alerts are turned on for their phone on the new backend's site.
 - **Breaking Point** written consent has been requested and is required before any public launch.
