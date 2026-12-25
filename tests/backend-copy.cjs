@@ -39,6 +39,45 @@ feed = same(); w.ctx.backendGoLive(); assert.equal(w.ctx.backendMode_(), 'live')
 assert.match(w.post({ action: 'save', team: 'ar' }).error, /Reload the page/);
 console.log('PASS: closing and going live');
 
+// F-09: one real move does not excuse the other differences.
+const pickup = { date: new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(now - 36e5).replace(/^(\w+),/, '$1').replace(/\s/g, ' ') + ' ET', teamId: 'huq', type: 'Free agent', added: 'Free2', dropped: 'Huq5' };
+const moved = () => { const f = same(); swap(f, 'huq', 'Huq5', 'Free2'); f.transactions = [pickup]; f.waivers = ['Huq5']; return f; };
+const w9 = build(); w9.ctx.backendClose();
+for (const [breakIt, why] of [[f => swap(f, 'ar', 'AR5', 'Free1'), /AR has Free1; AR lacks AR5/], [f => { f.teams[0].waiver = 2; f.teams[1].waiver = 1; }, /the waiver order is/],
+  [f => { f.waivers.push('Free1'); }, /Free1 is on waivers/], [f => { f.waivers = []; }, /Huq5 is not on waivers/], [f => { f.transactions[0] = { ...pickup, dropped: 'Tan1' }; }, /Huq dropped Tan1/],
+  [f => swap(f, 'huq', 'Free2', 'Huq5'), /Huq has Huq5; Huq lacks Free2/]]) {
+  feed = moved(); breakIt(feed); assert.throws(() => w9.ctx.backendGoLive(), why); assert.equal(w9.ctx.backendMode_(), 'closed');
+  feed.movesOpen = false; assert.throws(() => w9.ctx.backendRollback(), why); assert.equal(w9.ctx.backendMode_(), 'closed');
+}
+// Claim runs explain the waiver order: two winners in one run, the first of them last.
+feed = moved(); swap(feed, 'ar', 'AR5', 'Free1'); swap(feed, 'chin', 'ChinAm', 'FreeAm'); feed.amPlayers = feed.amPlayers.filter(n => n !== 'ChinAm');
+feed.transactions = [{ date: 'Tue Jan 12, 12:03 AM ET', teamId: 'chin', type: 'Waiver', added: 'FreeAm', dropped: 'ChinAm' }, { date: 'Tue Jan 12, 12:03 AM ET', teamId: 'ar', type: 'Waiver', added: 'Free1', dropped: 'AR5' }, pickup];
+feed.waivers = ['Huq5', 'AR5', 'ChinAm'];
+const ranked = l => feed.teams.forEach(t => { t.waiver = l.indexOf(t.id) + 1; }), rest = OWNERS.map(o => o.toLowerCase()).filter(t => t !== 'ar' && t !== 'chin');
+ranked([...rest, 'ar', 'chin']); assert.throws(() => w9.ctx.backendGoLive(), /the waiver order is/);
+ranked([...rest, 'chin', 'ar']); w9.ctx.backendGoLive(); assert.equal(w9.ctx.backendMode_(), 'live');
+// The workbook clears its waivers list only in free agency: a player whose 24 hours are over may still be on it, a fresh one may not go missing.
+const ago = h => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York', dateStyle: 'short' }).format(now - h * 36e5) + ' ' +
+  new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }).format(now - h * 36e5).replace(/\s/g, ' ');
+for (const [hours, ok] of [[23, false], [25, true], [24 * 20, true]]) {
+  const x = build(); x.ctx.writeList_(x.ctx.backendWorkbook_(), 21, ['Free1']); x.book.Transactions.appendRow([ago(hours), 'AR', 'Free agent', 'AR5', 'Free1', '']);
+  x.ctx.backendClose(); feed = same();
+  if (ok) x.ctx.backendGoLive(); else assert.throws(() => x.ctx.backendGoLive(), /Free1 is not on waivers/);
+  assert.equal(x.ctx.backendMode_(), ok ? 'live' : 'closed');
+}
+console.log('PASS: every difference needs its own move');
+
+// F-10: an outage the backend can't report itself. One post after 30 minutes, one when it is back, and nothing for a short one.
+const w10 = build(), said = () => w10.posts.filter(t => /new system/.test(t)).length;
+const up = () => ({ checkedAt: new Date().toISOString() }), stopped = () => ({ checkedAt: new Date(Date.now() - 36e5).toISOString() });
+for (const [state, times, posts] of [[up(), 2, 0], [stopped(), 5, 0], [up(), 1, 0], [stopped(), 9, 1], [up(), 3, 2], [{}, 6, 3], [{ checkedAt: null }, 3, 3], [up(), 1, 4]]) {
+  feed = state; for (let i = 0; i < times; i++) w10.ctx.backendWatch_();
+  assert.equal(said(), posts, JSON.stringify([state, times]));
+}
+assert.match(asked, /\/health$/); assert.equal(w10.ctx.backendMode_(), '');
+console.log('PASS: an outage is noticed from outside');
+feed = same();
+
 // Moves come across: a pickup, an AM for an AM, a trade, the waiver order and lists, saved picks and the private files.
 w.book['Lineup Submissions'].appendRow(['AR', 'AR1', 'AR2', 'AR3', 'ARAm', 'then']);
 swap(feed, 'ar', 'AR5', 'Free1'); swap(feed, 'ar', 'ARAm', 'FreeAm'); feed.amPlayers = feed.amPlayers.filter(n => n !== 'ARAm' && n !== 'FreeAm').concat('FreeAm');
@@ -103,7 +142,7 @@ console.log('PASS: switching back');
 const fa = { date: 'Tue Jan 12, 9:30 AM ET', teamId: 'huq', type: 'Free agent', added: 'Free2', dropped: 'Huq5' };
 locked = false; w = build(); w.ctx.backendClose(); feed = same();
 assert.throws(() => w.ctx.backendReopen(), /backend is open/); assert.throws(() => w.ctx.backendRollback(), /Close the backend first/);
-feed.movesOpen = false; swap(feed, 'huq', 'Huq5', 'Free2'); feed.transactions = [fa];
+feed.movesOpen = false; swap(feed, 'huq', 'Huq5', 'Free2'); feed.transactions = [fa]; feed.waivers = ['Huq5'];
 assert.throws(() => w.ctx.backendReopen(), /1 moves this workbook lacks/); assert.equal(w.ctx.backendMode_(), 'closed');
 w.ctx.backendRollback();
 assert.equal(w.ctx.backendMode_(), ''); assert.equal(w.roster('Huq')[4], 'Free2'); assert.equal(w.book.Transactions.g.filter(r => r[3] === 'Free2').length, 1);

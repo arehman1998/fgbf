@@ -74,6 +74,7 @@ function discordTick() {
   // keep the tab copies warm, then settle trades and moves under the USER lock (the one site writes use).
   try { warmCaches_(); } catch (e) { console.error(e); }
   try { keepFeedWarm_(); } catch (e) { console.error(e); }
+  try { if (typeof backendWatch_ === 'function') backendWatch_(); } catch (e) { console.error(e); }   // Backend.gs: is the new system up?
   var ulock = LockService.getUserLock();
   if (ulock.tryLock(20000)) {
     try {

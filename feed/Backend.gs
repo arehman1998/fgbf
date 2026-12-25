@@ -1,6 +1,6 @@
 /**
  * The new backend and this script: which of the two runs the league, and the copy that keeps the workbook current as a
- * live backup after the switch. Off until the commissioner switches (BACKEND_MODE is empty), and then nothing here runs.
+ * live backup after the switch. Off until the commissioner switches (BACKEND_MODE is empty): until then only backendWatch_ runs, which changes nothing.
  *
  * BACKEND_MODE (script property):
  *   (empty)  The workbook runs the league, as always.
@@ -65,10 +65,11 @@ function backendGoLive() {
   if (backendMode_() !== 'closed') throw new Error('Run backendClose first.');
   var feed = backendFeed_(true);
   if (feed.backend !== true || feed.movesOpen !== true) throw new Error('Still closed: the backend does not say it is open. Run private.open_league first.');
-  var plan = backendPlan_(feed, backendBook_());
+  var book = backendBook_(), plan = backendPlan_(feed, book);
   if (plan.error) throw new Error('Still closed: ' + plan.error);
-  // Owners may have moved players there already; anything else must be equal.
-  if (!backendSame_(plan) && !plan.log.length) throw new Error('Still closed: the backend differs without a move that explains it. ' + JSON.stringify(plan));
+  // Owners may have moved players there already. Those moves must explain every difference, not just some of them.
+  var odd = backendUnexplained_(feed, book, plan);
+  if (odd) throw new Error('Still closed: the backend differs without a move that explains it: ' + odd);
   PropertiesService.getScriptProperties().setProperty('BACKEND_MODE', 'live');
   backendRefreshFeed_();
   Logger.log('Live. The workbook now follows the backend.');
@@ -98,9 +99,10 @@ function backendRollback() {
     var feed = backendFeed_(true);
     if (feed.movesOpen !== false) throw new Error('Close the backend first (private.close_league), and wait a minute.');
     if (mode === 'closed') {   // never live: anything but the backend's own moves means its copy is the older one
-      var plan = backendPlan_(feed, backendBook_());
+      var book = backendBook_(), plan = backendPlan_(feed, book);
       if (plan.error) throw new Error('Still closed: ' + plan.error);
-      if (!backendSame_(plan) && !plan.log.length) throw new Error('Still closed: the backend differs without a move that explains it. If it was never opened, run backendReopen. ' + JSON.stringify(plan));
+      var odd = backendUnexplained_(feed, book, plan);
+      if (odd) throw new Error('Still closed: the backend differs without a move that explains it: ' + odd + ' If it was never opened, run backendReopen.');
     }
     backendCopy_(feed);
     SpreadsheetApp.flush();
@@ -126,6 +128,26 @@ function backendTick_() {
   props.setProperty('BACKEND_COPY', JSON.stringify({ ok: problem ? was.ok || null : now.toISOString(), problem: problem, fails: fails }));
   if (fails === 6) notify_('⚠️ The workbook backup has not followed the new system for 30 minutes: ' + problem, false);   // once, not every 5 minutes
   if (changed) { CacheService.getScriptCache().remove('raw:n'); snapDrop_('moves:v2:snap'); snapDrop_('trade:snap'); }
+}
+
+// From discordTick, in every mode. The backend's own alert can't tell anyone that its database or its scheduler is down, so this
+// looks from outside: its address /health says when its checks last ran (every 5 minutes there). One Discord post after about
+// 30 minutes without a recent one, and one when it is back.
+function backendWatch_() {
+  var props = PropertiesService.getScriptProperties(), was = {}, problem = null;
+  try { was = JSON.parse(props.getProperty('BACKEND_WATCH') || '{}'); } catch (e) {}
+  try {
+    var res = UrlFetchApp.fetch(backendUrl_().replace(/\/feed$/, '/health'), { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) problem = 'it answered ' + res.getResponseCode();
+    else {
+      var at = Date.parse(JSON.parse(res.getContentText()).checkedAt);
+      if (!(Date.now() - at < 20 * 60000)) problem = 'its scheduled checks stopped' + (at ? ' at ' + fmtEt_(new Date(at)) : '');
+    }
+  } catch (e) { problem = 'it can\'t be reached'; console.error('backend watch: ' + e); }
+  var fails = problem ? (was.fails || 0) + 1 : 0;
+  if (fails === 6) notify_('⚠️ Commissioner: the new system needs a look: ' + problem + '. ' + (backendMode_() === 'live' ? 'Moves and lineups may not go through.' : 'The league itself runs as usual.'), false);
+  if (!fails && was.fails >= 6) notify_('✅ The new system is running again.', false);
+  if (fails || was.fails) props.setProperty('BACKEND_WATCH', JSON.stringify({ fails: fails, problem: problem }));
 }
 
 // Everything is worked out first; a feed that doesn't add up changes nothing. The private files and lists are written
@@ -232,6 +254,53 @@ function backendPlan_(feed, book) {
   return out;
 }
 
+// Pure: replays the backend's new moves on the workbook's rosters, waiver order and waivers list. Returns null when that gives
+// exactly what the backend has now, or else every difference no move explains.
+function backendUnexplained_(feed, book, plan) {
+  var ids = teamIds_(), have = {}, order = book.order.slice(), listed = {}, odd = [], run = null, winners = [];
+  Object.keys(OWNER_NAMES).forEach(function (t) { have[t] = {}; book.rosters[t].forEach(function (p) { have[t][key_(p.name)] = p.name; }); });
+  book.waivers.forEach(function (n) { listed[key_(n)] = n; });
+  plan.log.forEach(function (m) {   // [when, owner, type, added, dropped], oldest first
+    var t = ids[m[1].toLowerCase()], add = key_(m[3]), drop = key_(m[4]);
+    if (!have[t][drop]) odd.push(m[1] + ' dropped ' + m[4] + ', who was not on that roster');
+    delete have[t][drop]; have[t][add] = m[3];
+    if (m[2] === 'Trade') return;
+    delete listed[add]; listed[drop] = m[4];
+    if (m[2] !== 'Waiver') return;
+    // One claim run is one moment, and its first winner ends last (runClaims_ in Moves.gs).
+    if (m[0] !== run) { run = m[0]; winners = []; }
+    if (winners.indexOf(t) < 0) { winners.unshift(t); order = order.filter(function (x) { return winners.indexOf(x) < 0; }).concat(winners); }
+  });
+  feed.lineups.forEach(function (l) {
+    var t = l.teamId, now = {};
+    if (!have[t]) return;
+    l.starters.concat(l.bench).forEach(function (p) { now[key_(p.player)] = 1; if (!have[t][key_(p.player)]) odd.push(OWNER_NAMES[t] + ' has ' + p.player); });
+    Object.keys(have[t]).forEach(function (k) { if (!now[k]) odd.push(OWNER_NAMES[t] + ' lacks ' + have[t][k]); });
+  });
+  var theirs = plan.order || book.order;
+  if (theirs.join() !== order.join()) odd.push('the waiver order is ' + theirs.join(', ') + ', not ' + order.join(', '));
+  var waiting = {}; feed.waivers.forEach(function (n) { waiting[key_(n)] = 1; if (!listed[key_(n)]) odd.push(n + ' is on waivers'); });
+  // This list is only cleared here during free agency, so a player whose 24 hours are over can still be on it.
+  Object.keys(listed).forEach(function (k) { if (!waiting[k] && !backendWaiverOver_(k, book.moves.concat(plan.log))) odd.push(listed[k] + ' is not on waivers'); });
+  return odd.length ? odd.join('; ') + '.' : null;
+}
+
+// Whether the player's last drop is on record and at least 24 hours ago.
+function backendWaiverOver_(k, moves) {
+  var minute = function (at, year) {
+    var m = backendMinute_(at).match(/^(\d+)\/(\d+) (\d+):(\d\d) ([AP])M$/);
+    return m ? Date.UTC(year, m[1] - 1, m[2], m[3] % 12 + (m[5] === 'P' ? 12 : 0), m[4]) : NaN;
+  };
+  var text = Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd h:mm a'), year = Number(text.slice(0, 4)), now = minute(text, year), last = null;
+  moves.forEach(function (r) {
+    if (key_(r[4]) !== k || String(r[2]).trim() === 'Trade') return;
+    var at = minute(r[0], year);
+    if (at > now) at = minute(r[0], year - 1);   // December, read in January
+    if (last === null || !(at <= last)) last = at;
+  });
+  return last !== null && now - last >= WAIVER_HOURS * 3600000;
+}
+
 // "2026-12-15 12:03 AM" and "Tue Dec 15, 12:03 AM ET" are the same minute.
 function backendMinute_(at) {
   var s = String(at || '').trim(), m = s.match(/^\d{4}-(\d\d)-(\d\d) (\d+:\d\d [AP]M)/);
@@ -253,11 +322,11 @@ function backendStarters_(feed, pid) {
 
 // fresh: straight from the backend's database, for the steps that must not act on its 30-second copy.
 function backendFeed_(fresh) {
-  var url = PropertiesService.getScriptProperties().getProperty('BACKEND_FEED_URL') || BACKEND_FEED;
-  var res = UrlFetchApp.fetch(url + (fresh ? '?fresh=1' : ''), { muteHttpExceptions: true });
+  var res = UrlFetchApp.fetch(backendUrl_() + (fresh ? '?fresh=1' : ''), { muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) throw new Error('the backend feed answered ' + res.getResponseCode());
   return JSON.parse(res.getContentText());
 }
+function backendUrl_() { return PropertiesService.getScriptProperties().getProperty('BACKEND_FEED_URL') || BACKEND_FEED; }
 function backendWorkbook_() { return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID')); }
 // The public feed carries the mode, and the backend's own copy looks at it.
 function backendRefreshFeed_() { if (!warmFeed_()) throw new Error('The mode is set, but the public feed did not rebuild. Run warmFeed_ again before the next step.'); }
