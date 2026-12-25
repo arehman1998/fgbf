@@ -83,10 +83,10 @@ assert.equal(w.ctx.lineupLock_(false)[0].ok, true);
 assert.deepEqual(w.starting('1.1').AR, ['Free1', 'AR2', 'AR3', 'FreeAm']); assert.ok(w.props['lineupsDone:1.1']);
 console.log('PASS: locked starters');
 
-// Alerts the backend sends are not sent from here; the others still are.
+// Alerts the backend sends are not sent from here.
 Object.assign(w.ctx, { pushSettings_: () => ({ mode: 'live' }) });
 w.ctx.Utilities.computeDigest = (a, s) => s; w.ctx.Utilities.DigestAlgorithm = {}; w.ctx.Utilities.base64EncodeWebSafe = s => s; w.ctx.Utilities.getUuid = () => 'u';
-assert.equal(w.ctx.pushQueue_('final', 'x', null), false); assert.equal(w.ctx.pushQueue_('gameDay', 'x', null), true);
+assert.equal(w.ctx.pushQueue_('final', 'x', null), false); assert.equal(w.ctx.pushQueue_('gameDay', 'x', null), false); assert.equal(w.ctx.pushQueue_('roster', 'x', ['ar']), false);
 
 // Back: not before the backend is closed, then a last copy, then the workbook runs the league again.
 assert.throws(() => w.ctx.backendRollback(), /Close the backend first/); assert.equal(w.ctx.backendMode_(), 'live');

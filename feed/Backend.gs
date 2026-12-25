@@ -14,8 +14,8 @@
  * can't be copied: backendClose() refuses while there are any here, and owners enter them again after a switch back.
  */
 var BACKEND_FEED = 'https://zjtedgqdhfzacrcpfaap.supabase.co/functions/v1/feed';
-// Alerts the backend sends itself. Game day and pro roster news exist only here.
-var BACKEND_PUSH = ['lock','tradeOffer','tradeReview','tradeVeto','tradeProcessed','tradeCancelled','newAmStart','newAmClear','waiver','fa','sub','final','chatLeague','chatDirect'];
+// Phone alerts the backend sends itself. Discord posts still come from here.
+var BACKEND_PUSH = ['lock','tradeOffer','tradeReview','tradeVeto','tradeProcessed','tradeCancelled','newAmStart','newAmClear','waiver','fa','sub','final','gameDay','roster','chatLeague','chatDirect'];
 
 function backendMode_() {
   var m = String(PropertiesService.getScriptProperties().getProperty('BACKEND_MODE') || '');

@@ -167,8 +167,8 @@ window.FGBF_ADAPTER = (() => {
       }
       if (d) d.periodNames = Object.fromEntries(sp.filter(p => p.name).map(p => [p.id, p.name]));
       // Pro roster news: Breaking Point transfers (feed, else the copy in static.json) + the optional Player Status tab.
-      if (d) { d.transfers = feed && feed.raw && Array.isArray(feed.raw.transfers) ? feed.raw.transfers : (st.transfers || []);
-               d.playerStatus = (feed && feed.raw && feed.raw.playerStatus) || []; }
+      if (d) { d.transfers = side && Array.isArray(side.transfers) ? side.transfers : (st.transfers || []);
+               d.playerStatus = (side && side.playerStatus) || []; }
       if (d) liveSeriesLeft(d);
       // Draft board: from the feed once Code.gs sends it, else the copy in static.json (same raw rows).
       if (d && window.FGBF_DRAFT) d.draft = window.FGBF_DRAFT(feed && feed.raw && Array.isArray(feed.raw.draft) && feed.raw.draft.length ? feed.raw.draft : st.draft);
