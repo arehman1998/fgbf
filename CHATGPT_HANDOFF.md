@@ -360,7 +360,9 @@ State on December 24, 2026:
   standings and auto-subs, chat and Web Push alerts. Waivers and trades run in a Test league and are off for FGBF until the switch.
 - **Proven:** Kickoff scores, results and table match the sheet. Auto-subs, ties and playoffs only with made-up games.
 - **Sign-in:** Google, with a single-use invite per owner, at <https://fgbf-league.pages.dev>. Target: everyone joined by January 3.
-- **In progress:** stats and estimates in the backend feed, copies of rosters and lineups between sheet and backend, a
+- **Feed:** season stats and the map breakdown come from the database; estimates, grades and all-play are passed through
+  from the sheet's public feed.
+- **In progress:** copies of rosters and lineups between sheet and backend, a
   full-season simulation. **Not built:** the new AM claim window there, adding new players automatically.
 - **Switch (needs the commissioner's go):** keep this website and point `feedUrl` at the backend; keep the sheet current as the
   fallback. Target Monday, January 11, after Minor 1 is Final. If any check fails, stay on the sheet.

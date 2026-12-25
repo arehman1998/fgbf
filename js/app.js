@@ -3059,8 +3059,8 @@
       url.searchParams.set("scoringPeriod", g.id);
       const response = await fetch(url, {signal:AbortSignal.timeout(30000)});
       const result = await response.json();
-      if (!response.ok || !result.ok || result.periodId !== g.id || !Array.isArray(result.scoring)) throw Error("Archive unavailable");
-      slot.data = window.FGBF_SCORING_PLAYERS(result.scoring);
+      if (!response.ok || !result.ok || result.periodId !== g.id || !(Array.isArray(result.scoring) || (C.backend && result.breakdown))) throw Error("Archive unavailable");
+      slot.data = result.breakdown || window.FGBF_SCORING_PLAYERS(result.scoring);   // the new backend sends it worked out
     } catch {
       slot.failed = true;
     }
