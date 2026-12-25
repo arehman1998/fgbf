@@ -1,9 +1,10 @@
 // Preview of the new backend, on only when the address has ?backend=1 (js/config.js). The site keeps calling its owner
 // web app; this answers those calls from the backend instead, in the same shapes. Owners sign in with Google.
-// Lineups only so far: moves, trades, chat, team looks and alerts say they aren't connected.
+// The database checks every change; this only asks and renames. Add &league=test to try moves in the Test league.
 (function () {
   var C = window.FGBF_CONFIG;
   if (!C || !C.backend) return;
+  var LEAGUE = new URLSearchParams(location.search).get("league") === "test" ? "Test league" : "FGBF";
   var client = null, loading = null;
 
   function db() {
@@ -22,26 +23,39 @@
     if (r.error) throw new Error(r.error.message);
     return r.data;
   }
+  async function from(table, columns, filters) {
+    var q = (await db()).from(table).select(columns);
+    Object.keys(filters || {}).forEach(function (k) { q = q.eq(k, filters[k]); });
+    return ask(q);
+  }
+  async function rpc(fn, args) { return ask((await db()).rpc(fn, args)); }
 
-  // The signed-in owner's team in FGBF, or null. The site's team id is the owner name in lower case.
+  // The signed-in owner's team, or null. The site's team id is the owner name in lower case; `uuid` and `id` translate.
   async function mine() {
     var sb = await db(), session = (await sb.auth.getSession()).data.session;
     if (!session) return null;
-    var leagues = await ask(sb.from("league").select("id").eq("name", "FGBF"));
+    var leagues = await from("league", "id", { name: LEAGUE });
     if (!leagues.length) return { email: session.user.email };
-    var teams = await ask(sb.from("league_team").select("id,owner_name").eq("league_id", leagues[0].id).eq("owner_user_id", session.user.id));
-    return teams.length ? { team: teams[0].owner_name.toLowerCase(), id: teams[0].id, league: leagues[0].id } : { email: session.user.email };
+    var teams = await from("league_team", "id,owner_name,owner_user_id,waiver_spot", { league_id: leagues[0].id });
+    var own = teams.find(function (t) { return t.owner_user_id === session.user.id; });
+    if (!own) return { email: session.user.email };
+    var slug = function (t) { return t.owner_name.toLowerCase(); };
+    return {
+      team: slug(own), id: own.id, league: leagues[0].id, teams: teams,
+      uuid: new Map(teams.map(function (t) { return [slug(t), t.id]; })),
+      slug: new Map(teams.map(function (t) { return [t.id, slug(t)]; }))
+    };
   }
 
   async function lineup(me) {
-    var sb = await db();
     var res = await Promise.all([
-      ask(sb.rpc("lineup_period", { league: me.league })),
-      ask(sb.from("league_period").select("code,starts_on").eq("league_id", me.league).order("starts_on")),
-      ask(sb.from("roster_player").select("player_id,name").eq("league_id", me.league).eq("team_id", me.id).order("name")),
-      ask(sb.from("lineup_slot").select("period_code,player_id").eq("league_id", me.league).eq("team_id", me.id).eq("starter", true))
+      rpc("lineup_period", { league: me.league }),
+      ask((await db()).from("league_period").select("code,starts_on").eq("league_id", me.league).order("starts_on")),
+      from("roster_player", "player_id,name", { league_id: me.league, team_id: me.id }),
+      from("lineup_slot", "period_code,player_id", { league_id: me.league, team_id: me.id, starter: true })
     ]);
-    var open = res[0][0], periods = res[1], roster = res[2], slots = res[3];
+    var open = res[0][0], periods = res[1], slots = res[3];
+    var roster = res[2].slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
     if (!open) throw new Error("No period is open for lineups.");
     var names = new Map(roster.map(function (r) { return [r.player_id, r.name]; }));
     var of = function (code) { return slots.filter(function (s) { return s.period_code === code; }).map(function (s) { return s.player_id; }); };
@@ -60,18 +74,165 @@
     };
   }
 
+  // Everyone the league can roster, and who holds whom: names ↔ ids for moves and trades.
+  async function players(me) {
+    var res = await Promise.all([
+      from("league_player", "player_id,name,role,am,waivers_until", { league_id: me.league }),
+      from("roster_player", "team_id,player_id,name", { league_id: me.league })
+    ]);
+    var all = res[0].slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var held = res[1].slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var name = new Map(all.map(function (p) { return [p.player_id, p.name]; }));
+    var id = new Map(all.map(function (p) { return [p.name, p.player_id]; }));
+    var rosters = {};
+    me.teams.forEach(function (t) { rosters[me.slug.get(t.id)] = []; });
+    held.forEach(function (r) { rosters[me.slug.get(r.team_id)].push(r.name); });
+    return { all: all, held: new Set(held.map(function (r) { return r.player_id; })), rosters: rosters,
+      name: function (n) { return name.get(n) || "Unknown player"; }, id: function (n) { return id.get(n); } };
+  }
+
+  async function movesView(me, p) {
+    var res = await Promise.all([
+      rpc("moves_phase", { league: me.league }),
+      from("waiver_claim", "id,period_code,rank,add_id,drop_id,status,note", { league_id: me.league, team_id: me.id })
+    ]);
+    var ph = res[0][0], now = Date.now(), open = ph.kind === "claims" || ph.kind === "fa";
+    var claims = res[1].filter(function (c) { return c.period_code === ph.period_code && c.status !== "Cancelled"; })
+      .sort(function (a, b) { return (a.status === "Pending" ? 0 : 1) - (b.status === "Pending" ? 0 : 1) || a.rank - b.rank; });
+    var order = me.teams.filter(function (t) { return t.waiver_spot; }).sort(function (a, b) { return a.waiver_spot - b.waiver_spot; });
+    return {
+      phase: { kind: ph.kind, reason: ph.reason, periodId: ph.period_code, name: ph.period_name, claimsFrom: ph.claims_from, claimsTo: ph.claims_to, lockAt: ph.locks_at },
+      roster: p.rosters[me.team],
+      claims: claims.map(function (c) {
+        return { id: String(c.id), rank: c.rank, add: p.name(c.add_id), drop: p.name(c.drop_id), status: c.status, note: c.note, editable: c.status === "Pending" && ph.kind === "claims" };
+      }),
+      newAm: [],
+      waiverSpot: order.findIndex(function (t) { return t.id === me.id; }) + 1 || null,
+      waiverOrder: order.map(function (t) { return t.owner_name; }),
+      available: !open ? [] : p.all.filter(function (x) { return !p.held.has(x.player_id); }).map(function (x) {
+        return { name: x.name, role: x.role, avg: "", pro: "", onWaivers: ph.kind !== "fa" || Date.parse(x.waivers_until) > now };
+      })
+    };
+  }
+
+  async function moves(me, body) {
+    var act = body.action, p = await players(me);
+    if (act === "moves_receipt") return { pending: true };
+    if (act === "moves_load") return { ok: true, view: await movesView(me, p) };
+    try {
+      var msg;
+      if (act === "moves_claim") msg = await rpc("submit_claim", { team: me.id, add_player: p.id(body.add), drop_player: p.id(body.drop) });
+      else if (act === "moves_add") msg = await rpc("add_free_agent", { team: me.id, add_player: p.id(body.add), drop_player: p.id(body.drop) });
+      else if (act === "moves_cancel" || act === "moves_reorder") {
+        var ids = body.ids;
+        if (act === "moves_cancel") ids = (await movesView(me, p)).claims.filter(function (c) { return c.status === "Pending" && c.id !== body.id; }).map(function (c) { return c.id; });
+        msg = await rpc("set_claims", { team: me.id, claims: ids.map(Number) });
+        if (act === "moves_cancel") msg = "Claim cancelled.";
+      } else return { ok: false, error: "Unknown move." };
+      return { ok: true, msg: msg, view: await movesView(me, await players(me)) };
+    } catch (e) {
+      return { ok: false, error: e.message, view: await movesView(me, await players(me)) };
+    }
+  }
+
+  var tradeShape = function (me, p, t) {
+    return { id: String(t.id), from: me.slug.get(t.from_team), to: me.slug.get(t.to_team), give: t.gives.map(p.name), get: t.gets.map(p.name),
+      status: t.status, proposed: t.proposed_at, ends: t.review_ends, vetoes: t.vetoes, note: t.note || "" };
+  };
+
+  async function tradeView(me) {
+    var res = await Promise.all([
+      players(me),
+      rpc("trade_window", { league: me.league }),
+      from("trade", "*", { league_id: me.league }),
+      rpc("my_vetoes", { league: me.league }),
+      from("league_team", "id,eliminated", { league_id: me.league })
+    ]);
+    var p = res[0], w = res[1][0], rows = res[2].slice().sort(function (a, b) { return b.id - a.id; }), voted = new Set(res[3].map(String));
+    var mineOf = function (t) { return t.from_team === me.id || t.to_team === me.id; };
+    return {
+      window: { open: w.is_open, canAccept: w.is_open, reason: w.reason, cutoff: w.cutoff,
+        lockAt: w.cutoff ? new Date(Date.parse(w.cutoff) + 864e5).toISOString() : null },
+      eliminated: res[4].filter(function (t) { return t.eliminated; }).map(function (t) { return me.slug.get(t.id); }),
+      roster: p.rosters[me.team], rosters: p.rosters,
+      offers: rows.filter(function (t) { return t.status === "Proposed" && mineOf(t); }).map(function (t) { return tradeShape(me, p, t); }),
+      reviews: rows.filter(function (t) { return t.status === "Under review"; }).map(function (t) {
+        return Object.assign(tradeShape(me, p, t), { mine: mineOf(t), voted: voted.has(String(t.id)) });
+      })
+    };
+  }
+
+  async function trade(me, body) {
+    var act = body.action;
+    if (act === "trade_load") return { ok: true, view: await tradeView(me) };
+    try {
+      var msg;
+      if (act === "trade_propose") {
+        var p = await players(me);
+        msg = await rpc("propose_trade", { team: me.id, other_team: me.uuid.get(body.to), gives: body.give.map(p.id), gets: body.get.map(p.id) });
+      } else if (act === "trade_veto") msg = await rpc("veto_trade", { trade_id: Number(body.id) });
+      else if (/^trade_(accept|decline|cancel)$/.test(act)) msg = await rpc("answer_trade", { trade_id: Number(body.id), answer: act.slice(6) });
+      else return { ok: false, error: "Unknown trade action." };
+      var out = { ok: true, msg: msg, view: await tradeView(me) };
+      if (act === "trade_veto") out.vote = (await voteTotals({ id: Number(body.id) }))[0];
+      return out;
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  }
+
+  // Vote counts of trades the signed-in owner can see.
+  async function voteTotals(filter) {
+    var sb = await db();
+    if (!(await sb.auth.getSession()).data.session) return [];
+    return (await from("trade", "id,status,vetoes", filter))
+      .filter(function (t) { return t.status === "Under review" || t.status === "Vetoed"; })
+      .map(function (t) { return { id: String(t.id), status: t.status, vetoes: t.vetoes }; });
+  }
+
+  async function chat(me, body) {
+    if (body.action === "chat_send") {
+      try {
+        await rpc("send_chat", { league: me.league, to_team: body.to === "league" ? null : me.uuid.get(body.to), body: body.text, request_id: body.requestId });
+      } catch (e) { return { ok: false, error: e.message }; }
+    }
+    var all = await rpc("chat_recent", { league: me.league });
+    var rev = String(all.length ? all[all.length - 1].id : 0);
+    if (body.action === "chat_load" && body.rev === rev) return { ok: true, view: { rev: rev, unchanged: true } };
+    var rooms = { league: [] };
+    me.teams.forEach(function (t) { if (t.id !== me.id) rooms[me.slug.get(t.id)] = []; });
+    all.forEach(function (m) {
+      var room = m.to_team === null ? "league" : me.slug.get(m.from_team === me.id ? m.to_team : m.from_team);
+      if (rooms[room]) rooms[room].push({ id: m.id, at: m.sent_at, from: me.slug.get(m.from_team), text: m.body });
+    });
+    return { ok: true, view: { rev: rev, me: me.team, rooms: rooms } };
+  }
+
+  async function looks(me, body) {
+    try {
+      if (body.action === "team_reset") await rpc("reset_team_look", { team: me.uuid.get(body.target || me.team) });
+      else await rpc("set_team_look", { team: me.id, name: body.name, logo: body.logo === undefined ? null : body.logo });
+    } catch (e) { return { ok: false, error: e.message }; }
+    var view = await rpc("league_looks", { league: me.league });
+    return { ok: true, msg: body.action === "team_reset" ? "Back to the default." : "Saved.", view: view };
+  }
+
   async function handle(body) {
     var action = String(body.action || "");
     if (action === "owner_session_logout") { await (await db()).auth.signOut(); return { ok: true, verified: true }; }
-    if (action !== "load" && action !== "save") return { ok: false, error: "This isn't connected to the new backend yet. Use the regular site." };
     var me = await mine();
     if (!me || !me.team) return { ok: false, error: "Session expired. Sign in again." };
-    if (body.team !== me.team) return { ok: false, error: "You can only set your own lineup." };
+    if (body.team !== me.team) return { ok: false, error: "You can only act for your own team." };
+    if (/^moves_/.test(action)) return moves(me, body);
+    if (/^trade_/.test(action)) return trade(me, body);
+    if (/^chat_/.test(action)) return chat(me, body);
+    if (/^team_/.test(action)) return looks(me, body);
+    if (action !== "load" && action !== "save") return { ok: false, error: "This isn't connected to the new backend yet. Use the regular site." };
     var now = await lineup(me);
     if (action === "load") return now.reply;
     var picks = (body.starters || []).map(function (n) { return now.ids.get(n); });
-    var r = await (await db()).rpc("set_lineup", { team: me.id, period: now.code, starters: picks });
-    if (r.error) return { ok: false, error: r.error.message };
+    try { await rpc("set_lineup", { team: me.id, period: now.code, starters: picks }); }
+    catch (e) { return { ok: false, error: e.message }; }
     var after = (await lineup(me)).reply;
     return Object.assign(after, { saved: true, msg: "Lineup saved.", confirmedAt: Date.now() });
   }
@@ -80,17 +241,88 @@
   window.fetch = function (input, init) {
     var url = String((input && input.url) || input);
     if (url.indexOf(C.lineupUrl) !== 0) return realFetch(input, init);
-    var reply = !init || init.method !== "POST" ? Promise.resolve({ totals: [] }) : handle(JSON.parse(init.body)).catch(function (e) {
-      return { ok: false, error: e.message || "Couldn't reach the new backend." };
-    });
+    var reply = init && init.method === "POST"
+      ? handle(JSON.parse(init.body)).catch(function (e) { return { ok: false, error: e.message || "Couldn't reach the new backend." }; })
+      : voteTotals().then(function (t) { return { totals: t }; }, function () { return { totals: [] }; });
     return reply.then(function (r) { return new Response(JSON.stringify(r), { headers: { "content-type": "application/json" } }); });
   };
+
+  // Phone alerts: the browser's own push service instead of OneSignal. Its worker has its own folder, so the site's
+  // offline worker is untouched.
+  var PUSH_KEY = "fgbf-backend-push", pushEl = null, pushOwner = null, pushNote = "", pushBusy = false;
+  var saved = function () { try { return localStorage.getItem(PUSH_KEY) || ""; } catch (e) { return ""; } };
+  var keep = function (v) { try { v ? localStorage.setItem(PUSH_KEY, v) : localStorage.removeItem(PUSH_KEY); } catch (e) {} };
+  var bytes = function (k) { return Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/")), function (c) { return c.charCodeAt(0); }); };
+  var apple = function () { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); };
+
+  async function device() {
+    var reg = await navigator.serviceWorker.getRegistration("push/backend/");
+    return reg && /push\/backend\/$/.test(reg.scope) ? reg.pushManager.getSubscription() : null;
+  }
+  async function turnOn() {
+    if (await Notification.requestPermission() !== "granted") throw new Error("Notifications were not allowed.");
+    var key = await rpc("push_public_key");
+    if (!key) throw new Error("Alerts are not switched on for the server yet.");
+    var reg = await navigator.serviceWorker.register("push/backend/sw.js" + location.search);
+    var worker = reg.installing || reg.waiting;
+    if (!reg.active && worker) await new Promise(function (ok) {
+      worker.addEventListener("statechange", function () { if (worker.state === "activated") ok(); });
+    });
+    var sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) });
+    var keys = sub.toJSON().keys;
+    await rpc("push_register", { endpoint: sub.endpoint, p256dh: keys.p256dh, auth: keys.auth });
+  }
+  async function turnOff() {
+    var sub = await device();
+    if (sub) { await rpc("push_unregister", { endpoint: sub.endpoint }); await sub.unsubscribe(); }
+  }
+
+  async function pushDraw() {
+    var el = pushEl;
+    if (!el || !el.isConnected) return;
+    var o = pushOwner && pushOwner(), supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    var head = '<div class="mhead"><h3>Push notifications</h3></div><p class="fine">Chat, lineup lock, trade, waiver and result alerts. An alert never includes a message or any names.</p>';
+    var note = "", buttons = [];
+    if (apple() && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches) note = "On iPhone or iPad (iOS 16.4+), add FGBF to your Home Screen from Safari, then open it from there and turn alerts on.";
+    else if (!supported) note = "This browser can't receive alerts. Try Chrome, or Safari from the Home Screen.";
+    else if (!o || !o.ready) note = "Sign in first to connect this device to your team.";
+    else {
+      var sub = null, on = false;
+      try { sub = await device(); on = !!sub && Notification.permission === "granted" && await rpc("push_registered", { endpoint: sub.endpoint }); } catch (e) { pushNote = e.message; }
+      keep(on ? o.team : "");
+      note = on ? "Alerts are on for this device." : Notification.permission === "denied" ? "Notifications are blocked. Allow them for this site in your phone or browser settings." : "Alerts are off for this device.";
+      if (on) buttons = [["Send me a test alert", async function () { await rpc("push_test"); pushNote = "Test sent. It should arrive within a minute."; }],
+        ["Turn off notifications", async function () { await turnOff(); keep(""); pushNote = ""; }]];
+      else buttons = [["Enable notifications", async function () { await turnOn(); keep(o.team); pushNote = ""; }]];
+    }
+    if (pushEl !== el) return;
+    el.innerHTML = head + '<p class="fine" data-note></p><div class="push-actions"></div><p role="status" class="fine" data-msg></p>';
+    el.querySelector("[data-note]").textContent = note;
+    el.querySelector("[data-msg]").textContent = pushNote;
+    buttons.forEach(function (x) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "btn push-button"; b.textContent = x[0]; b.disabled = pushBusy;
+      b.addEventListener("click", async function () {
+        pushBusy = true; b.disabled = true;
+        try { await x[1](); } catch (e) { pushNote = e.message || "Could not change alerts."; }
+        pushBusy = false; pushDraw();
+      });
+      el.querySelector(".push-actions").appendChild(b);
+    });
+  }
+  // js/push.js (OneSignal) loads after this file; replace it once every script has run.
+  document.addEventListener("DOMContentLoaded", function () {
+    window.FGBFPush = {
+      enrolledFor: function (team) { return saved() === team; },
+      mount: function (el, getOwner) { pushEl = el; pushOwner = getOwner; pushDraw(); }
+    };
+  });
 
   window.FGBF_BACKEND = {
     mine: mine,
     signIn: async function () {
       var sb = await db();
-      await ask(sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname + "?backend=1" } }));
+      await ask(sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname + location.search } }));
     }
   };
 })();
