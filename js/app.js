@@ -2322,11 +2322,22 @@
       return r;
     } finally { clearTimeout(timer); }
   }
+  // The sheet can write a lineup and then fail to answer. Saving the same four again changes nothing, so try once more
+  // before asking the owner to check.
+  async function sendLineup(req) {
+    try {
+      const r = await ownerPost(req, false);
+      if (r.ok || !/unconfirmed/i.test(r.error || "")) return r;
+    } catch (e) {}
+    if (owner?.token !== req.session) throw Error("Signed out");
+    LU.msg = "Slow reply. Checking your save…"; route();
+    return ownerPost(req, false);
+  }
   async function lineupCall(body) {
     if (LU.busy || !owner?.ready) return;
     LU.busy = true; LU.msg = "Saving…"; LU.err = false; route();
     try {
-      const r = await ownerPost({ ...body, team: LU.team, session: owner.token }, false);
+      const r = await sendLineup({ ...body, team: LU.team, session: owner.token });
       if (r.lineup) { if (r.saved) { LU.swap = false; LU.sel = ""; } LU.dirty=false; LU.data = r; LU.picks = r.lineup.defaults.map((x, i) => r.lineup.changes[i] || x); }
       else if (r.lock && LU.data) LU.data.lock = r.lock;
       LU.err = !r.ok; LU.msg = r.ok ? (r.saved ? r.msg : "") : r.error || "Couldn't reach the lineup service.";
