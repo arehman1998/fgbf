@@ -4,7 +4,6 @@
 (function () {
   var C = window.FGBF_CONFIG;
   if (!C || !C.backend) return;
-  var LEAGUE = new URLSearchParams(location.search).get("league") === "test" ? "Test league" : "FGBF";
   var client = null, loading = null;
 
   function db() {
@@ -30,11 +29,23 @@
   }
   async function rpc(fn, args) { return ask((await db()).rpc(fn, args)); }
 
+  // A claim, pickup, trade or vote. The database keeps the answer under the request's id, so asking again after a lost reply
+  // gets the same answer and never does it twice. An error with a code came from the database: a real no.
+  async function move(me, action, args, id) {
+    var sb = await db(), sent = { team: me.id, request_id: id || crypto.randomUUID(), action: action, args: args }, r;
+    for (var i = 0; i < 2; i++) {
+      r = await sb.rpc("make_move", sent);
+      if (!r.error) return r.data;
+      if (r.error.code) throw new Error(r.error.message);
+    }
+    throw Object.assign(new Error("Request unconfirmed. Reload and check before retrying."), { uncertain: true });
+  }
+
   // The signed-in owner's team, or null. The site's team id is the owner name in lower case; `uuid` and `id` translate.
   async function mine() {
     var sb = await db(), session = (await sb.auth.getSession()).data.session;
     if (!session) return null;
-    var leagues = await from("league", "id", { name: LEAGUE });
+    var leagues = await from("league", "id", { id: C.backend.league });
     if (!leagues.length) return { email: session.user.email };
     var teams = await from("league_team", "id,owner_name,owner_user_id,waiver_spot", { league_id: leagues[0].id });
     var own = teams.find(function (t) { return t.owner_user_id === session.user.id; });
@@ -65,9 +76,9 @@
     var starters = kept.filter(function (id) { return names.has(id); }).map(function (id) { return names.get(id); });
     while (starters.length < 4) starters.push("");
     return {
-      code: open.code, ids: new Map(roster.map(function (r) { return [r.name, r.player_id]; })),
+      code: open.code, name: open.name, ids: new Map(roster.map(function (r) { return [r.name, r.player_id]; })),
       reply: {
-        ok: true,
+        ok: true, period: open.code,
         lineup: { defaults: starters, changes: ["", "", "", ""], eligible: roster.map(function (r) { return r.name; }), savedNote: "" },
         lock: open.locked ? { locked: true, reason: "Lineups are locked for " + open.name + "." } : { locked: false, locksAt: open.locks_at }
       }
@@ -121,21 +132,26 @@
   }
 
   async function moves(me, body) {
-    var act = body.action, p = await players(me);
-    if (act === "moves_receipt") return { pending: true };
+    var act = body.action;
+    if (act === "moves_receipt") {
+      var done = body.requestId ? await rpc("move_receipt", { team: me.id, request_id: body.requestId }) : null;
+      return done ? { ok: true, msg: done } : { pending: true };
+    }
+    var p = await players(me);
     if (act === "moves_load") return { ok: true, view: await movesView(me, p) };
     try {
       var msg;
-      if (act === "moves_claim") msg = await rpc("submit_claim", { team: me.id, add_player: p.id(body.add), drop_player: p.id(body.drop) });
-      else if (act === "moves_add") msg = await rpc("add_free_agent", { team: me.id, add_player: p.id(body.add), drop_player: p.id(body.drop) });
+      if (act === "moves_claim") msg = await move(me, "claim", { add: p.id(body.add), drop: p.id(body.drop) }, body.requestId);
+      else if (act === "moves_add") msg = await move(me, "add", { add: p.id(body.add), drop: p.id(body.drop) }, body.requestId);
       else if (act === "moves_cancel" || act === "moves_reorder") {
         var ids = body.ids;
         if (act === "moves_cancel") ids = (await movesView(me, p)).claims.filter(function (c) { return c.status === "Pending" && c.id !== body.id; }).map(function (c) { return c.id; });
-        msg = await rpc("set_claims", { team: me.id, claims: ids.map(Number) });
+        msg = await move(me, "claims", { claims: ids.map(Number) }, body.requestId);
         if (act === "moves_cancel") msg = "Claim cancelled.";
       } else return { ok: false, error: "Unknown move." };
       return { ok: true, msg: msg, view: await movesView(me, await players(me)) };
     } catch (e) {
+      if (e.uncertain) return { ok: false, uncertain: true, error: e.message };
       return { ok: false, error: e.message, view: await movesView(me, await players(me)) };
     }
   }
@@ -174,9 +190,9 @@
       var msg;
       if (act === "trade_propose") {
         var p = await players(me);
-        msg = await rpc("propose_trade", { team: me.id, other_team: me.uuid.get(body.to), gives: body.give.map(p.id), gets: body.get.map(p.id) });
-      } else if (act === "trade_veto") msg = await rpc("veto_trade", { trade_id: Number(body.id) });
-      else if (/^trade_(accept|decline|cancel)$/.test(act)) msg = await rpc("answer_trade", { trade_id: Number(body.id), answer: act.slice(6) });
+        msg = await move(me, "offer", { to: me.uuid.get(body.to), gives: body.give.map(p.id), gets: body.get.map(p.id) }, body.requestId);
+      } else if (act === "trade_veto") msg = await move(me, "veto", { trade: Number(body.id) }, body.requestId);
+      else if (/^trade_(accept|decline|cancel)$/.test(act)) msg = await move(me, "answer", { trade: Number(body.id), answer: act.slice(6) }, body.requestId);
       else return { ok: false, error: "Unknown trade action." };
       var out = { ok: true, msg: msg, view: await tradeView(me) };
       if (act === "trade_veto") out.vote = (await voteTotals({ id: Number(body.id) }))[0];
@@ -235,8 +251,10 @@
     if (action !== "load" && action !== "save") return { ok: false, error: "This isn't connected to the new backend yet. Use the regular site." };
     var now = await lineup(me);
     if (action === "load") return now.reply;
+    // The picks belong to the period the page was showing. If another one is open by now, they are not saved to it.
+    if (body.period !== now.code) return Object.assign(now.reply, { ok: false, error: "Lineups are now open for " + now.name + ", so nothing was saved. Check your starters and save again." });
     var picks = (body.starters || []).map(function (n) { return now.ids.get(n); });
-    try { await rpc("set_lineup", { team: me.id, period: now.code, starters: picks }); }
+    try { await rpc("set_lineup", { team: me.id, period: body.period, starters: picks }); }
     catch (e) { return { ok: false, error: e.message }; }
     var after = (await lineup(me)).reply;
     return Object.assign(after, { saved: true, msg: "Lineup saved.", confirmedAt: Date.now() });

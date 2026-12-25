@@ -66,8 +66,11 @@ window.FGBF_CONFIG = {
 // The key is Supabase's public one; the database rules decide what each signed-in owner can see and change.
 if (new URLSearchParams(location.search).get("backend") === "1") {
   const url = "https://zjtedgqdhfzacrcpfaap.supabase.co";
+  // Add &league=test for the Test league. Each league goes by its fixed id, never its name: names are not unique.
+  const site = new URLSearchParams(location.search).get("league") === "test" ? "test" : "main";
+  const leagues = { main: "d8140f55-9051-4197-85b6-db48f176c72d", test: "717d031e-3e80-48d9-ab6d-4a291a4fdab8" };
   Object.assign(window.FGBF_CONFIG, {
-    backend: { url, key: "sb_publishable_6OwKiHLvd2Ryjw-EnZWl1g_mb1pgDGw" },
-    feedUrl: url + "/functions/v1/feed", lineupUrl: "https://backend.invalid/owner"
+    backend: { url, key: "sb_publishable_6OwKiHLvd2Ryjw-EnZWl1g_mb1pgDGw", site, league: leagues[site] },
+    feedUrl: url + "/functions/v1/feed" + (site === "test" ? "/test" : ""), lineupUrl: "https://backend.invalid/owner"
   });
 }

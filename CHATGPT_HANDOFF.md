@@ -179,6 +179,9 @@ which arrives already mapped, with period rows and matches under `side`. `feedUr
 Adding `?backend=1` to the site address previews the new backend (`js/backend.js`): its feed, Google sign-in, lineups,
 moves, trades, chat, team names and logos, and phone alerts (browser Web Push through `push/backend/sw.js`, not OneSignal).
 Saves there are practice and never reach the workbook. Add `&league=test` to use the Test league, where moves are on.
+Each league goes by the fixed id in `js/config.js`, never its name, and has its own feed address (`/feed`, `/feed/test`)
+and its own saved copies in the browser. A lineup save names the period the page was showing and is refused if another one
+is open. A claim, pickup, trade or vote carries a request id; the backend keeps its answer, so a repeat is done once.
 At the switch every owner turns alerts on again.
 
 ## 4. Workbook
@@ -365,7 +368,7 @@ State on December 24, 2026:
 - **Feed:** season stats and the map breakdown come from the database; estimates, grades and all-play are passed through
   from the sheet's public feed.
 - **Sheet copy:** the database side is live; it follows the sheet's rosters, moves, waiver order, looks and locked starters
-  every 15 minutes once its function is redeployed. New AM claim windows (48 hours, 6-hour clearance) are in the database too.
+  every 15 minutes. New AM claim windows (48 hours, 6-hour clearance) are in the database too.
 - **Way back:** written and rehearsed on a throwaway database and a stand-in workbook, both directions; not yet on a copy of
   the real workbook. Steps and evidence: `ROLLBACK.md` in `fgbf-backend`. Script side: `Backend.gs`, in this repository but
   **not installed in the live project yet**, with small gates in `Lineups`, `Discord`, `Push`, `LineupLock` and `Code`.
@@ -374,4 +377,12 @@ State on December 24, 2026:
 - **Checks:** all player and team totals, lock time, auto-subs, results and standings match; scores arrive sooner; every owner
   has signed in and saved a lineup; moves pass in the Test league; a real phone gets an alert; private data stays private;
   a new AM player can be added and scored; switching back has been tried once.
+- **Bar (picked by the commissioner December 24):** Minor 1 alone, but every match, map, player, lineup, auto-sub and result
+  must agree. Any miss postpones the switch.
+- **QA (until the switch):** Claude is lead developer; ChatGPT ("Polka") is independent QA and never changes code. In
+  `fgbf-backend`: `QA_FINDINGS.md` (each finding, its commit, evidence and status), `MIGRATION_CHECKLIST.md` (go or no-go),
+  `TEST_RESULTS.md` and `ROLLBACK.md`.
+- **Audit fixes, live on the backend December 24:** a period can't be Final while any match, map or stat line on Breaking
+  Point's list is missing; the sheet comparison covers every map, series, starter, roster and result both ways (Kickoff: 370 of
+  370); lock, result and move alerts stay with the sheet's side until the switch, so nobody is told twice.
 - **Breaking Point** written consent has been requested and is required before any public launch.

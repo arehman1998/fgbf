@@ -1,5 +1,7 @@
 {
   const C = window.FGBF_CONFIG;
+  // The backend preview keeps its saved copies apart, so its scores and looks can never open on the live site.
+  const ENV = C.backend ? "-backend-" + C.backend.site : "";
   const $ = s => document.querySelector(s);
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pts = n => (typeof n === "number" ? n.toFixed(2) : "—");
@@ -697,7 +699,7 @@
   document.addEventListener("click", e => {
     const b = e.target.closest && e.target.closest("[data-swap]"); if (!b || b.disabled) return;
     const what = b.dataset.swap;
-    if (what === "save") return lineupCall({ action: "save", starters: LU.picks });
+    if (what === "save") return lineupCall({ action: "save", starters: LU.picks, period: LU.data?.period });
     LU.sel = ""; LU.msg = ""; LU.err = false; LU.swap = what === "start";
     if (what === "cancel") {
       if (LU.data) LU.picks = LU.data.lineup.defaults.map((x, i) => LU.data.lineup.changes[i] || x);
@@ -2346,7 +2348,7 @@
     LU.busy = false; route();
   }
   document.addEventListener("submit", e => {
-    if (e.target.id === "lusave") { e.preventDefault(); lineupCall({ action: "save", starters: LU.picks }); }
+    if (e.target.id === "lusave") { e.preventDefault(); lineupCall({ action: "save", starters: LU.picks, period: LU.data?.period }); }
   });
   // Swap: one starter slot plus one bench player, tapped in either order.
   document.addEventListener("click", e => {
@@ -3594,7 +3596,7 @@
   }
 
   // Team logo and name each owner picked (feed/Teams.gs). Display only. A copy is kept so they show at once next time.
-  const LOOKS_KEY = "fgbf-looks";
+  const LOOKS_KEY = "fgbf-looks" + ENV;
   const GALLERY = ["bolt", "crown", "skull", "star", "flame", "shield", "target", "diamond", "peak", "wing", "ghost", "blades"];
   let LOOKS = { rev: 0, looks: {} }, looksBusy = false;
   try { const v = JSON.parse(localStorage.getItem(LOOKS_KEY) || "null"); if (v && v.looks) LOOKS = v; } catch {}
@@ -3843,7 +3845,7 @@
 
   // Fast start: draw the last live copy this browser saw (or the bundled snapshot) right away,
   // then swap in the live feed when it answers. The feed can take a while; the page never waits on it.
-  const KEY = "fgbf-last-live";
+  const KEY = "fgbf-last-live" + ENV;
   let note;
   function setNote(html, cls) {
     if (!html) { if (note) note.remove(); note = null; return; }
