@@ -2639,6 +2639,8 @@
         ${s ? `<button type="button" data-refresh-owner="${tab}"${s.busy ? " disabled" : ""}>${s.reading ? "Loading…" : loaded ? "Refresh" : "Load"}</button>` : ""}
         <button type="button" data-owner-out${ownerWriting() || revoking ? " disabled" : ""}>${revoking ? "Signing out…" : "Sign out / switch owner"}</button></div>`;
     }
+    if (C.backend) return `<div class="luform"><p class="fine">Preview of the new backend. Sign in with the Google account you used to claim your team.</p>
+      <button type="button" data-google-signin>Sign in with Google</button>${loginError ? `<p class="lumsg err" role="alert">${esc(loginError)}</p>` : ""}</div>`;
     const id = selectedOwner || myTeam();
     return `<form id="owner-login" class="luform" data-tab="${tab}" autocomplete="off">
       <p class="fine">Sign in once to access Lineups, Trades, Moves and Chat.</p>
@@ -2740,7 +2742,21 @@
       }
     }
   }
+  // New backend preview (js/backend.js): Google keeps the session, so there is nothing to remember here.
+  async function restoreBackendOwner() {
+    try {
+      const me = await window.FGBF_BACKEND.mine();
+      if (!me || owner) return;
+      if (!me.team) { loginError = `${me.email} has no FGBF team. Open your invite link first.`; route(); return; }
+      owner = {team:me.team, token:"google", until:Date.now() + 14 * 86400000, ready:false, revision:0};
+      activateOwner(owner, location.hash.slice(1) || "matchup", false);
+    } catch (e) { loginError = e.message || "Could not sign in."; route(); }
+  }
+  document.addEventListener("click", e => {
+    if (e.target.closest?.("[data-google-signin]")) window.FGBF_BACKEND.signIn().catch(x => { loginError = x.message; route(); });
+  });
   function firstOwnerLaunch() {
+    if (C.backend) return restoreBackendOwner();
     const saved = rememberedOwner();
     const hash = location.hash.slice(1);
     loginReturn = hash && hash !== "signin" ? hash : "matchup";

@@ -173,6 +173,8 @@ score" when rounded totals match; all times ET; estimates labelled; no sheet jar
 
 **New backend feed (December 24, not in use):** `js/adapter.js` also accepts the feed served by the private backend,
 which arrives already mapped, with period rows and matches under `side`. `feedUrl` still points at Apps Script.
+Adding `?backend=1` to the site address previews the new backend (`js/backend.js`): its feed, Google sign-in and lineups
+only. Saves there are practice and never reach the workbook. Moves, trades, chat, looks and alerts say they aren't connected.
 
 ## 4. Workbook
 
