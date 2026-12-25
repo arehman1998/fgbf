@@ -63,7 +63,9 @@ function backendClose() {
 // 2. Once the backend has that copy and is open: follow it from here on.
 function backendGoLive() {
   if (backendMode_() !== 'closed') throw new Error('Run backendClose first.');
-  var plan = backendPlan_(backendFeed_(), backendBook_());
+  var feed = backendFeed_(true);
+  if (feed.backend !== true || feed.movesOpen !== true) throw new Error('Still closed: the backend does not say it is open. Run private.open_league first.');
+  var plan = backendPlan_(feed, backendBook_());
   if (plan.error) throw new Error('Still closed: ' + plan.error);
   // Owners may have moved players there already; anything else must be equal.
   if (!backendSame_(plan) && !plan.log.length) throw new Error('Still closed: the backend differs without a move that explains it. ' + JSON.stringify(plan));
@@ -72,26 +74,38 @@ function backendGoLive() {
   Logger.log('Live. The workbook now follows the backend.');
 }
 
-// Undo step 1 when the switch is called off before the backend opened.
+// Undo step 1 when the switch is called off before the backend opened. Once it was open, backendRollback is the way back.
 function backendReopen() {
   if (backendMode_() !== 'closed') throw new Error('Only for a workbook that is closed. To switch back, use backendRollback.');
+  var feed = backendFeed_(true);
+  if (feed.backend !== true || feed.movesOpen !== false) throw new Error('Still closed: the backend is open, or does not say. Run private.close_league, then backendRollback.');
+  // Moves made there while it was open would be lost.
+  var plan = backendPlan_(feed, backendBook_());
+  if (plan.log && plan.log.length) throw new Error('Still closed: the backend has ' + plan.log.length + ' moves this workbook lacks. Run backendRollback.');
   PropertiesService.getScriptProperties().deleteProperty('BACKEND_MODE');
   backendRefreshFeed_();
   Logger.log('The workbook runs the league again.');
 }
 
-// Switching back: the backend must be closed first, so nothing changes there after this last copy.
+// Switching back: the backend must be closed first, so nothing changes there after this last copy. Works from live, and from
+// closed when the backend was opened but backendGoLive never ran.
 function backendRollback() {
-  if (backendMode_() !== 'live') throw new Error('The backend is not live.');
+  var mode = backendMode_();
+  if (!mode) throw new Error('The backend is not live.');
   var guard = LockService.getUserLock();
   if (!guard.tryLock(30000)) throw new Error('The league is busy. Try again.');
   try {
-    var feed = backendFeed_();
+    var feed = backendFeed_(true);
     if (feed.movesOpen !== false) throw new Error('Close the backend first (private.close_league), and wait a minute.');
+    if (mode === 'closed') {   // never live: anything but the backend's own moves means its copy is the older one
+      var plan = backendPlan_(feed, backendBook_());
+      if (plan.error) throw new Error('Still closed: ' + plan.error);
+      if (!backendSame_(plan) && !plan.log.length) throw new Error('Still closed: the backend differs without a move that explains it. If it was never opened, run backendReopen. ' + JSON.stringify(plan));
+    }
     backendCopy_(feed);
     SpreadsheetApp.flush();
     var left = backendPlan_(feed, backendBook_());
-    if (left.error || !backendSame_(left)) throw new Error('The last copy is not complete, so the backend stays live: ' + (left.error || JSON.stringify(left)));
+    if (left.error || !backendSame_(left)) throw new Error('The last copy is not complete, so the workbook stays ' + mode + ': ' + (left.error || JSON.stringify(left)));
     PropertiesService.getScriptProperties().deleteProperty('BACKEND_MODE');
   } finally { guard.releaseLock(); }
   backendRefreshFeed_();
@@ -237,9 +251,10 @@ function backendStarters_(feed, pid) {
   return Object.keys(out).length === teams.length ? out : null;
 }
 
-function backendFeed_() {
+// fresh: straight from the backend's database, for the steps that must not act on its 30-second copy.
+function backendFeed_(fresh) {
   var url = PropertiesService.getScriptProperties().getProperty('BACKEND_FEED_URL') || BACKEND_FEED;
-  var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  var res = UrlFetchApp.fetch(url + (fresh ? '?fresh=1' : ''), { muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) throw new Error('the backend feed answered ' + res.getResponseCode());
   return JSON.parse(res.getContentText());
 }

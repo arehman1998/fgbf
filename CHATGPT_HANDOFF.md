@@ -369,11 +369,12 @@ State on December 24, 2026:
   from the sheet's public feed.
 - **Sheet copy:** the database side is live; it follows the sheet's rosters, moves, waiver order, looks and locked starters
   every 15 minutes. New AM claim windows (48 hours, 6-hour clearance) are in the database too.
-- **Way back:** written and rehearsed on a throwaway database and a stand-in workbook, both directions; not yet on a copy of
+- **Way back:** written and rehearsed on a throwaway database and a stand-in workbook, both directions and from half a switch; not yet on a copy of
   the real workbook. Steps and evidence: `ROLLBACK.md` in `fgbf-backend`. Script side: `Backend.gs`, in this repository but
   **not installed in the live project yet**, with small gates in `Lineups`, `Discord`, `Push`, `LineupLock` and `Code`.
 - **Switch (needs the commissioner's go):** keep this website and point `feedUrl` at the backend; keep the sheet current as the
-  fallback. Target Monday, January 11, after Minor 1 is Final. If any check fails, stay on the sheet.
+  fallback. `backendClose` on Sunday, January 10, while rosters are locked; the backend opens on Monday, January 11, once Minor 1
+  is Final on both sides (never before 12:00 a.m. ET). If any check fails, or it isn't open by 12:00 p.m. ET, stay on the sheet.
 - **Checks:** all player and team totals, lock time, auto-subs, results and standings match; scores arrive sooner; every owner
   has signed in and saved a lineup; moves pass in the Test league; a real phone gets an alert; private data stays private;
   a new AM player can be added and scored; switching back has been tried once.
@@ -385,6 +386,11 @@ State on December 24, 2026:
 - **Audit fixes, live on the backend December 24:** a period can't be Final while any match, map or stat line on Breaking
   Point's list is missing; the sheet comparison covers every map, series, starter, roster and result both ways (Kickoff: 370 of
   370); lock, result and move alerts stay with the sheet's side until the switch, so nobody is told twice.
+- **Second audit (December 25, NO-GO), fixes:** the comparison covers every player on every single map and names auto-subs; Final
+  waits until every match was read again after the week ended; `backendGoLive` needs the backend to say it is open;
+  `backendReopen` refuses while the backend is open or has moves the workbook lacks; `backendRollback` also works from `closed`.
+  `Code.gs` now adds `lineup` (R1:Z12, the Final starters after auto-subs) to the archive of a Final period only. Until that file is
+  installed, the backend reports Minor 1's auto-subs as "not compared", so it goes in before January 10.
 - **Commissioner alert, live on the backend December 25** (`watch` job, every 5 minutes): one phone alert when the sheet
   comparison differs or stops, the import fails or stops, or a finished week is held from Final, each after a grace time.
   It reaches the commissioner only, and only once alerts are turned on for their phone on the new backend's site.
