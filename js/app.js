@@ -3917,6 +3917,8 @@
     if ($(".snapshot")) lastJson = null;
     setNote("");
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+    // Also on an unchanged feed, so a picture or name request that failed is tried again.
+    if (d.teamRev && d.teamRev !== LOOKS.rev) fetchLooks();
     const j = JSON.stringify({ ...d, builtAt: null });
     if (j !== lastJson) { lastJson = j; show(d); }
   }
@@ -3965,6 +3967,26 @@
     } finally { if (inflight === me) { inflight = null; setBusy(false); } }
   }
 
+  // A tab left open keeps running the code it loaded with, while the installed app starts fresh each time (2026-12-25:
+  // a new team picture showed in the app but not in the browser). Ask the site which files it serves now and reload once
+  // if they changed, but never over something typed or picked and not yet sent.
+  const RELOADED = "fgbf-reloaded";
+  const assets = doc => [...doc.querySelectorAll('script[src*="?v="],link[rel="stylesheet"][href*="?v="]')].map(x => x.getAttribute("src") || x.getAttribute("href")).join(" ");
+  let versionAt = Date.now();
+  const unsent = () => dlg.open || LU.dirty || LK.name !== null || LK.logo !== undefined || TR.give.length || TR.get.length || MV.add || MV.drop ||
+    [...document.querySelectorAll("input:not([type=checkbox]):not([type=radio]),textarea")].some(x => x.value !== x.defaultValue);
+  async function checkVersion() {
+    if (document.hidden || Date.now() - versionAt < 60e3) return;
+    versionAt = Date.now();
+    try {
+      const res = await fetch("index.html", { cache: "no-store" });
+      const next = res.ok ? assets(new DOMParser().parseFromString(await res.text(), "text/html")) : "";
+      if (!next || next === assets(document) || unsent() || sessionStorage.getItem(RELOADED) === next) return;
+      sessionStorage.setItem(RELOADED, next);   // once per version, so a saved old copy can't cause a loop
+      location.reload();
+    } catch (e) {}   // offline or storage blocked: keep running
+  }
+
   // Bundled sample data is only for explicitly configured offline previews.
   let retried = false;
   function start() {
@@ -3994,6 +4016,9 @@
     }
     pull(true);
     setInterval(() => pull(false), Math.max(30, C.refreshSeconds || 60) * 1000);
+    setInterval(checkVersion, 10 * 60e3);
+    ["focus", "pageshow"].forEach(n => window.addEventListener(n, checkVersion));
+    document.addEventListener("visibilitychange", checkVersion);
     // Back from the Home Screen / another app: check right away (iOS often resumes the page instead of reloading it).
     // Another tab can request a public refresh without sharing private data.
     window.addEventListener("storage", e => {
