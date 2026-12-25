@@ -392,6 +392,9 @@ State on December 24, 2026:
   `Code.gs` now adds `lineup` (R1:Z12, the Final starters after auto-subs) to the archive of a Final period only. Until that file is
   installed, the backend reports Minor 1's auto-subs as "not compared", so it goes in before January 10. `backendGoLive`, and
   `backendRollback` from `closed`, replay the backend's new moves and refuse any roster, waiver order or waivers list difference those moves don't explain.
+- **Re-audit (December 25, evening, F-12 to F-15), fixes:** a result, record, rank or statistic missing on either side is a difference
+  (a blank cell agrees only with a real zero from Breaking Point, as `Stats.gs` writes it); `backendReopen` stays closed when the backend can't be compared; both feeds carry
+  `builtAt`, and `Backend.gs` refuses a backend answer older than 10 minutes, so a backup is never an old copy.
 - **Outage alert (needs `Backend` and `Discord` installed):** `backendWatch_`, called by `discordTick`, reads the backend's `/health`
   every 5 minutes in every mode. After about 30 minutes without a recent check it posts once to Discord, and once when it is back.
   State: script property `BACKEND_WATCH`. The backend can't report its own database or scheduler being down.
