@@ -61,3 +61,13 @@ window.FGBF_CONFIG = {
   // Installed-app name, short name ("FGBF"), icons and bar colour (#000000) live in manifest.webmanifest and index.html: keep them in step with these.
   colors: { arFlex: "#1e5ec1", smg: "#147c3d", accent: "#ff5a1f" }
 };
+
+// Preview of the new backend (js/backend.js): only when the address has ?backend=1. Nobody else sees any change.
+// The key is Supabase's public one; the database rules decide what each signed-in owner can see and change.
+if (new URLSearchParams(location.search).get("backend") === "1") {
+  const url = "https://zjtedgqdhfzacrcpfaap.supabase.co";
+  Object.assign(window.FGBF_CONFIG, {
+    backend: { url, key: "sb_publishable_6OwKiHLvd2Ryjw-EnZWl1g_mb1pgDGw" },
+    feedUrl: url + "/functions/v1/feed", lineupUrl: "https://backend.invalid/owner"
+  });
+}
