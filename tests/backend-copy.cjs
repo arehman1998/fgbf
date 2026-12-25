@@ -10,7 +10,7 @@ const build = () => league({ rosters, starters, players, order: [...OWNERS], age
   windows: () => [{ periodId: '1.1', name: '1.1', from: new Date(now + (locked ? -36e5 : 3 * day)), to: new Date(now + 5 * day) }],
   globals: { UrlFetchApp: { fetch: url => { asked = url; return { getResponseCode: () => 200, getContentText: () => JSON.stringify(feed) }; } }, movesPhase_: () => ({ kind: 'running', periodId: 'min1.2' }),
     LOCK_COPY_SINCE: new Date(0) } });
-const same = () => ({ backend: true, movesOpen: true, lineupsLocked: false, period: { id: '1.1' }, waivers: [], transactions: [],
+const same = () => ({ backend: true, builtAt: new Date().toISOString(), movesOpen: true, lineupsLocked: false, period: { id: '1.1' }, waivers: [], transactions: [],
   teams: OWNERS.map((o, i) => ({ id: o.toLowerCase(), waiver: i + 1 })), amPlayers: players.filter(p => p.am).map(p => p.name),
   lineups: OWNERS.map(o => ({ teamId: o.toLowerCase(), starters: rosters[o].slice(0, 4).map(player => ({ player })), bench: rosters[o].slice(4).map(player => ({ player })) })) });
 const swap = (f, o, drop, add) => { for (const p of ['starters', 'bench'].flatMap(k => f.lineups.find(l => l.teamId === o)[k])) if (p.player === drop) p.player = add; };
@@ -102,6 +102,17 @@ const before = JSON.stringify(Object.values(w.book).map(s => s.g)); w.ctx.backen
 assert.equal(JSON.stringify(Object.values(w.book).map(s => s.g)), before, 'a second run changed something');
 console.log('PASS: moves are copied once');
 
+// F-15: an old answer from the backend is not a backup. It is asked past its kept copy, and must say when it was made.
+const done = JSON.parse(w.props.BACKEND_COPY).ok;
+assert.match(asked, /\?fresh=1$/);
+for (const builtAt of [new Date(Date.now() - 20 * 60000).toISOString(), undefined, 'soon']) {
+  feed = { ...feed, builtAt }; w.ctx.backendTick_();
+  const copy = JSON.parse(w.props.BACKEND_COPY); assert.match(copy.problem, /old copy/); assert.equal(copy.ok, done);
+}
+assert.throws(() => w.ctx.backendRollback(), /old copy/); assert.equal(w.ctx.backendMode_(), 'live');
+feed = { ...feed, builtAt: new Date().toISOString() }; w.ctx.backendTick_(); assert.equal(JSON.parse(w.props.BACKEND_COPY).problem, null);
+console.log('PASS: an old copy is not a backup');
+
 // A feed that doesn't add up changes nothing, and is reported once after half an hour.
 const good = feed;
 for (const [breakIt, why] of [[f => f.lineups[0].bench.pop(), /6 players/], [f => { f.amPlayers = []; }, /one AM/], [f => swap(f, 'chin', 'Chin1', 'Huq1'), /two teams|6 players/],
@@ -150,4 +161,9 @@ assert.equal(w.ctx.backendMode_(), ''); assert.equal(w.roster('Huq')[4], 'Free2'
 w = build(); w.ctx.backendClose(); feed = { ...same(), movesOpen: false }; swap(feed, 'huq', 'Huq5', 'Free2');
 assert.throws(() => w.ctx.backendRollback(), /run backendReopen/); assert.equal(w.roster('Huq')[4], 'Huq5');
 w.ctx.backendReopen(); assert.equal(w.ctx.backendMode_(), ''); assert.equal(w.roster('Huq')[4], 'Huq5');
+// F-13: a backend that can't be compared may hold moves nobody can see, so the workbook stays closed.
+for (const [breakIt, why] of [[f => { delete f.transactions; }, /incomplete/], [f => f.lineups[0].bench.pop(), /6 players/], [f => { f.teams[0].waiver = null; }, /waiver order/]]) {
+  w = build(); w.ctx.backendClose(); feed = { ...same(), movesOpen: false }; breakIt(feed);
+  assert.throws(() => w.ctx.backendReopen(), why); assert.equal(w.ctx.backendMode_(), 'closed');
+}
 console.log('PASS: the way back from half a switch');

@@ -82,7 +82,8 @@ function backendReopen() {
   if (feed.backend !== true || feed.movesOpen !== false) throw new Error('Still closed: the backend is open, or does not say. Run private.close_league, then backendRollback.');
   // Moves made there while it was open would be lost.
   var plan = backendPlan_(feed, backendBook_());
-  if (plan.log && plan.log.length) throw new Error('Still closed: the backend has ' + plan.log.length + ' moves this workbook lacks. Run backendRollback.');
+  if (plan.error) throw new Error('Still closed: the backend can\'t be compared, so moves made there could be missed: ' + plan.error);
+  if (plan.log.length) throw new Error('Still closed: the backend has ' + plan.log.length + ' moves this workbook lacks. Run backendRollback.');
   PropertiesService.getScriptProperties().deleteProperty('BACKEND_MODE');
   backendRefreshFeed_();
   Logger.log('The workbook runs the league again.');
@@ -121,7 +122,7 @@ function backendTick_() {
   var props = PropertiesService.getScriptProperties(), was = {};
   try { was = JSON.parse(props.getProperty('BACKEND_COPY') || '{}'); } catch (e) {}
   var now = new Date(), problem = null, changed = false;
-  try { changed = backendCopy_(backendFeed_()); } catch (e) { problem = String(e.message || e); console.error('backend copy: ' + problem); }
+  try { changed = backendCopy_(backendFeed_(true)); } catch (e) { problem = String(e.message || e); console.error('backend copy: ' + problem); }
   // Claims run over there. Without this, free agency would never open here after a switch back.
   try { var p = movesPhase_(now, true); if (p.kind === 'running') props.setProperty('claimsRun:' + p.periodId, iso_(now)); } catch (e) { console.error(e); }
   var fails = problem ? (was.fails || 0) + 1 : 0;
@@ -320,11 +321,14 @@ function backendStarters_(feed, pid) {
   return Object.keys(out).length === teams.length ? out : null;
 }
 
-// fresh: straight from the backend's database, for the steps that must not act on its 30-second copy.
+// fresh: straight from the backend's database, for the steps and the backup, which must not act on its 30-second copy.
 function backendFeed_(fresh) {
   var res = UrlFetchApp.fetch(backendUrl_() + (fresh ? '?fresh=1' : ''), { muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) throw new Error('the backend feed answered ' + res.getResponseCode());
-  return JSON.parse(res.getContentText());
+  var feed = JSON.parse(res.getContentText());
+  // The backend answers with its last good copy while its database is down. Fine for a visitor, but not a backup.
+  if (!(Date.now() - Date.parse(feed.builtAt) < 10 * 60000)) throw new Error('the backend feed is an old copy (built ' + (feed.builtAt || 'at an unknown time') + ')');
+  return feed;
 }
 function backendUrl_() { return PropertiesService.getScriptProperties().getProperty('BACKEND_FEED_URL') || BACKEND_FEED; }
 function backendWorkbook_() { return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID')); }
