@@ -171,6 +171,9 @@ The commissioner (`ar`) can reset any team from the same page.
 decimals and visually separate from records; W–L, with a third number only after a finalized tie; "decided on unrounded
 score" when rounded totals match; all times ET; estimates labelled; no sheet jargon in owner-facing text.
 
+**New backend feed (December 24, not in use):** `js/adapter.js` also accepts the feed served by the private backend,
+which arrives already mapped, with period rows and matches under `side`. `feedUrl` still points at Apps Script.
+
 ## 4. Workbook
 
 ### 4.1 Tabs in use

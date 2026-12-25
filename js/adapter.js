@@ -144,16 +144,18 @@ window.FGBF_ADAPTER = (() => {
       const [feed, st] = await (pending || request(cfg, url, opts.fresh ? 60000 : 25000, opts.signal));
       builtAt = (feed && feed.raw && feed.raw.builtAt) || null;
       // Raw feed (schema 2): the site maps the sheet ranges itself. Older feeds arrive already mapped.
+      // The new backend's feed also arrives mapped, with its period rows and matches under "side".
+      const side = feed && (feed.raw || feed.side);
       // Periods from Season Setup (feed), else static.json. A Breaking Point match belongs to the period whose
       // event id matches AND whose dates include the match's ET date (one event can cover several periods).
-      const sp = seasonPeriods(feed && feed.raw && feed.raw.seasonPeriods);
+      const sp = seasonPeriods(side && side.seasonPeriods);
       periods = sp;
       const periodDates = { ...(st.periods || {}) };
       sp.forEach(p => { periodDates[p.id] = { start: p.start, end: p.end }; });
       d = feed && feed.raw && window.FGBF_TOFEED ? window.FGBF_TOFEED({ ...feed.raw, periods: periodDates }) : feed;
       // Breaking Point matches: from the feed when it carries them, else the copy in static.json.
-      bpFromFeed = !!(feed?.raw?.bp?.length && Array.isArray(feed.raw.bp));
-      const bpRaw = feed && feed.raw && Array.isArray(feed.raw.bp) && feed.raw.bp.length ? feed.raw.bp : (st.bp || []);
+      bpFromFeed = !!(Array.isArray(side?.bp) && side.bp.length);
+      const bpRaw = bpFromFeed ? side.bp : (st.bp || []);
       const evp = st.eventPeriods || {};
       if (d) {
         const withPeriod = m => ({ ...m, periodId: (sp.length ? periodFor(sp, m.ev, m.start) : evp[String(m.ev)]) || null });
