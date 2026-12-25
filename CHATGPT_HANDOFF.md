@@ -326,7 +326,8 @@ for t in tests/*.cjs; do node "$t"; done      # all tests
 ```
 
 - **Before merging:** tests pass, pages load at 360 px without errors, no private fields, every score has a status, times in ET.
-- **Site:** bump `?v=` in `index.html` and `VERSION` in `sw.js`, then merge. Pages updates in a few minutes.
+- **Site:** bump `?v=` in `index.html` and `VERSION` in `sw.js`, then merge. Pages updates in a few minutes. Open tabs reload
+  themselves when you come back to them and a `?v=` changed (never over something not yet sent), so always bump it.
 - **Scripts:** list only the changed files with links. Whoever installs them pastes each one and saves (section 2). For web app code:
   **Deploy → Manage deployments → pencil → New version → Deploy.** Trigger-only code (`Stats`, `AverageFill`, `Audit`,
   `LineupLock`, `SnD`, `Discord`) runs once saved.
