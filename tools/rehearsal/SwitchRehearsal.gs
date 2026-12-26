@@ -9,13 +9,16 @@ var SWR_LINEUPS = {
   shah: '1qpVwCssZhzlGEJhZp4qsz7UMWZht7I7TDqu-4lT800w', tan: '1vRI4gjvg0GrfgwYk5LTapqt-66U5QIoXD-880ZsL1JA'
 };
 var SWR_TEST_FEED = 'https://zjtedgqdhfzacrcpfaap.supabase.co/functions/v1/feed/test';
+// The scripts rehearsed, pinned so a run can be repeated. Change it only to rehearse newer code.
+var SWR_SOURCE = '48e7d364d9d0';
 var SWR_FILES = ['Periods','Code','SnD','Stats','Lineups','LineupLock','AverageFill','Audit','Standings','Grades','Moves','Roster','Estimates','AllPlay','Discord','Push','Trades','Teams','Chat','Backend'];
 
 // Loads the scripts, points them at the copies, runs one step, and puts this project's own SHEET_ID back.
 function swr_(step) {
+  console.log('Scripts from fgbf ' + SWR_SOURCE);
   var g = (0, eval)('this'), live = {};
   SWR_FILES.forEach(function (f) {
-    (0, eval)(UrlFetchApp.fetch('https://raw.githubusercontent.com/arehman1998/fgbf/main/feed/' + f + '.gs').getContentText());
+    (0, eval)(UrlFetchApp.fetch('https://raw.githubusercontent.com/arehman1998/fgbf/' + SWR_SOURCE + '/feed/' + f + '.gs').getContentText());
   });
   Object.keys(g.LINEUP_FILES).forEach(function (t) { live[g.LINEUP_FILES[t]] = 1; });
   g.LINEUP_FILES = SWR_LINEUPS;
@@ -30,8 +33,12 @@ function swr_(step) {
   finally { if (before) props.setProperty('SHEET_ID', before); else props.deleteProperty('SHEET_ID'); clear(); }
 }
 
-function swrRefused_(what, f) {
-  try { f(); } catch (e) { console.log('OK, refused: ' + what + ' → ' + e.message); return; }
+// Passes only when f throws the expected refusal: any other error, or none, fails the step.
+function swrRefused_(what, expected, f) {
+  try { f(); } catch (e) {
+    if (e.message.indexOf(expected) !== 0) throw new Error('WRONG refusal: ' + what + ' → ' + e.message);
+    console.log('OK, refused: ' + what + ' → ' + e.message); return;
+  }
   throw new Error('NOT refused: ' + what);
 }
 
@@ -42,11 +49,13 @@ function swr1Real() { swr_(function (g, props) {
   g.backendStatus();
   g.backendClose();
   console.log('While closed, a save answers: ' + JSON.stringify(g.backendBlocks_('save')));
-  swrRefused_('going live while the backend is closed', function () { g.backendGoLive(); });
+  swrRefused_('going live while the backend is closed',
+    'Still closed: the backend does not say it is open. Run private.open_league first.', function () { g.backendGoLive(); });
   var sh = SpreadsheetApp.openById(SWR_COPY).getSheetByName('Rosters 2.0'), rosters = g.readRosters_(g.backendWorkbook_(), 'Rosters 2.0');
   var spot = rosters.ar[0], cell = sh.getRange(spot.row, spot.col), was = cell.getValue();
   cell.clearContent(); SpreadsheetApp.flush();   // five players: the comparison can't run
-  try { swrRefused_('reopening when the two sides can\'t be compared', function () { g.backendReopen(); }); }
+  try { swrRefused_('reopening when the two sides can\'t be compared',
+    'Still closed: the backend can\'t be compared, so moves made there could be missed: AR does not have 6 players on both sides', function () { g.backendReopen(); }); }
   finally { cell.setValue(was); SpreadsheetApp.flush(); }
   g.backendReopen();
   console.log('Mode now: "' + g.backendMode_() + '"');
