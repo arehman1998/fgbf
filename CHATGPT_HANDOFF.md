@@ -47,7 +47,7 @@ One standalone project, **FGBF public feed** (not under the workbook's Extension
 
 - [Editor](https://script.google.com/home/projects/1ybmyyZ7FkRbBnXk6Ov7_9AKwyCXwuQO_5hjPLXEMTOu1ZFK11z6UWbnD/edit) ·
   [Executions log](https://script.google.com/home/projects/1ybmyyZ7FkRbBnXk6Ov7_9AKwyCXwuQO_5hjPLXEMTOu1ZFK11z6UWbnD/executions)
-- The web app URL is `feedUrl` in [`js/config.js`](js/config.js). Access: Anyone. Version 52 was deployed December 24, 9:25 PM ET (an AM is only replaced by an AM).
+- The web app URL is `feedUrl` in [`js/config.js`](js/config.js). Access: Anyone. Version 53 was deployed December 25, 7:41 PM ET (the backend switch code, off while `BACKEND_MODE` is empty).
 - GitHub `main` is the source of truth. On December 24 all 25 saved script files matched it.
 - Since December 24 the commissioner has Claude merge its own tested pull requests and paste scripts, until he says otherwise.
 - `TurnOnNewAm.gs`, a one-time switch helper, is installed live but is not in this repository *(notes)*.
@@ -370,9 +370,10 @@ State on December 24, 2026:
   from the sheet's public feed.
 - **Sheet copy:** the database side is live; it follows the sheet's rosters, moves, waiver order, looks and locked starters
   every 15 minutes. New AM claim windows (48 hours, 6-hour clearance) are in the database too.
-- **Way back:** written and rehearsed on a throwaway database and a stand-in workbook, both directions and from half a switch; not yet on a copy of
-  the real workbook. Steps and evidence: `ROLLBACK.md` in `fgbf-backend`. Script side: `Backend.gs`, in this repository but
-  **not installed in the live project yet**, with small gates in `Lineups`, `Discord`, `Push`, `LineupLock` and `Code`.
+- **Way back:** written and rehearsed on a throwaway database and a stand-in workbook, both directions and from half a switch, and on December 25 on a copy of
+  the real workbook (`tools/rehearsal/SwitchRehearsal.gs`, staging project only). Steps and evidence: `ROLLBACK.md` in
+  `fgbf-backend`. Script side: `Backend.gs`, **installed in the live project December 25**, with small gates in `Lineups`,
+  `Discord`, `Push`, `LineupLock` and `Code`.
 - **Switch (needs the commissioner's go):** keep this website and point `feedUrl` at the backend; keep the sheet current as the
   fallback. `backendClose` on Sunday, January 10, while rosters are locked; the backend opens on Monday, January 11, once Minor 1
   is Final on both sides (never before 12:00 a.m. ET). If any check fails, or it isn't open by 12:00 p.m. ET, stay on the sheet.
