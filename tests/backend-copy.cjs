@@ -167,3 +167,23 @@ for (const [breakIt, why] of [[f => { delete f.transactions; }, /incomplete/], [
   assert.throws(() => w.ctx.backendReopen(), why); assert.equal(w.ctx.backendMode_(), 'closed');
 }
 console.log('PASS: the way back from half a switch');
+
+// F-17: a player listed twice on the workbook's rosters stops every comparison, so nothing reopens, goes live or is copied.
+const spot = (x, o, i) => x.ctx.readRosters_(x.ctx.backendWorkbook_(), 'Rosters 2.0')[o][i];
+const type = (x, at, name) => { x.book['Rosters 2.0'].g[at.row - 1][at.col - 1] = name; };
+const twice = /is listed twice on the workbook's rosters/;
+for (const other of ['Chin1', 'AR1']) {   // another team's player, or one already on this team
+  w = build(); w.ctx.backendClose(); const at = spot(w, 'ar', 4); type(w, at, other);
+  feed = { ...same(), movesOpen: false };
+  assert.throws(() => w.ctx.backendReopen(), twice); assert.throws(() => w.ctx.backendRollback(), twice); assert.equal(w.ctx.backendMode_(), 'closed');
+  feed = same(); assert.throws(() => w.ctx.backendGoLive(), twice); assert.equal(w.ctx.backendMode_(), 'closed');
+  type(w, at, 'AR5'); w.ctx.backendGoLive(); assert.equal(w.ctx.backendMode_(), 'live');
+  type(w, at, other); const kept = JSON.stringify(Object.values(w.book).map(s => s.g));
+  w.ctx.backendTick_(); assert.match(JSON.parse(w.props.BACKEND_COPY).problem, twice);
+  assert.equal(JSON.stringify(Object.values(w.book).map(s => s.g)), kept, 'a workbook with a doubled player was written to');
+  feed = { ...same(), movesOpen: false }; assert.throws(() => w.ctx.backendRollback(), twice); assert.equal(w.ctx.backendMode_(), 'live');
+}
+// A change made in the workbook alone is still the workbook's to make.
+w = build(); w.ctx.backendClose(); type(w, spot(w, 'ar', 4), 'Free1'); feed = { ...same(), movesOpen: false };
+w.ctx.backendReopen(); assert.equal(w.ctx.backendMode_(), ''); assert.equal(w.roster('AR')[4], 'Free1');
+console.log('PASS: a doubled player on the workbook stops the switch');

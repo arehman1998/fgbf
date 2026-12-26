@@ -215,6 +215,16 @@ function backendPlan_(feed, book) {
     for (var j = 0; j < 6; j++) { if (seen[key_(list[j])]) return bad(list[j] + ' is on two teams'); seen[key_(list[j])] = 1; }
     there[t] = list;
   }
+  // The same for the workbook: a player typed into two spots would otherwise pass as six players on each team.
+  var typed = {};
+  for (var k = 0; k < teams.length; k++) {
+    var spots = book.rosters[teams[k]];
+    for (var m = 0; m < spots.length; m++) {
+      var who = key_(spots[m].name);
+      if (typed[who]) return bad(spots[m].name + ' is listed twice on the workbook\'s rosters');
+      typed[who] = 1;
+    }
+  }
   teams.forEach(function (t) {
     var here = book.rosters[t], now = {}, had = {};
     there[t].forEach(function (n) { now[key_(n)] = 1; }); here.forEach(function (p) { had[key_(p.name)] = 1; });
