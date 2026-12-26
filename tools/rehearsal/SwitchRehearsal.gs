@@ -45,7 +45,7 @@ function swr1Real() { swr_(function (g, props) {
   swrRefused_('going live while the backend is closed', function () { g.backendGoLive(); });
   var sh = SpreadsheetApp.openById(SWR_COPY).getSheetByName('Rosters 2.0'), rosters = g.readRosters_(g.backendWorkbook_(), 'Rosters 2.0');
   var spot = rosters.ar[0], cell = sh.getRange(spot.row, spot.col), was = cell.getValue();
-  cell.setValue(rosters.chin[0].name); SpreadsheetApp.flush();
+  cell.clearContent(); SpreadsheetApp.flush();   // five players: the comparison can't run
   try { swrRefused_('reopening when the two sides can\'t be compared', function () { g.backendReopen(); }); }
   finally { cell.setValue(was); SpreadsheetApp.flush(); }
   g.backendReopen();
