@@ -47,7 +47,7 @@ One standalone project, **FGBF public feed** (not under the workbook's Extension
 
 - [Editor](https://script.google.com/home/projects/1ybmyyZ7FkRbBnXk6Ov7_9AKwyCXwuQO_5hjPLXEMTOu1ZFK11z6UWbnD/edit) ·
   [Executions log](https://script.google.com/home/projects/1ybmyyZ7FkRbBnXk6Ov7_9AKwyCXwuQO_5hjPLXEMTOu1ZFK11z6UWbnD/executions)
-- The web app URL is `feedUrl` in [`js/config.js`](js/config.js). Access: Anyone. Version 53 was deployed December 25, 7:41 PM ET (the backend switch code, off while `BACKEND_MODE` is empty).
+- The web app URL is `feedUrl` in [`js/config.js`](js/config.js). Access: Anyone. Version 54 was deployed December 25, 10:21 PM ET (backend switch: a workbook roster listing a player twice stops it; off while `BACKEND_MODE` is empty).
 - GitHub `main` is the source of truth. On December 24 all 25 saved script files matched it.
 - Since December 24 the commissioner has Claude merge its own tested pull requests and paste scripts, until he says otherwise.
 - `TurnOnNewAm.gs`, a one-time switch helper, is installed live but is not in this repository *(notes)*.

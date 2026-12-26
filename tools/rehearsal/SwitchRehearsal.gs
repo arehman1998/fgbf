@@ -10,7 +10,7 @@ var SWR_LINEUPS = {
 };
 var SWR_TEST_FEED = 'https://zjtedgqdhfzacrcpfaap.supabase.co/functions/v1/feed/test';
 // The scripts rehearsed, pinned so a run can be repeated. Change it only to rehearse newer code.
-var SWR_SOURCE = '48e7d36951f034f76be38f67a5836271c3e61d5e';
+var SWR_SOURCE = 'ea297480e4bba679d4080b756a0210582c324c37';
 var SWR_FILES = ['Periods','Code','SnD','Stats','Lineups','LineupLock','AverageFill','Audit','Standings','Grades','Moves','Roster','Estimates','AllPlay','Discord','Push','Trades','Teams','Chat','Backend'];
 
 // Loads the scripts, points them at the copies, runs one step, and puts this project's own SHEET_ID back.
@@ -42,11 +42,18 @@ function swrRefused_(what, expected, f) {
   throw new Error('NOT refused: ' + what);
 }
 
+// Passes only when the copy and the backend's feed hold the same rosters, moves and waivers.
+function swrEqual_(g, when) {
+  var plan = g.backendStatus();
+  if (plan.error || !g.backendSame_(plan)) throw new Error('NOT equal ' + when + ': ' + (plan.error || JSON.stringify(plan)));
+  console.log('OK, equal ' + when);
+}
+
 // 1. The real workbook's copy against the real league on the backend, which stays closed: compare, close, refuse to go live,
 // refuse to reopen while the comparison can't run, then reopen.
 function swr1Real() { swr_(function (g, props) {
   props.deleteProperty('BACKEND_MODE'); props.deleteProperty('BACKEND_FEED_URL');
-  g.backendStatus();
+  swrEqual_(g, 'at the start');
   g.backendClose();
   console.log('While closed, a save answers: ' + JSON.stringify(g.backendBlocks_('save')));
   swrRefused_('going live while the backend is closed',
@@ -57,25 +64,30 @@ function swr1Real() { swr_(function (g, props) {
   try { swrRefused_('reopening when the two sides can\'t be compared',
     'Still closed: the backend can\'t be compared, so moves made there could be missed: AR does not have 6 players on both sides', function () { g.backendReopen(); }); }
   finally { cell.setValue(was); SpreadsheetApp.flush(); }
+  cell.setValue(rosters.chin[0].name); SpreadsheetApp.flush();
+  try { swrRefused_('reopening with a player on two teams',
+    'Still closed: the backend can\'t be compared, so moves made there could be missed: ' + rosters.chin[0].name + ' is listed twice on the workbook\'s rosters', function () { g.backendReopen(); }); }
+  finally { cell.setValue(was); SpreadsheetApp.flush(); }
   g.backendReopen();
   console.log('Mode now: "' + g.backendMode_() + '"');
-  g.backendStatus();
+  swrEqual_(g, 'at the end');
 }); }
 
 // 2. Close the copy and go live, following the Test league.
 function swr2Live() { swr_(function (g, props) {
   props.setProperty('BACKEND_FEED_URL', SWR_TEST_FEED);
-  g.backendStatus();
+  swrEqual_(g, 'at the start');
   if (!g.backendMode_()) g.backendClose();
   g.backendGoLive();
   console.log('Mode now: "' + g.backendMode_() + '"');
+  swrEqual_(g, 'at the end');
 }); }
 
 // 3. Copy the backend's moves into the workbook copy, as the 5-minute trigger would.
 function swr3Copy() { swr_(function (g, props) {
   g.backendTick_();
   console.log('BACKEND_COPY ' + props.getProperty('BACKEND_COPY'));
-  g.backendStatus();
+  swrEqual_(g, 'after the copy');
   var sh = SpreadsheetApp.openById(SWR_COPY).getSheetByName('Transactions'), n = sh.getLastRow();
   console.log('Last moves: ' + JSON.stringify(sh.getRange(Math.max(2, n - 2), 1, Math.min(3, n - 1), 6).getDisplayValues()));
   console.log('AR lineup copy B7:D12: ' + JSON.stringify(SpreadsheetApp.openById(SWR_LINEUPS.ar).getSheetByName('Lineup').getRange('B7:D12').getDisplayValues()));
@@ -85,6 +97,6 @@ function swr3Copy() { swr_(function (g, props) {
 function swr4Back() { swr_(function (g, props) {
   g.backendRollback();
   console.log('Mode now: "' + g.backendMode_() + '", a save answers: ' + JSON.stringify(g.backendBlocks_('save')));
-  g.backendStatus();
+  swrEqual_(g, 'after the way back');
   props.deleteProperty('BACKEND_FEED_URL'); props.deleteProperty('BACKEND_COPY');
 }); }
