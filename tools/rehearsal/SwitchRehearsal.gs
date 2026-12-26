@@ -10,7 +10,7 @@ var SWR_LINEUPS = {
 };
 var SWR_TEST_FEED = 'https://zjtedgqdhfzacrcpfaap.supabase.co/functions/v1/feed/test';
 // The scripts rehearsed, pinned so a run can be repeated. Change it only to rehearse newer code.
-var SWR_SOURCE = '48e7d364d9d0';
+var SWR_SOURCE = '48e7d36951f034f76be38f67a5836271c3e61d5e';
 var SWR_FILES = ['Periods','Code','SnD','Stats','Lineups','LineupLock','AverageFill','Audit','Standings','Grades','Moves','Roster','Estimates','AllPlay','Discord','Push','Trades','Teams','Chat','Backend'];
 
 // Loads the scripts, points them at the copies, runs one step, and puts this project's own SHEET_ID back.
