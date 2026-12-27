@@ -73,6 +73,18 @@ function swr1Real() { swr_(function (g, props) {
   swrEqual_(g, 'at the end');
 }); }
 
+// 1b. Before step 2, after moves were tried in the Test league: copies them into the workbook copy, as the 5-minute trigger would,
+// so step 2 starts equal. Leaves the mode empty.
+function swr1Level() { swr_(function (g, props) {
+  props.setProperty('BACKEND_FEED_URL', SWR_TEST_FEED); props.setProperty('BACKEND_MODE', 'live');
+  try {
+    g.backendTick_();
+    swrEqual_(g, 'after the Test league\'s earlier moves were copied');
+    var sh = SpreadsheetApp.openById(SWR_COPY).getSheetByName('Transactions'), n = sh.getLastRow();
+    console.log('Last moves: ' + JSON.stringify(sh.getRange(Math.max(2, n - 7), 1, Math.min(8, n - 1), 6).getDisplayValues()));
+  } finally { props.deleteProperty('BACKEND_MODE'); }
+}); }
+
 // 2. Close the copy and go live, following the Test league.
 function swr2Live() { swr_(function (g, props) {
   props.setProperty('BACKEND_FEED_URL', SWR_TEST_FEED);
