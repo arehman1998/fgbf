@@ -370,7 +370,7 @@ State on December 24, 2026:
   from the sheet's public feed.
 - **Sheet copy:** the database side is live; it follows the sheet's rosters, moves, waiver order, looks and locked starters
   every 15 minutes. New AM claim windows (48 hours, 6-hour clearance) are in the database too.
-- **Way back:** written and rehearsed on a throwaway database and a stand-in workbook, both directions and from half a switch, and on December 25 on a copy of
+- **Way back:** written and rehearsed on a throwaway database and a stand-in workbook, both directions and from half a switch, and on December 25 and 26 on a copy of
   the real workbook (`tools/rehearsal/SwitchRehearsal.gs`, staging project only). Steps and evidence: `ROLLBACK.md` in
   `fgbf-backend`. Script side: `Backend.gs`, **installed in the live project December 25**, with small gates in `Lineups`,
   `Discord`, `Push`, `LineupLock` and `Code`.
