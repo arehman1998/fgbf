@@ -132,6 +132,21 @@ body:has(.d-grid) #picker .route-menu{margin:0 0 10px}
 #view .d-pl>strong .owner-points,#view .d-pl>strong [data-point-band]{color:var(--ink)}
 .d-foot{display:flex;justify-content:space-between;gap:10px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line);color:var(--mute);font-size:13px}
 
+/* All scores: every pro player by team, under the matchups */
+#view .d-scores h2.d-more{margin-top:28px;font-size:30px}
+.d-clubs{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:14px}
+#view .d-club{margin:0;padding:10px 12px 4px}
+.d-clubhead{display:flex;align-items:center;gap:8px;padding-bottom:8px}
+#view .d-clubhead h3{margin:0;flex:1;min-width:0;font:700 italic 19px/1.1 "Barlow Condensed",Inter,sans-serif;text-transform:uppercase}
+.d-clubhead>span:last-child{font-weight:700;font-size:13px;color:var(--mute);white-space:nowrap}
+.d-club .d-pl{width:100%;gap:8px;min-height:50px;border-top:1px solid var(--line)}
+.d-club .d-pl .portrait{width:32px;height:32px}
+.d-club .d-who>b{font-size:17px}
+.d-club .d-pl>strong{font-size:20px}
+.d-club .d-bench .d-who>b{font-style:italic}
+.d-own{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--mute);min-width:0}
+.d-own>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
 /* Standings */
 .fx-stand th{font-size:12px;height:36px}
 html body .fx-stand td,html body .fx-stand td.num{height:60px;font-size:16px}
