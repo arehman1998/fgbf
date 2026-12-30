@@ -388,7 +388,7 @@
         <div class="d-foot"><span>${est ? `Win estimate ${pct0(est.win)}–${pct0(1 - est.win)}%` : result}</span><a href="#${esc(matchupRoute(g, a.id))}">Full matchup and bench ›</a></div></section>`;
     }).join("");
     if (!tiles) return "";
-    return `<div class="d-only d-scores"><h2>Game day · ${esc(periodName(g.id))}</h2><p class="d-sub">${up ? "All matchups on one screen · season averages until play starts" : "All matchups on one screen · starters only"}${preview ? " · current roster preview, future starters are not locked" : ""}</p><div class="d-grid">${tiles}</div></div>`;
+    return `<div class="d-only d-scores"><h2>Game day · ${esc(periodName(g.id))}</h2><p class="d-sub">${up ? "All matchups on one screen · season averages until play starts" : "All matchups on one screen · starters only"}${preview ? " · current roster preview, future starters are not locked" : ""}</p><div class="d-grid">${tiles}</div>${proGrid(g)}</div>`;
   }
 
   function scoresView(key) {
@@ -3067,7 +3067,7 @@
     } catch {
       slot.failed = true;
     }
-    if (location.hash === "#event/" + encodeURIComponent(g.id) || location.hash.startsWith("#event-player/" + encodeURIComponent(g.id) + "/") || location.hash.startsWith("#match/" + encodeURIComponent(g.id) + "/") ||
+    if (location.hash === "#scores/" + encodeURIComponent(g.id) || location.hash === "#event/" + encodeURIComponent(g.id) || location.hash.startsWith("#event-player/" + encodeURIComponent(g.id) + "/") || location.hash.startsWith("#match/" + encodeURIComponent(g.id) + "/") ||
       (location.hash === "#stats" && (D.weeks || []).some(w => String(w.week) === String(statWeek) && w.periodId === g.id))) route();
     if (matchupPlayerContext?.period === g.id) refreshMatchupPlayer();
     if (generalPlayerContext?.period === g.id && dlg.open) {
@@ -3092,6 +3092,76 @@
       const lines = line(a,r.points,g.final && r.result === "W") + line(b,other?.points ?? r.against,g.final && other?.result === "W");
       return `<a class="event-game" href="#${esc(link)}">${lines}</a>`;
     }).join("");
+  }
+
+  // Every player with a score, a series or a roster spot in this period, highest score first.
+  function eventPlayers(g, active, upcoming) {
+    const names = new Map();
+    for (const p of Object.values(eventStats(g))) names.set(canonName(p.player).toLowerCase(), {name:canonName(p.player), score:p.score});
+    const rosters = active ? D.lineups.filter(l => l.periodId === g.id) : Object.values(g.final && archivedMatchup(g)?.teams || {});
+    for (const l of rosters) for (const p of [...l.starters, ...(l.bench || [])]) {
+      const name = canonName(p.player);
+      const entry = names.get(name.toLowerCase()) || {name, score:null};
+      entry.score ??= active ? pscoreNum(p) : p.score;
+      names.set(name.toLowerCase(), entry);
+    }
+    for (const p of D.stats || []) {
+      const series = upcoming ? [] : eventSeries(p,g);
+      if (!series.length) continue;
+      const entry = names.get(p.player.toLowerCase()) || {name:p.player, score:null};
+      entry.series = series;
+      names.set(p.player.toLowerCase(), entry);
+    }
+    return [...names.values()].sort((a,b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || a.name.localeCompare(b.name));
+  }
+
+  // PC "All scores", under the matchups: every pro player grouped by pro team, like the scoring tab. Teams go by their
+  // series record in this event, then CDL standings. Scores are the sheet's finished values.
+  function proGrid(g) {
+    const phase = matchupPhase(g), up = phase === "up", active = g.id === D.period.id, now = active && !g.final;
+    if (g.final && !active) loadEventArchive(g);
+    const cdl = window.FGBF_CDL;
+    cdl.refresh(D.season, () => { if ($(".d-clubs")) route(); });
+    const rostered = new Map();
+    for (const t of D.teams) {
+      const l = matchupLineup(g, t.id); if (!l) continue;
+      for (const p of l.starters) rostered.set(canonName(p.player).toLowerCase(), {p, t, bench:false});
+      for (const p of l.bench || []) rostered.set(canonName(p.player).toLowerCase(), {p, t, bench:true});
+    }
+    const names = new Map(eventPlayers(g, active, up).map(p => [p.name.toLowerCase(), p]));
+    // Before play starts every listed player appears, with the season average.
+    if (up) for (const p of D.stats || []) { const k = p.player.toLowerCase(); if (!names.has(k)) names.set(k, {name:p.player, score:null}); }
+    const clubs = new Map();
+    for (const [key, entry] of names) {
+      const own = rostered.get(key);
+      const {base, st, score} = matchupPlayerInfo(g, own?.p || {player:entry.name});
+      if (!base.proTeam) continue;
+      const num = up ? st?.avg : own && now ? pscoreNum(base) : score ?? entry.score;
+      const html = up ? (Number.isFinite(num) ? pointValue(num) : "—") : own && now ? pscoreHtml(base) : pointValue(num);
+      const club = cdl.teamKey(base.proTeam);
+      if (!clubs.has(club)) clubs.set(club, {name:base.proTeam, logo:playerTeamInfo(base)?.logo, players:[]});
+      clubs.get(club).players.push({base, own, num, html});
+    }
+    if (!clubs.size) return "";
+    const record = new Map();
+    if (!up) for (const m of cdl.resultsFor(D, g.id)) for (const [side, name] of [[1,m.t1],[2,m.t2]]) {
+      const k = cdl.teamKey(name), r = record.get(k) || {w:0, l:0};
+      m.w === side ? r.w++ : r.l++;
+      record.set(k, r);
+    }
+    const standings = cdl.standings(D.season);
+    const order = [...clubs].sort(([a,x],[b,y]) => {
+      const p = record.get(a) || {w:0,l:0}, q = record.get(b) || {w:0,l:0};
+      return q.w - p.w || p.l - q.l || cdl.compareTeams(x.name, y.name, standings);
+    });
+    const cards = order.map(([k, c]) => {
+      const r = record.get(k), pts = standings.get(k)?.points;
+      const note = r ? `${r.w}–${r.l}` : up && pts != null ? `${pts} CDL pts` : "";
+      const rows = c.players.sort((a,b) => (b.num ?? -Infinity) - (a.num ?? -Infinity)).map(({base, own, html}) =>
+        `<button type="button" class="d-pl${own?.bench ? " d-bench" : ""}" data-player="${esc(base.player)}"${own ? ` data-match-period="${esc(g.id)}" data-match-owner="${esc(own.t.id)}"` : ""}>${portrait(base)}<span class="d-who"><b class="nm ${roleCls(base.role)}">${esc(base.player)}</b><span class="d-own">${base.role ? `<span class="tag ${roleCls(base.role)}">${esc(base.role)}</span>` : ""}<span>${own ? tname(own.t) + (own.bench ? " · bench" : "") : "Free agent"}</span></span></span><strong>${html}</strong></button>`).join("");
+      return `<section class="d-club"><div class="d-clubhead">${proBadge(c.name, c.logo)}<h3>${esc(c.name)}</h3><span>${note}</span></div>${rows}</section>`;
+    }).join("");
+    return `<h2 class="d-more">All players</h2><p class="d-sub">${up ? "Season averages until play starts · teams in CDL standings order" : "Event points · teams by series record this event, then CDL standings"}${g.final && !active && !eventArchives.get(g.id)?.data ? (eventArchives.get(g.id)?.failed ? " · archived stats are unavailable" : " · loading archived stats…") : ""}</p><div class="d-clubs">${cards}</div>`;
   }
 
   let eventQuery = "", eventSort = "score";
@@ -3124,23 +3194,7 @@
     if (g.final && !active) loadEventArchive(g);
     const stat = eventStats(g);
     const upcoming = phase === "up";
-    const names = new Map();
-    for (const p of Object.values(stat)) names.set(canonName(p.player).toLowerCase(), {name:canonName(p.player), score:p.score});
-    const rosters = active ? D.lineups.filter(l => l.periodId === g.id) : Object.values(g.final && archivedMatchup(g)?.teams || {});
-    for (const l of rosters) for (const p of [...l.starters, ...(l.bench || [])]) {
-      const name = canonName(p.player);
-      const entry = names.get(name.toLowerCase()) || {name, score:null};
-      entry.score ??= active ? pscoreNum(p) : p.score;
-      names.set(name.toLowerCase(), entry);
-    }
-    for (const p of D.stats || []) {
-      const series = upcoming ? [] : eventSeries(p,g);
-      if (!series.length) continue;
-      const entry = names.get(p.player.toLowerCase()) || {name:p.player, score:null};
-      entry.series = series;
-      names.set(p.player.toLowerCase(), entry);
-    }
-    const list = [...names.values()].sort((a,b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || a.name.localeCompare(b.name));
+    const list = eventPlayers(g, active, upcoming);
     const query = eventQuery.toLowerCase().trim();
     const cdl = window.FGBF_CDL;
     const results = cdl.resultsFor(D, g.id);

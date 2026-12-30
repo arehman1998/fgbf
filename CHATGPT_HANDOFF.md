@@ -148,7 +148,8 @@ picked. The Christmas theme is off (`config.js` `christmas.on`).
 
 **PC and browser** (Abdul picked layout "A", 2026-12-24). At 1100px and wider, [`css/desktop.css`](css/desktop.css) swaps
 the bottom tabs for a left menu (`#dnav` in `index.html`), shows all four matchups above the head-to-head
-(`matchupStrip`), shows All scores as a two-by-two grid of all matchups (`scoreGrid`), adds each player's match days to the matchup cards, and keeps a right rail (`sideView`). Below 1100px
+(`matchupStrip`), shows All scores as a two-by-two grid of all matchups (`scoreGrid`) with every pro player grouped by pro team below
+it (`proGrid`: teams by series record in that event, then CDL standings), adds each player's match days to the matchup cards, and keeps a right rail (`sideView`). Below 1100px
 nothing changes; desktop-only elements carry the class `d-only`.
 On Lineup, Moves and Trades the rail is hidden and the page splits into two columns (`.dcols`/`.dc` wrappers in `js/app.js`, `display:contents`
 on phones). On Chat the conversations are a list down the left, beside the messages.
