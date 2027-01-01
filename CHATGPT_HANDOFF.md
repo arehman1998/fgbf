@@ -323,7 +323,7 @@ The Season Playbook of December 9, 2026 is background only. Where it differs, th
 
 ```bash
 python3 -m http.server 8000                  # local preview of the live feed
-for t in tests/*.cjs; do node "$t"; done      # all tests
+for t in tests/*.cjs; do node "$t"; done      # all tests (GitHub also runs these on every pull request: .github/workflows/tests.yml)
 ```
 
 - **Before merging:** tests pass, pages load at 360 px without errors, no private fields, every score has a status, times in ET.

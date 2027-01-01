@@ -1,0 +1,26 @@
+# Runs the site and script tests on every pull request and on main. It changes nothing on the live site.
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run every test file
+        run: |
+          fail=0
+          for t in tests/*.cjs; do
+            echo "::group::$t"
+            node "$t" || { fail=1; echo "::error file=$t::$t failed"; }
+            echo "::endgroup::"
+          done
+          exit $fail
