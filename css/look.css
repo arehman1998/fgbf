@@ -701,6 +701,46 @@ html.look-new body #view .tr-new .anbox.ask button>span:first-of-type{text-align
 }
 html.look-new body #view .tr-new .fx-sect>span{font-size:12px}
 
+/* ---- Team logo and name (#look) ---- */
+html.look-new body[data-view=look]:not(#_) header.top #lock{display:none}
+html.look-new body #view .lk-new{max-width:440px;margin:0 auto;padding:0;background:none;border:0;clip-path:none;box-shadow:none}
+html.look-new body #view .lk-new .ownerbar.who{margin-bottom:var(--sp-3)}
+html.look-new body #view .lk-card{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3);margin:0;padding:var(--sp-3);background:var(--panel);--c:var(--cut-m);clip-path:var(--cut)}
+/* Picture and name side by side, the caption under the name. */
+html.look-new body #view .lk-hero{position:relative}
+html.look-new body #view .lk-hero .look-preview{min-height:72px;margin:0;gap:var(--sp-3);align-items:center;font:700 var(--t-2xl)/1 var(--f-display);font-style:italic;color:var(--ink)}
+html.look-new body #view .lk-hero .look-preview .crest{flex:none;width:72px;height:72px;border-radius:50%;clip-path:none;box-shadow:none}
+html.look-new body #view .lk-hero .look-preview strong{min-width:0;padding-bottom:var(--sp-5);overflow-wrap:anywhere}
+html.look-new body #view .lk-hero p{position:absolute;left:84px;right:0;top:46px;margin:0;font-size:12px;color:var(--mute)}
+html.look-new body #view .lk-field{display:grid;gap:var(--sp-1);margin:0;font:700 12px/1.2 var(--f-body)}
+html.look-new body #view .lk-field input{width:100%;min-width:0;min-height:44px;margin:0;padding:0 var(--sp-3);border:1px solid var(--line);border-radius:var(--r);background:var(--panel2);color:var(--ink);font:500 var(--t-lg)/1.2 var(--f-body)}
+html.look-new body #view .lk-note{margin:0;padding:0;border:0;font-size:12px;line-height:1.5;color:var(--ink3)}
+html.look-new body #view .lk-new .lk-cap{display:block;margin:0;font:700 12px/1.2 var(--f-body);font-style:normal;text-transform:none;color:var(--ink)}
+html.look-new body #view .lk-new h3.lk-cap{margin:var(--sp-5) 0 var(--sp-2)}
+html.look-new body #view .lk-new .look-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-2);margin:0}
+html.look-new body #view .lk-new .look-grid button{min-width:0;margin:0;padding:0;border:2px solid var(--line);border-radius:var(--r);clip-path:none}
+html.look-new body #view .lk-new .look-grid button[aria-pressed=true]{border-color:var(--hot);box-shadow:0 0 0 2px var(--hot)}
+html.look-new body #view .lk-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+html.look-new body #view .lk-acts>*{flex:1 1 190px;display:flex;align-items:center;justify-content:center;min-height:44px;margin:0;padding:0 var(--sp-3);border-radius:var(--r);clip-path:none;font:700 var(--t-md)/1.2 var(--f-body);text-align:center;text-decoration:none;color:var(--ink);cursor:pointer}
+/* The file box is hidden behind a normal button; it still takes keyboard focus and clicks. */
+html.look-new body #view .lk-upload{position:relative;background:var(--panel2)}
+html.look-new body #view .lk-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:0;cursor:pointer}
+html.look-new body #view .lk-upload:focus-within{outline:2px solid var(--focus);outline-offset:-2px}
+html.look-new body #view .lk-upload:has(input:disabled){color:var(--ink3);cursor:not-allowed}
+html.look-new body #view .lk-default{border:1px solid var(--line);background:none}
+html.look-new body #view .lk-new #look-form button[type=submit]{width:100%;min-height:48px;margin:0;border:0;border-radius:0;--c:var(--cut-s);clip-path:var(--cut);font:700 var(--t-lg)/1 var(--f-body)}
+html.look-new body #view .lk-new #look-form button[type=submit]:not(:disabled){background:var(--hot);color:var(--on-hot)}
+html.look-new body #view .lk-new .lumsg{margin:0;font-size:var(--t-md);border-radius:var(--r)}
+html.look-new body #view .lk-new .look-reset{margin:0;padding:var(--sp-3);background:var(--panel)}
+html.look-new body #view .lk-new .look-reset button{min-height:44px;border-radius:var(--r);clip-path:none}
+/* PC: the card on the left, the league rail on the right (as on Lineup). */
+@media (min-width:1100px){
+  html.look-new body[data-view=look] #view{display:block}
+  html.look-new body[data-view=look] main.wrap{grid-template-columns:minmax(0,1fr) 270px}
+  html.look-new body[data-view=look] main.wrap>#side{display:block;grid-column:2;grid-row:3}
+  html.look-new body #view .lk-new{margin:0}
+}
+
 /* ---- Step 8: Sign-in ---- */
 /* The signed-out screen sits inside the normal header and tabs (css/signin.css steps aside in this look). */
 html.look-new body[data-view=signin] #view .owner-account:not(.acct){max-width:440px;margin:var(--sp-3) auto 0;padding:var(--sp-3);

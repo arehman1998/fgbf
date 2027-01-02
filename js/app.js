@@ -4067,6 +4067,22 @@
     const name = LK.name ?? saved.name ?? "", logo = LK.logo ?? saved.logo ?? "";
     const shown = { ...t, name: name.trim() || t.base.name, logo: lookSrc(logo) || t.base.logo };
     const others = owner.team === "ar" ? D.teams.filter(x => x.id !== "ar" && LOOKS.looks[x.id]) : [];
+    // New look (preview): same fields, data attributes and requests as below; only the layout differs.
+    if (NEWLOOK) return `<section class="owner-account look lk-new"><h2 class="sr">Team logo &amp; name</h2>${ownerBar("look")}
+      <form id="look-form" class="lk-card" autocomplete="off">
+        <div class="lk-hero"><div class="look-preview">${crest(shown)}<strong>${tname(shown)}</strong></div><p>How the league sees your team</p></div>
+        <label class="lk-field">Team name<input data-look-name maxlength="20" value="${esc(name)}" placeholder="${esc(t.base.name || t.base.ownerName || t.ownerName || t.owner)}"${off}></label>
+        <p class="lk-note">Leave it blank to use the default. Everyone in the league sees the name and picture. Scripts, the workbook and Discord keep using owner names.</p>
+        <span class="lk-cap" aria-hidden="true">Picture</span>
+        <div class="look-grid" role="group" aria-label="Picture">${GALLERY.map(g =>
+          `<button type="button" data-look-logo="g:${g}" aria-pressed="${logo === "g:" + g}" aria-label="${g} logo"${off}><img src="logos/gallery/${g}.svg" alt=""></button>`).join("")}</div>
+        <div class="lk-acts"><label class="lk-upload">Upload your own picture<input type="file" accept="image/*" data-look-file${off}></label>
+          <button type="button" class="lk-default" data-look-logo=""${off}>Use the default picture</button></div>
+        <button type="submit"${off}>${LK.busy ? "Saving…" : "Save"}</button>
+        ${LK.msg ? `<p class="lumsg ${LK.err ? "err" : "ok"}" role="status">${esc(LK.msg)}</p>` : ""}
+      </form>
+      ${others.length ? `<h3 class="lk-cap">Commissioner: reset a team</h3><ul class="look-reset">${others.map(x => `<li>${crest(x)}<span>${tname(x)}</span><button type="button" data-look-reset="${esc(x.id)}"${off}>Reset</button></li>`).join("")}</ul>` : ""}
+    </section>`;
     return `<section class="owner-account look">${head}${ownerBar("look")}
       <div class="look-preview">${crest(shown)}<strong>${tname(shown)}</strong></div>
       <form id="look-form" class="luform" autocomplete="off">
