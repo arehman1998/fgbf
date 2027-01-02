@@ -303,7 +303,8 @@ async function actions(browser, site, look) {
     s = await open(browser, site, { look, hash: '#alerts', permission: 'default' });
     await s.page.waitForFunction(() => /offers/.test(document.querySelector('#view').textContent) && document.querySelector('#push-settings button'));
     alerts[look] = await s.page.evaluate(look => [...document.querySelectorAll(look ? '.al-rows a' : '.alist a')].map(a =>
-      [a.getAttribute('href'), a.querySelector(look ? '.al-text' : 'span:not(.rdot):not(.go)').innerHTML]), look);
+      // The words, not the markup: a face picture that has loaded gains a class, and that can happen in one look first.
+      [a.getAttribute('href'), a.querySelector(look ? '.al-text' : 'span:not(.rdot):not(.go)').textContent]), look);
     assert.ok(alerts[look].length >= 3);
     const button = await s.page.locator('#push-settings button').textContent();
     assert.equal(button, look ? 'Set up phone alerts' : 'Set up notifications');
