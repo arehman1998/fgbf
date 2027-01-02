@@ -188,7 +188,9 @@ At the switch every owner turns alerts on again.
 **New look (preview, approved January 1, 2027).** Adding `?look=new` shows the redesign in progress on that browser and
 `?look=old` turns it off; nobody else sees a change. It is built one screen per pull request in `css/look.css`, every rule
 under `html.look-new`, with no change to requests, scoring, waivers, sign-in or permissions (`tests/new-look.cjs`
-compares what the page sends in both looks). `tools/look/shots.cjs <folder>` makes before and after screenshots. Making
+compares what the page sends in both looks). Built so far: colours and badges; the shell (five phone tabs with
+Stats, which holds Player stats, Event and Compare; Sign out only in the account menu that opens from the header picture).
+When `css/look.css` changes, move the number in its `?look=` address in `js/config.js` forward. `tools/look/shots.cjs <folder>` makes before and after screenshots. Making
 it the default needs the commissioner's yes. Roll back: revert the pull request and move `?v=` on `js/config.js` and
 `VERSION` in `sw.js` forward.
 

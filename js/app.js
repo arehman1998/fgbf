@@ -2640,7 +2640,7 @@
       const loaded = s === LU ? LU.data : s?.view;
       return `<div class="ownerbar"><strong>${tname(team(owner.team) || {name:owner.team})}</strong>
         ${s ? `<button type="button" data-refresh-owner="${tab}"${s.busy ? " disabled" : ""}>${s.reading ? "Loading…" : loaded ? "Refresh" : "Load"}</button>` : ""}
-        <button type="button" data-owner-out${ownerWriting() || revoking ? " disabled" : ""}>${revoking ? "Signing out…" : "Sign out / switch owner"}</button></div>`;
+        ${NEWLOOK && tab !== "signin" ? "" : `<button type="button" data-owner-out${ownerWriting() || revoking ? " disabled" : ""}>${revoking ? "Signing out…" : "Sign out / switch owner"}</button>`}</div>`;
     }
     if (C.backend) return `<div class="luform"><p class="fine">Preview of the new backend. Sign in with the Google account you used to claim your team.</p>
       <button type="button" data-google-signin>Sign in with Google</button>${loginError ? `<p class="lumsg err" role="alert">${esc(loginError)}</p>` : ""}</div>`;
@@ -2787,6 +2787,15 @@
   }
   function accountView() {
     $("#picker").innerHTML = "";
+    if (NEWLOOK && owner?.ready) {
+      // The account menu. ".ownerbar strong" stays: css/signin.css uses it to tell this page from the sign-in screen.
+      const mine = team(owner.team) || { owner: owner.team }, go = '<span aria-hidden="true">›</span>';
+      return `<section class="owner-account acct"><h2 class="vh">Your account</h2>
+        <div class="ownerbar acct-head">${crest(mine)}<span><strong>${tname(mine)}</strong><small>Signed in on this device</small></span></div>
+        <nav class="acct-menu" aria-label="Account"><a href="#matchup">My matchup${go}</a><a href="#lineup">Set lineup${go}</a><a href="#look">Team logo &amp; name${go}</a><a href="#alerts">Phone alerts${go}</a>
+        <button type="button" data-owner-out${ownerWriting() || revoking ? " disabled" : ""}>${revoking ? "Signing out…" : "Sign out / switch owner"}</button></nav>
+        <p class="fine">If you share this device, turn off phone alerts before switching owners.</p></section>`;
+    }
     return `<section class="owner-account"><h2>${owner?.ready ? "Your account" : "Sign in to FGBF"}</h2>${ownerBar("signin")}${owner?.ready ? '<p><a href="#matchup">My matchup</a> · <a href="#lineup">Set lineup</a> · <a href="#look">Team logo &amp; name</a> · <a href="#alerts">Notifications</a></p><p class="fine">If sharing this device, turn off notifications in Alerts before switching owners.</p>' : ""}</section>`;
   }
   function hasDraft(s) {
@@ -3557,6 +3566,21 @@
     league: [["league", "Standings"], ["power", "Power rankings"], ["rosters", "All rosters"]],
     history: [["history", "History"], ["recap", "Recap"], ["hof", "Hall of Fame"]] };
   const TITLES = { manage: "Team", team: "Matchup", players: "Players", league: "League" };
+  // New look preview (?look=new, css/look.css): a fifth tab, Stats, holds Player stats, Event and Compare, which sit under
+  // Players today. Same pages and addresses; only where the links live changes.
+  const NEWLOOK = document.documentElement.classList.contains("look-new");
+  if (NEWLOOK) {
+    Object.assign(GROUPS, { stats: "stats", player: "stats", event: "stats", compare: "stats" });
+    Object.assign(TITLES, { stats: "Stats" }); Object.assign(FIRST, { stats: "stats" });
+    SUBS.players = [["players", "Free agents"], ["schedule", "Schedule"], ["trades", "Trade"]];
+    const icon = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+    const ICONS = { team: "M4 6l6 12M20 6l-6 12M8 6h8", manage: "M12 3l8 3v6c0 4.500-3.200 7.600-8 9-4.800-1.400-8-4.500-8-9V6z", players: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20a7.500 7.500 0 0 1 15 0",
+      stats: "M5 20V11M12 20V4M19 20v-6", league: "M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8" };
+    $('.bnav [data-grp="league"]')?.insertAdjacentHTML("beforebegin", '<a href="#stats" data-grp="stats">Stats</a>');
+    document.querySelectorAll(".bnav a").forEach(a => a.insertAdjacentHTML("afterbegin", icon(ICONS[a.dataset.grp])));
+    const statsLink = $('#dnav [data-r="stats"]'), leagueHead = [...document.querySelectorAll("#dnav .d-links p")].find(x => x.textContent === "League");
+    if (statsLink && leagueHead) { leagueHead.insertAdjacentHTML("beforebegin", '<p>Stats</p><a href="#event" data-r="event">Event</a>'); leagueHead.previousElementSibling.before(statsLink); }
+  }
   let wantSearch = false;
   document.addEventListener("click", e => { const a = e.target.closest("[data-psearch]"); if (!a) return;
     wantSearch = true; if (location.hash === "#stats") route(); });
@@ -3579,7 +3603,7 @@
     // The hash #league also names the brand link, so the browser focuses it; let go of it.
     if (document.activeElement?.id === "league" && location.hash === "#league") document.activeElement.blur();
     let h = "";
-    if (grp === "players") {
+    if (grp === "players" && !NEWLOOK) {   // the new look shows Players as plain screen tabs, below
       // "Search" and "Leaders" are the same list; Search also puts the cursor in the box.
       h = `<nav class="fx-tools" aria-label="Player tools">${SUBS.players.map(([id, label]) =>
         `<a href="#${id}"${label === "Search" ? " data-psearch" : ""}${label !== "Search" && id === cur ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
@@ -3769,7 +3793,11 @@
     document.body.dataset.view = tab;
     if (tab !== "team" && tab !== "signin") LU.swap = false;   // leaving the matchup ends swap mode
     navRender(tab);
-    const accountLink = $("#owner-account-link"); if (accountLink) accountLink.textContent = owner?.ready ? "Account" : "Sign in";
+    const accountLink = $("#owner-account-link"); if (accountLink) {
+      const mine = NEWLOOK && owner?.ready && team(owner.team);
+      if (mine) { accountLink.innerHTML = crest(mine) + `<span>${tname(mine)}</span>`; accountLink.setAttribute("aria-label", "Account: " + (mine.name || mine.ownerName || mine.owner)); }
+      else { accountLink.textContent = owner?.ready ? "Account" : "Sign in"; accountLink.removeAttribute("aria-label"); }
+    }
     sideView();
     bellRender();
     chatRender();
