@@ -734,3 +734,53 @@ html.look-new body[data-view=signin] #view .owner-account:not(.acct) .ownerbar s
   html.look-new body[data-view=signin]:has(#owner-login) main.wrap>#side{display:none}
   html.look-new body[data-view=signin] #view .owner-account:not(.acct){margin-left:0}
 }
+
+/* ---- Step 9: Chat (League > Chat) ---- */
+html.look-new body #view #chat{margin:0;padding:0;border:0;background:none;clip-path:none;box-shadow:none}
+/* Rooms wrap to a grid of four, so none runs off the edge of a phone. */
+html.look-new body #view #chat-rooms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-2);margin:0 0 var(--sp-2);padding:0;overflow:visible}
+html.look-new body #view #chat-rooms a{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;padding:0 var(--sp-1);
+  border:1px solid var(--line);border-radius:var(--r);background:none;box-shadow:none;color:var(--mute);font:600 var(--t-md)/1.2 var(--f-body)}
+html.look-new body #view #chat-rooms a[aria-current=page]{border-color:var(--hot);background:var(--panel2);color:var(--ink);box-shadow:none}
+html.look-new body #view #chat-rooms a>span:not(.crest){min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+html.look-new body #view #chat-rooms .crest{display:none}
+html.look-new body #view #chat-rooms .tbadge{position:static;flex:none;min-width:18px;height:18px;margin:0;border-radius:9px;background:var(--hot);color:var(--on-hot);font:700 12px/18px var(--f-body);box-shadow:none}
+
+/* One card: the messages and, under them, the box to write in. */
+html.look-new body #view #chat-msgs{height:max(180px,calc(100dvh - 540px));padding:var(--sp-3);border:0;background:var(--panel);--c:var(--cut-m);clip-path:polygon(0 0,calc(100% - var(--c)) 0,100% var(--c),100% 100%,0 100%)}
+html.look-new body #view #chat-msgs .fine{margin:0;font-size:var(--t-md)}
+html.look-new body #view .chat-day{margin:0 0 var(--sp-3);font:700 12px/1.2 var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+html.look-new body #view .chat-msg{display:block;margin:0 0 var(--sp-3)}
+html.look-new body #view .chat-msg .crest{display:none}
+html.look-new body #view .chat-msg>div{max-width:none;padding:0;border:0;border-radius:0;background:none;color:var(--ink)}
+html.look-new body #view .chat-msg.mine>div{padding-left:var(--sp-3);border-left:3px solid var(--hot)}
+html.look-new body #view .chat-who{font:400 12px/1.4 var(--f-body);color:var(--ink3)}
+html.look-new body #view .chat-msg .chat-who{color:var(--ink);font-weight:700}
+html.look-new body #view .chat-who time{font-weight:400;color:var(--ink3)}
+html.look-new body #view .chat-who time::before{content:"· "}
+html.look-new body #view .chat-text{margin:2px 0 0;font:400 var(--t-lg)/1.4 var(--f-body)}
+html.look-new body #view #chat-error{margin:0;font-size:var(--t-md);border-radius:0}
+html.look-new body #view #chat-form{gap:var(--sp-2);margin:0 0 var(--sp-2);padding:0 var(--sp-3) var(--sp-3);background:var(--panel);--c:var(--cut-m);clip-path:polygon(0 0,100% 0,100% 100%,var(--c) 100%,0 calc(100% - var(--c)))}
+html.look-new body #view #chat-input{min-height:48px;padding:12px var(--sp-3);border-radius:var(--r)}
+/* On a phone Send is an arrow; the button keeps its word for screen readers. */
+html.look-new body #view #chat-send{display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);min-width:52px;min-height:48px;padding:0;border:0;border-radius:0;background:var(--hot);color:var(--on-hot);font-size:0;--c:var(--cut-s);clip-path:var(--cut)}
+html.look-new body #view #chat-send::before{content:"";width:20px;height:20px;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 3 3 10.5l7 3.5 3.5 7zM10 14l11-11'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 3 3 10.5l7 3.5 3.5 7zM10 14l11-11'/%3E%3C/svg%3E") center/contain no-repeat}
+html.look-new body #view #chat>.fine{margin:0;font-size:12px;line-height:1.5;color:var(--ink3)}
+html.look-new body #view #chat>.fine a{color:var(--mute);text-decoration:underline}
+@media (min-width:700px){
+  html.look-new body #view #chat-send{padding:0 var(--sp-4);font:700 var(--t-md)/1 var(--f-body)}
+}
+/* PC: rooms down the left with their pictures, the league standings on the right. */
+@media (min-width:1100px){
+  html.look-new body[data-view=chat] main.wrap{grid-template-columns:minmax(0,1fr) 270px}
+  html.look-new body[data-view=chat] main.wrap>#view{grid-column:1}
+  html.look-new body[data-view=chat] main.wrap>#side{display:block;grid-column:2;grid-row:3}
+  html.look-new body[data-view=chat] main.wrap>#side>section+section{display:none}
+  html.look-new body #view #chat{grid-template-columns:150px minmax(0,1fr);height:max(420px,calc(100dvh - 208px))}
+  html.look-new body #view #chat-rooms{display:flex;flex-direction:column;margin:0;overflow-y:auto}
+  html.look-new body #view #chat-rooms a{flex:none;justify-content:flex-start;gap:10px;padding:0 var(--sp-3)}
+  html.look-new body #view #chat-rooms .crest:not(.chat-all){display:flex;width:24px;height:24px;font-size:10px}
+  html.look-new body #view #chat-msgs{height:auto}
+}

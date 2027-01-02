@@ -31,6 +31,10 @@ function mockViews() {
   const mine = roster.ar;
   return {
     roster,
+    // Invented messages.
+    chat_load: { ok: true, view: { rev: '4', me: 'ar', rooms: { league: [['chin', '09:02', 'Happy new year. Minor 1 next week.'], ['lij', '09:05', 'Who is getting dropped first?'],
+      ['ar', '09:20', 'Claims close tonight at midnight ET, get them in.'], ['huq', '10:41', 'Sample message for the mockup.']].map(([from, at, text], i) => ({ id: i + 1, from, at: `2027-01-01T${at}:00-05:00`, text })),
+      ...Object.fromEntries(['chin', 'huq', 'ilya', 'lij', 'roho', 'shah', 'tan'].map(id => [id, id === 'lij' ? [{ id: 5, from: 'lij', at: '2027-01-01T11:00:00-05:00', text: 'Sample direct message.' }] : []])) } } },
     load: { ok: true, lineup: { defaults: mine.slice(0, 4), changes: ['', '', '', ''], eligible: mine, savedNote: '' }, lock: { locked: false, locksAt: '2027-01-08T10:00:00-05:00' } },
     moves_load: { ok: true, view: {
       phase: { kind: 'claims', reason: null, periodId: 'min1.2', name: 'Minor 1', claimsFrom: '2027-01-01T00:00:00-05:00', claimsTo: '2027-01-02T00:00:00-05:00', lockAt: '2027-01-08T10:00:00-05:00' },
@@ -56,6 +60,7 @@ async function fakeLeague(context, { online = false } = {}) {
     if (/^owner_session_(login|resume)$/.test(a.action)) out = { ok: true, verified: true, session: TOKEN, until: NOW.getTime() + 9e8 };
     else if (a.action === 'owner_session_logout') out = { ok: true, verified: true };
     else if (views[a.action]) out = views[a.action];
+    else if (a.action === 'chat_send') out = views.chat_load;
     else if (a.action === 'save') out = { ok: true, saved: true, lineup: { ...views.load.lineup, changes: a.starters }, lock: views.load.lock };
     else if (a.action === 'trade_veto') out = { ok: true, vote: { id: a.id, vetoes: 2, status: 'Under review' }, msg: 'Veto saved.' };
     else if (/^(moves|trade)_/.test(a.action)) out = { ok: true, msg: 'Done.', view: views[a.action.startsWith('moves') ? 'moves_load' : 'trade_load'].view };

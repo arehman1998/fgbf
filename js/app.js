@@ -3903,7 +3903,7 @@
   }
   // League chat (js/chat.js). Signing in, sessions and posting are the same as for Lineups, Trades and Moves.
   const chat = window.FGBFChat && C.lineupUrl ? window.FGBFChat({
-    esc, owner: () => owner, teams: () => D?.teams || [],
+    esc, newLook: NEWLOOK, owner: () => owner, teams: () => D?.teams || [],
     post: body => ownerPost(body, true),
     name: id => team(id) ? tname(team(id)) : esc(id),
     plainName: id => { const t = team(id); return t ? t.name || t.ownerName || t.owner : id; },
