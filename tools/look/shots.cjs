@@ -29,6 +29,8 @@ const sizes = [
       const context = await browser.newContext({ serviceWorkers: 'block', deviceScaleFactor: 2, ...options });
       await fakeLeague(context, { online: true });
       if (screen !== 'signin') await signedIn(context);
+      // Headless Chrome reports alerts as blocked; show the usual not-yet-asked state.
+      if (screen === 'alerts') await context.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'default' }));
       const page = await context.newPage(), hash = screen === 'account' ? 'signin' : screen;
       page.on('pageerror', e => problems.push(`${screen} ${size} ${look}: ${e.message}`));
       await page.clock.install({ time: NOW });

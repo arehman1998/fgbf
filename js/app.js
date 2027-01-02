@@ -3861,6 +3861,7 @@
   function alertsView() {
     $("#picker").innerHTML = "";
     const me = myTeam();
+    if (NEWLOOK) return alertsNew(me);
     if (!me) return `<section aria-labelledby="alh"><h2 id="alh">Alerts</h2><div id="push-settings"></div><p class="empty">Pick your team in <a href="#myteam">My Team</a> to see your trade offers, waiver status and lineup alerts here.</p></section>`;
     const items = alertItems(), r = readSet();
     const CATS = [["trade", "Trades"], ["waiver", "Waivers & pickups"], ["lineup", "Lineup"]];
@@ -3871,6 +3872,24 @@
     markRead(items.map(x => x.key));
     setTimeout(bellRender, 0);
     return h + `</section>`;
+  }
+  // New look (design-i5 Alerts): the same alerts in the same order, with an unread count on each group. What was unread
+  // when the screen opened stays marked until you leave it, so a reload of offers or scores doesn't wipe the marks.
+  let alSeen = null;
+  function alertsNew(me) {
+    const signed = !!owner?.ready && owner.team === me;
+    const open = `<section class="al-new" aria-labelledby="alh"><h2 id="alh" class="sr">Alerts</h2>
+      <div class="al-push">${signed ? ownerBar("alerts") : ""}<div id="push-settings"></div></div>`;
+    if (!me) return `${open}<p class="empty al-nobody">Pick your team in <a href="#myteam">My Team</a> to see your trade offers, waiver status and lineup alerts here.</p></section>`;
+    const items = alertItems(), r = alSeen || (alSeen = readSet());
+    const group = (cat, label) => { const xs = items.filter(x => x.cat === cat).sort((a, b) => b.urgent - a.urgent), unread = xs.filter(x => !r.includes(x.key)).length;
+      return `<div class="al-group al-${cat}"><div class="fx-sect"><h2>${label}</h2>${unread ? `<span>${unread} unread</span>` : ""}</div>` + (xs.length ? `<ul class="al-rows">${xs.map(x => { const fresh = !r.includes(x.key);
+        return `<li class="${fresh ? "new" : ""}"><a href="${x.href}"><span class="al-dot"${fresh ? ` role="img" aria-label="new"` : ` aria-hidden="true"`}></span><span class="al-text">${x.html}</span><span class="go" aria-hidden="true">›</span></a></li>`; }).join("")}</ul>` : `<p class="empty">Nothing right now.</p>`) + `</div>`; };
+    const h = `${open}<div class="al-main">${group("trade", "Trades")}${group("waiver", "Waivers and pickups")}</div>${group("lineup", "Lineup")}
+      <p class="al-note">Read and unread marks are kept on this device.${signed ? "" : ` <a href="#signin">Sign in</a> to see your trade offers and claim results.`}</p></section>`;
+    markRead(items.map(x => x.key));
+    setTimeout(bellRender, 0);
+    return h;
   }
   function bellRender() {
     const b = $("#bell"); if (!b || !D) return;
@@ -3957,7 +3976,7 @@
       else if (g === "manage" && (dots.moves || dots.lineup)) { a.insertAdjacentHTML("beforeend", rdot(true)); a.setAttribute("aria-label", "Team, something new"); }
       else a.removeAttribute("aria-label");
     });
-    const title = $("#ptitle"); if (title) title.textContent = NEWLOOK && tab === "signin" ? (owner?.ready ? "Account" : "Sign in") : TITLES[grp] || "";
+    const title = $("#ptitle"); if (title) title.textContent = NEWLOOK && tab === "alerts" ? "Alerts" : NEWLOOK && tab === "signin" ? (owner?.ready ? "Account" : "Sign in") : TITLES[grp] || "";
     sideMenu(tab);
     // The hash #league also names the brand link, so the browser focuses it; let go of it.
     if (document.activeElement?.id === "league" && location.hash === "#league") document.activeElement.blur();
@@ -4178,6 +4197,7 @@
     chatRender();
     // A feed refresh must not rebuild the chat screen under someone who is typing.
     if (tab === "chat" && chat && owner?.ready && $("#chat") && chat.roomOnScreen() === (k.slice(5) || "league")) { $("#picker").innerHTML = ""; chat.update(); return; }
+    if (tab !== "alerts") alSeen = null;
     $("#view").innerHTML = tab === "event" ? (k.startsWith("event-player/") ? eventPlayerView(k) : eventView(k)) : tab === "signin" ? accountView() : tab === "home" ? homeView(k.startsWith("roster/") ? k.slice(7) : "") : tab === "players" ? playersView() : tab === "activity" ? activityView() : tab === "alerts" ? alertsView() : tab === "league" ? leagueView() : tab === "power" || tab === "allplay" ? powerPage() : tab === "odds" ? oddsPage() + bracket() : tab === "recap" ? recapView() : tab === "history" ? historyView() : tab === "draft" ? draftView() : tab === "hof" ? hofView() : tab === "scoring" ? scoringView() : tab === "rosters" ? rostersView() : tab === "stats" ? statsView() : tab === "compare" ? compareView(k) : tab === "player" ? playerPage(k) : tab === "schedule" ? scheduleView() : tab === "lineup" ? lineupView() : tab === "trades" ? tradesView() : tab === "moves" ? movesView() : tab === "look" ? lookView() : tab === "chat" ? chatView(k.slice(5)) : teamView(k);
     if (tab === "chat" && chat) chat.open();
     const chip = document.querySelector("#view .mp-dots a[aria-current]");
