@@ -245,7 +245,7 @@
     const flag = lp && lp.flag && lp.flag.kind !== "moved" ? lp.flag : null;  // benched/dropped: treat like "no series"
     return { name, avg, left, games: flag ? 0 : games, flag, role: lp ? lp.role : st ? st.role : null };
   }
-  function startSit(names, current, title) {
+  function startSit(names, current, title, fold) {
     const all = names.map(sitInfo);
     const ok = all.filter(p => p.games !== 0).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
     const best = [...ok, ...all.filter(p => p.games === 0)].slice(0, 4).map(p => p.name);
@@ -253,6 +253,13 @@
     const outs = current.filter(n => !bl.includes(lc(n))), ins = best.filter(n => !cur.includes(lc(n)));
     const tagFor = p => p.flag ? `<span class="ss no">${esc((FLAGWORD[p.flag.kind] || "out").toLowerCase())}</span>` : p.games === 0 ? `<span class="ss no">no series</span>` : p.left > 0 ? `<span class="ss go">${p.left} left</span>` : "";
     const li = p => { const r = roleCls(p.role); return `<li class="${bl.includes(lc(p.name)) ? "in" : "out"}"><span class="nm ${r}">${playerName(p.name)}</span>${roleBadge(p.name, p.role || "No role")}${tagFor(p)}<b>${pointValue(p.avg)}</b></li>`; };
+    const sug = outs.length ? outs.map((o, i) => `Suggested swap: start <b>${playerLabel(ins[i])}</b> instead of <b>${playerLabel(o)}</b>`).join(" · ") : "Your four starters are already the best by season average.";
+    const ranked = [...all].sort((a, b) => (bl.includes(lc(b.name)) - bl.includes(lc(a.name))) || ((b.avg ?? -1) - (a.avg ?? -1))).map(li).join("");
+    // New look (Lineup screen): the same suggestion and list, in a dashed Estimate box with the list folded away.
+    if (fold) return `<div class="fx-sect lu-hh"><h2>${title}</h2><span class="th-estb">Estimate</span></div>
+      <div class="lu-help"><p class="sitmsg">${sug}</p>
+      <p class="fine">A suggestion, not a rule: best 4 season averages among players whose team plays this event. Matchups, form and roles aren't weighed.</p>
+      <details><summary>See all ${all.length} ranked</summary><ol class="sitl">${ranked}</ol></details></div>`;
     return `<div class="sitbox"><h3>${title}</h3>
       <p class="sitmsg">${outs.length ? outs.map((o, i) => `Suggested swap: start <b>${playerLabel(ins[i])}</b> instead of <b>${playerLabel(o)}</b>`).join(" · ") : "Your four starters are already the best by season average."}</p>
       <ol class="sitl">${[...all].sort((a, b) => (bl.includes(lc(b.name)) - bl.includes(lc(a.name))) || ((b.avg ?? -1) - (a.avg ?? -1))).map(li).join("")}</ol>
@@ -2260,6 +2267,7 @@
   function lineupView() {
     $("#picker").innerHTML = "";
     if (!C.lineupUrl) return `<section><h2>Set my lineup</h2><p class="empty">The lineup form isn't switched on yet.</p></section>`;
+    if (NEWLOOK) return lineupNew();
     let h = `<section class="lineup" aria-labelledby="lu"><h2 id="lu">Set my lineup</h2>
       <p class="fine top">Pick your 4 starters before rosters lock at the first match of the slate. Your picks stay private; only you and the commissioner see them. If you don't change anything, your default four start. Commissioner overrides take priority.</p>
       ${ownerBar("lineup")}`;
@@ -2295,6 +2303,65 @@
           ${dup.length ? `<p class="lumsg err">${esc(dup[0])} is picked twice.</p>` : ""}
           <button type="submit"${dup.length || LU.picks.some(p => !L.eligible.includes(p)) || LU.busy ? " disabled" : ""}>Save lineup</button>
         </div></form>`;
+      }
+    }
+    if (LU.msg) h += `<p class="lumsg ${LU.busy ? "wait" : LU.err ? "err" : "ok"}" role="status">${esc(LU.msg)}</p>`;
+    return h + `</section>`;
+  }
+  // Set my lineup in the new look (preview). The same picks, swap taps, save request and lock as lineupView above; only
+  // the layout differs. Lock time and saved time are the owner service's and the feed's; averages are the feed's.
+  function lineupNew() {
+    const d = LU.data, lcn = n => String(canonName(n) || "").toLowerCase();
+    let h = `<section class="lineup lu-new" aria-labelledby="lu"><h2 id="lu" class="sr">Set my lineup</h2>${ownerBar("lineup")}`;
+    if (d) {
+      const lk = d.lock || {}, L = d.lineup, P = D.period, np = D.nextPeriod;
+      const current = L.defaults, pending = current.map((x, i) => L.changes[i] || x);
+      const hasPending = L.changes.some(Boolean) && pending.join("|") !== current.join("|");
+      const at = !lk.locked && lk.locksAt;
+      // Which period this lock belongs to: the one whose lock time the feed gives as the same moment.
+      const per = lk.locked ? P : [P, np].find(x => x && x.lockAt && at && Date.parse(x.lockAt) === Date.parse(at));
+      const saved = D.lineupSaved?.[owner?.team];
+      const status = `<div class="lu-status"><div class="th-wkhead"><h3>${per ? `${esc(periodName(per.id))} · ${esc(range(per.start, per.end))}` : "Next lock"}</h3>${per ? phaseBadge(per.status, per === P ? "" : "up") : ""}</div>
+        ${lk.locked ? `<p class="th-lock lockd">${esc((lk.reason || "Lineups are locked.").replace(/LOCKED\s*·\s*/i, ""))}</p>`
+          : at ? `<p class="th-lock">Locks in <b data-cd="${esc(at)}">${cdText(at)}</b><span>${etFull(at)}</span></p>` : `<p class="th-lock">Open for changes.</p>`}
+        <p class="th-saved">${saved ? `Last saved ${esc(saved)}. ` : ""}${lk.locked ? "" : "If you change nothing, your default four start."}
+          ${hasPending ? ` Your saved change ${lk.locked ? "" : "(shown below) "}starts at the next lock unless the commissioner overrides it. ${esc(L.savedNote || "")} Current starters: ${current.map(esc).join(", ")}.` : ""}</p></div>`;
+      const info = n => { for (const l of D.lineups) { const q = [...l.starters, ...(l.bench || [])].find(p => lcn(p.player) === lcn(n)); if (q) return q; }
+        return (D.stats || []).find(p => lcn(p.player) === lcn(n)) || { player: n }; };
+      const nextOf = p => { const ms = proMatches(p, P.id), m = ms.find(x => Date.parse(x.start) > Date.now() - 36e5) || (np && np.id !== P.id && proMatches(p, np.id)[0]);
+        return m ? `Next ${ymd(etDate(m.start), { weekday: "short" })} ${etClock(m.start)}` : ms.length ? "" : "No match posted yet"; };
+      const avgOf = n => { const s = (D.stats || []).find(x => lcn(x.player) === lcn(n)); return s && typeof s.avg === "number" ? pointValue(s.avg) : ""; };
+      const inner = (n, slot) => { if (!n) return `<span class="sl">${slot}</span><span class="lu-who">Empty slot</span>`;
+        const p = info(n), rl = roleOf(canonName(n)), r = roleCls(rl), a = avgOf(n), nx = nextOf(p);
+        return `<span class="sl">${slot}</span>${portrait({ player: n })}<span class="lu-who"><span class="nm ${r}">${esc(n)}</span>
+          <span class="lu-meta"><span class="tag ${r}">${esc(rl || "Role not set")}</span>${amTag(n)}${proLogo(p)}${flagTag(flagOfName(n))}</span>
+          ${nx ? `<span class="lu-next">${nx}</span>` : ""}</span>${a ? `<span class="lu-num"><b>${a}</b><small>season avg</small></span>` : ""}`; };
+      const fixed = (title, right, four) => `<div class="fx-sect"><h2>${title}</h2><span>${right}</span></div>
+        <div class="lu-rows">${four.map((n, i) => `<div class="lu-row">${inner(n, i + 1)}</div>`).join("")}</div>
+        <div class="fx-sect bench"><h2>Bench</h2><span>Not counted in team total</span></div>
+        <div class="lu-rows bench">${L.eligible.filter(n => !four.includes(n)).map(n => `<div class="lu-row">${inner(n, "BN")}</div>`).join("")}</div>`;
+      if (lk.locked) {
+        h += status + lineupWarn(current, L.eligible.filter(p => !current.includes(p)), "form") + fixed("Current starters", "4 count", current);
+        if (hasPending) h += fixed("Your pending change", "Starts at the next lock", pending);
+      } else {
+        const dup = LU.picks.filter((p, i) => p && LU.picks.indexOf(p) !== i);
+        const bench = L.eligible.filter(p => !LU.picks.includes(p));
+        const sel = LU.sel || "", selName = sel ? (sel[0] === "s" ? LU.picks[+sel.slice(2)] : sel.slice(2)) : "";
+        const pick = (key, n, slot) => `<button type="button" class="lu-row" data-lupick="${esc(key)}" aria-pressed="${sel === key}">${inner(n, slot)}</button>`;
+        const hint = !sel ? "Tap a starter, then the bench player to swap in."
+          : `<b>${esc(selName || "Empty slot")} selected.</b> Pick the ${sel[0] === "s" ? "bench player to swap in" : "starter to swap out"}, or tap ${esc(selName || "the slot")} again to cancel.`;
+        h += `<form id="lusave" class="lu-form"><div class="dc">${status}${lineupWarn(LU.picks.filter(Boolean), bench, "form")}
+          <div class="fx-sect"><h2>Starters</h2><span>4 count</span></div><p class="lu-hint" role="status">${hint}</p>
+          <div class="lu-rows">${[0, 1, 2, 3].map(i => pick("s:" + i, LU.picks[i], i + 1)).join("")}</div>
+          <div class="fx-sect bench"><h2>Bench</h2><span>Not counted in team total</span></div>
+          <div class="lu-rows bench">${bench.map(n => `<div class="lu-bn">${pick("b:" + n, n, "BN")}${sel[0] === "s" ? `<button type="button" class="lu-swap" data-lupick="${esc("b:" + n)}">Swap in for ${esc(selName || "slot " + (+sel.slice(2) + 1))}</button>` : ""}</div>`).join("")}</div>
+          ${dup.length ? `<p class="lumsg err">${esc(dup[0])} is picked twice.</p>` : ""}
+          <div class="lu-acts"><button type="submit"${dup.length || LU.picks.some(p => !L.eligible.includes(p)) || LU.busy ? " disabled" : ""}>Save lineup</button>
+            ${sel ? `<button type="button" class="lu-cancel" data-lupick="${esc(sel)}">Cancel swap</button>` : ""}</div>
+          ${LU.msg ? `<p class="lumsg ${LU.busy ? "wait" : LU.err ? "err" : "ok"}" role="status">${esc(LU.msg)}</p>` : ""}
+          <p class="lu-note">Your picks stay private until the lock; only you and the commissioner see them. At most one AM player can start. Commissioner overrides take priority.</p>
+          </div><div class="dc">${startSit(L.eligible, LU.picks.filter(Boolean), "Start / sit helper", true)}</div></form>`;
+        return h + `</section>`;
       }
     }
     if (LU.msg) h += `<p class="lumsg ${LU.busy ? "wait" : LU.err ? "err" : "ok"}" role="status">${esc(LU.msg)}</p>`;
@@ -2644,6 +2711,10 @@
     if (owner && !owner.ready) return '<div class="ownerbar"><span role="status">Checking PIN…</span><button type="button" data-owner-out>Cancel</button></div>';
     if (owner) {
       const loaded = s === LU ? LU.data : s?.view;
+      // New look: "Signed in as", with Sign out in the account menu (so not here).
+      if (NEWLOOK && tab !== "signin") { const t = team(owner.team) || {name:owner.team};
+        return `<div class="ownerbar who">${t.id ? crest(t) : ""}<span>Signed in as <strong>${tname(t)}</strong></span>
+          ${s ? `<button type="button" data-refresh-owner="${tab}"${s.busy ? " disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg>${s.reading ? "Loading…" : loaded ? "Refresh" : "Load"}</button>` : ""}</div>`; }
       return `<div class="ownerbar"><strong>${tname(team(owner.team) || {name:owner.team})}</strong>
         ${s ? `<button type="button" data-refresh-owner="${tab}"${s.busy ? " disabled" : ""}>${s.reading ? "Loading…" : loaded ? "Refresh" : "Load"}</button>` : ""}
         ${NEWLOOK && tab !== "signin" ? "" : `<button type="button" data-owner-out${ownerWriting() || revoking ? " disabled" : ""}>${revoking ? "Signing out…" : "Sign out / switch owner"}</button>`}</div>`;
