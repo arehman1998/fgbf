@@ -1,5 +1,6 @@
 // Before (current) and after (?look=new) screenshots, side by side, at 360, 768, 1100 and as the installed app.
 // Usage: node tools/look/shots.cjs <output folder> [screen,screen,...]
+// A screen is a page address (matchup, lineup, ...). "signin" is the signed-out page, "account" the same page signed in.
 // Uses the saved feed and invented claims and offers from tests/lib/site.cjs. Fonts and logos are fetched live.
 const fs = require('node:fs'), path = require('node:path');
 const { chromium, devices } = require('playwright');
@@ -7,7 +8,7 @@ const { serve, fakeLeague, signedIn, NOW } = require('../../tests/lib/site.cjs')
 
 const out = process.argv[2];
 if (!out) { console.error('Give an output folder.'); process.exit(1); }
-const screens = (process.argv[3] || 'matchup,home,lineup,moves,trades,league,signin').split(',');
+const screens = (process.argv[3] || 'matchup,home,lineup,moves,trades,stats,league,signin,account').split(',');
 const sizes = [
   ['360', { viewport: { width: 360, height: 780 } }],
   ['768', { viewport: { width: 768, height: 1024 } }],
@@ -28,16 +29,18 @@ const sizes = [
       const context = await browser.newContext({ serviceWorkers: 'block', deviceScaleFactor: 2, ...options });
       await fakeLeague(context, { online: true });
       if (screen !== 'signin') await signedIn(context);
-      const page = await context.newPage();
+      const page = await context.newPage(), hash = screen === 'account' ? 'signin' : screen;
       page.on('pageerror', e => problems.push(`${screen} ${size} ${look}: ${e.message}`));
       await page.clock.install({ time: NOW });
       if (size === 'app') {
         // Turn the look on in the browser first; the installed app then starts without it in the address.
-        await page.goto(`${site.url}?look=${look}#${screen}`);
-        await page.goto(`${site.url}#${screen}`);
-      } else await page.goto(`${site.url}?look=${look}#${screen}`);
-      await page.waitForSelector('#view section, #view .mp-shell');
+        await page.goto(`${site.url}?look=${look}#${hash}`);
+        await page.goto(`${site.url}#${hash}`);
+      } else await page.goto(`${site.url}?look=${look}#${hash}`);
+      await page.waitForFunction(() => document.body.dataset.view && !document.querySelector('#view .skel') && document.querySelector('#view').childElementCount > 0);
       await page.waitForTimeout(1200);
+      // A signed-in owner who lands on the sign-in page is sent on to their matchup, so open the account page after that.
+      if (screen === 'account') { await page.evaluate(() => { location.hash = 'signin'; }); await page.waitForSelector('.owner-account [data-owner-out]'); }
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (wide > 0) problems.push(`${screen} ${size} ${look}: ${wide}px wider than the screen`);
       // The installed app is shown as one screenful; the others as the whole page.
