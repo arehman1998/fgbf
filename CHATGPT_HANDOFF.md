@@ -191,7 +191,9 @@ under `html.look-new`, with no change to requests, scoring, waivers, sign-in or 
 compares what the page sends in both looks). Built so far: colours and badges; the shell (five phone tabs with
 Stats, which holds Player stats, Event and Compare; Sign out only in the account menu that opens from the header picture); Matchup (one card of
 player rows, bench in a dashed box, estimates under a dashed Estimate label, season averages shown without the sheet's
-colour bands until games start, a next-match line per player on phones).
+colour bands until games start, a next-match line per player on phones); Team home (`homeNew` in `js/app.js`: team card with an Edit button, a this-week card with the period badge, the feed's
+estimate and the lock countdown, which replaces the header countdown on this screen only, four shortcuts, starters in one card and the bench in a dashed box,
+the three-day strip on PC and a next-match line on phones, the league rail on the right from 1100px).
 When `css/look.css` changes, move the number in its `?look=` address in `js/config.js` forward. `tools/look/shots.cjs <folder>` makes before and after screenshots. Making
 it the default needs the commissioner's yes. Roll back: revert the pull request and move `?v=` on `js/config.js` and
 `VERSION` in `sw.js` forward.

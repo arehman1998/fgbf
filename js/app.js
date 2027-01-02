@@ -1304,7 +1304,7 @@
     if(!HIST) return;
     document.querySelectorAll("[data-titles]").forEach(el=>{
       const years=HIST.seasons.filter(x=>ownerId(x.champion)===el.dataset.titles).map(x=>x.year);
-      if(years.length){el.textContent=" 🏆"+(years.length>1?"×"+years.length:""); el.title="Champion · "+years.join(", ");el.setAttribute("aria-label",el.title);}
+      if(years.length){el.textContent=el.dataset.long!=null?(years.length>1?years.length+"× champion":"Champion"):" 🏆"+(years.length>1?"×"+years.length:""); el.title="Champion · "+years.join(", ");el.setAttribute("aria-label",el.title);}
     });
   }
   function personal(t){
@@ -3360,7 +3360,18 @@
     else {
       const last = lastPeriodScore(p.player);
       const added = (D.transactions || []).find(x => x.teamId === teamId && lc(x.added) === lc(p.player));
-      note = last ? `${esc(last.label)}: ${pts(last.score)} pts · Final` : added ? `Added ${esc(String(txDate(added.date)).split(",")[0])}` : "";
+      note = last ? `${esc(last.label)}: ${pts(last.score)}${NEWLOOK ? "" : " pts"} · Final` : added ? `Added ${esc(String(txDate(added.date)).split(",")[0])}` : "";
+    }
+    if (NEWLOOK) {
+      // New look: one row per player. Phones get a one-line next match; the PC layout keeps the three-day strip.
+      const ms = proMatches(p, D.period.id), m = ms.find(x => Date.parse(x.start) > Date.now() - 36e5);
+      const next = m ? `Next ${ymd(etDate(m.start), { weekday: "short" })} ${etClock(m.start)}` : ms.length ? "" : "No match posted yet";
+      return `<div class="th-row${live ? "" : " up"}" data-player="${esc(p.player)}" tabindex="0" role="button">${portrait(p)}
+        <span class="th-who"><span class="nm ${r}">${esc(p.player)}</span>
+          <span class="th-meta"><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${proLogo(p)}${note ? `<span class="fx-note">${note}</span>` : ""}${p.flag ? flagTag(p.flag) : ""}</span>
+          ${next ? `<span class="th-next">${next}</span>` : ""}</span>
+        <span class="fx-num"><b>${live ? pscoreHtml(p) : pointValue(p.avg)}</b><small>${live ? (D.period.status === "final" ? "Final" : "Provisional") : "season avg"}</small></span>
+        <span class="th-days">${dayStrip(p)}</span></div>`;
     }
     return `<div class="fx-pc${bench ? " bench" : ""}" data-player="${esc(p.player)}" tabindex="0" role="button">
       <div class="fx-pcrow">${portrait(p)}${proLogo(p)}
@@ -3390,6 +3401,7 @@
     const q = (route, label, n) => `<a href="#${route}">${label}${n ? badge(n) : ""}</a>`;
     const others = `<nav class="fx-teams" aria-label="View another roster">${D.teams.map(x =>
       `<a href="#${x.id === me ? "home" : "roster/" + esc(x.id)}"${x.id === t.id ? ' aria-current="true"' : ""}>${crest(x)}<span>${tname(x)}</span></a>`).join("")}</nav>`;
+    if (NEWLOOK) return homeNew({ t, me, mine, period, lu, game, opp, est, saved, offers, facts, others, pick });
     const group = (title, right, players, bench) => `<div class="fx-sect"><h2>${title}</h2><span>${right}</span></div>${players.map(p => rosterCard(p, bench, t.id)).join("")}`;
     return `<section class="fx-hero" aria-labelledby="owner-title">
       <div class="fx-heroid">${crest(t)}<div><h2 id="owner-title">${tname(t)}${titleBadge(t)}</h2>
@@ -3404,6 +3416,41 @@
     ${others}
     ${mine ? `<details class="hchange"><summary>Watchlist, up next and league news</summary>${personal(t)}${watchSection(t.id)}${homeLeague(t.id)}</details>
     <details class="hchange"><summary>Change my team</summary>${pick}<button type="button" class="linkbtn" data-myteam="">Forget my team</button></details>` : ""}`;
+  }
+
+  // Team home in the new look (preview). Same feed values as homeView above, laid out as: team, this week, shortcuts,
+  // starters, bench, other teams. Totals, badge, estimate and lock time are the feed's; nothing is worked out here.
+  const THICON = { cal: '<rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/>', swap: '<path d="M4 8h15l-3-3M20 16H5l3 3"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', news: '<path d="M4 5h13v14H4zM17 9h3v10h-3M8 9h5M8 13h5"/>' };
+  function homeNew({ t, me, mine, period, lu, game, opp, est, saved, offers, facts, others, pick }) {
+    const now = Date.now(), np = D.nextPeriod;
+    // The same lock target as the header countdown, which this screen hides.
+    const target = [period.lockAt && { at: period.lockAt, label: period.label }, np && np.lockAt && { at: np.lockAt, label: np.label }]
+      .filter(x => x && Date.parse(x.at) > now).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
+    const locked = period.locked && !(period.lockAt && Date.parse(period.lockAt) > now);
+    const lock = target ? `<p class="th-lock">${target.label === period.label ? "Lineups lock" : esc(target.label) + " locks"} in <b data-cd="${esc(target.at)}">${cdText(target.at)}</b><span>${etFull(target.at)}</span></p>`
+      : np && np.start && !np.lockAt ? `<p class="th-lock">${esc(np.label)} locks at its first match<span>${esc(md(np.start))}, time TBA</span></p>` : "";
+    const side = (x, s, flip) => { const id = `<span class="th-side">${crest(x)}<b>${tname(x)}</b></span>`, n = preEvent() ? "" : `<span class="mtot">${totalPoints(game, s)}</span>`; return flip ? n + id : id + n; };
+    const home = game && game.home.teamId === t.id;
+    const week = !game || !opp ? "" : `<section class="th-week" aria-labelledby="thwk">
+      <div class="th-wkhead"><h3 id="thwk">${esc(periodName(period.id))} · ${esc(range(period.start, period.end))}</h3>${phaseBadge(game.status)}</div>
+      <a class="th-vs" href="#${esc(t.id)}">${side(t, home ? game.home : game.away)}<span class="th-v">vs</span>${side(opp, home ? game.away : game.home, true)}</a>
+      ${est ? `<div class="th-est"><span class="th-estb">Estimate</span><p><span><b>${pct0(est.win)}%</b> win chance</span><span>Projected <b>${ownerPoints(est.proj)}</b></span></p></div>` : ""}
+      ${locked ? `<p class="th-lock">Lineups are locked for ${esc(period.label)}.</p>` : ""}${lock}
+      <div class="th-acts">${mine && !locked ? `<a class="th-cta" href="#lineup">Set my lineup</a>` : ""}<a class="th-open" href="#${esc(t.id)}">Open matchup</a></div>
+      ${saved ? `<p class="th-saved">Lineup last saved ${esc(saved)}. <a href="#lineup">View saved picks</a></p>` : ""}</section>`;
+    const q = (route, icon, label, n) => `<a href="#${route}"><svg viewBox="0 0 24 24" aria-hidden="true">${THICON[icon]}</svg>${label}${n ? badge(n) : ""}</a>`;
+    const group = (title, right, players, bench) => `<div class="fx-sect${bench ? " bench" : ""}"><h2>${title}</h2><span>${right}</span></div><div class="th-rows${bench ? " bench" : ""}">${players.map(p => rosterCard(p, bench, t.id)).join("")}</div>`;
+    return `<section class="th-hero" aria-labelledby="owner-title">${crest(t)}
+      <div><h2 id="owner-title">${tname(t)}</h2><span><b>${record(t.record)}</b> · ${facts}</span><span class="titles" data-titles="${esc(t.id)}" data-long></span></div>
+      ${mine ? `<a class="th-edit" href="#look" aria-label="Edit logo and name">Edit</a>` : ""}</section>
+    ${week}
+    ${mine ? `${homeAlerts()}<nav class="th-quick" aria-label="Manage your team">${q("schedule", "cal", "Schedule")}${q("trades", "swap", "Trade", offers)}${q(C.movesOn ? "moves" : "league", "plus", "Add / drop")}${q("alerts", "news", "News")}</nav>` : ""}
+    ${lu ? group("Starters", esc(periodName(period.id)), lu.starters, false) + group("Bench", "Not counted in team total", lu.bench || [], true)
+      : '<p class="empty">Roster is unavailable. Check Lineup for the latest roster.</p>'}
+    <div class="fx-sect"><h2>Other teams</h2></div>${others}
+    ${mine ? `<div class="th-more"><details class="hchange"><summary>Watchlist, up next and league news</summary>${personal(t)}${watchSection(t.id)}${homeLeague(t.id)}</details>
+    <details class="hchange"><summary>Change my team</summary>${pick}<button type="button" class="linkbtn" data-myteam="">Forget my team</button></details></div>` : ""}`;
   }
 
   // ---- Players > Free agents. "+" opens the existing add form on Moves; nothing new is written from here. ----

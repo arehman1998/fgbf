@@ -204,3 +204,122 @@ html.look-new body #view .mp-identity{align-items:flex-start;min-height:56px}
   html.look-new body #view .mp-card>:is(.ptag,.mp-player-series,.mp-when){grid-column:1/-1}
   html.look-new body #view .mp-card.mp-empty{grid-template-columns:1fr}
 }
+
+/* ---- Step 4: Team home (Roster) ---- */
+
+/* The week card carries the lock countdown here, so the header's copy is hidden on this screen. */
+html.look-new body[data-view=home]:not(#_) header.top #lock{display:none}
+
+/* Team card */
+html.look-new body #view .th-hero{display:flex;align-items:flex-start;gap:var(--sp-3);margin:0;padding:var(--sp-3);background:var(--panel);border:0;--c:var(--cut-m)}
+html.look-new body #view .th-hero>.crest{flex:none;width:64px;height:64px;font-size:20px;border-radius:50%;clip-path:none}
+html.look-new body #view .th-hero>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-1);font-size:12px;color:var(--mute)}
+html.look-new body #view .th-hero h2{font-size:32px;line-height:1;color:var(--ink);overflow-wrap:anywhere}
+html.look-new body #view .th-hero b{color:var(--ink)}
+html.look-new body #view .th-hero .titles{font:600 12px/1.3 var(--f-body);color:var(--gold)}
+html.look-new body #view .th-hero .titles:empty{display:none}
+html.look-new body #view .th-edit{flex:none;display:flex;align-items:center;min-height:44px;padding:0 var(--sp-3);border:1px solid var(--line);border-radius:var(--r);color:var(--ink);font:700 var(--t-md)/1 var(--f-body);text-decoration:none}
+
+/* This week. Official numbers and the badge on top; the estimate sits under a dashed line and says so. */
+html.look-new body #view .th-week{margin:var(--sp-3) 0 0;padding:var(--sp-3);background:var(--panel);border:0;border-top:3px solid var(--hot);--c:var(--cut-m)}
+html.look-new body #view .th-wkhead{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2)}
+html.look-new body #view .th-wkhead h3{margin:0;font:600 12px/1.2 var(--f-body);font-style:normal;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+html.look-new body #view .th-vs{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-1) var(--sp-2);min-height:44px;margin-top:var(--sp-2);color:var(--ink);text-decoration:none}
+html.look-new body #view .th-side{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
+html.look-new body #view .th-side .crest{flex:none;width:32px;height:32px;font-size:11px;border-radius:50%;clip-path:none}
+html.look-new body #view .th-side b{font:700 italic 22px/1 var(--f-display);text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.look-new body #view .th-v{font-size:12px;color:var(--ink3)}
+html.look-new body #view .th-vs .mtot{font:600 22px/1 var(--f-display);font-style:normal;font-variant-numeric:tabular-nums}
+html.look-new body #view .th-est{margin-top:var(--sp-2);padding-top:var(--sp-2);border-top:1px dashed var(--line)}
+html.look-new body #view .th-estb{display:inline-block;padding:3px 6px;border:1px dashed var(--ink3);border-radius:var(--r);font:700 12px/1 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+html.look-new body #view .th-est p{display:flex;justify-content:space-between;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);margin:var(--sp-2) 0 0;padding:0 var(--sp-3);font-size:12px;color:var(--mute)}
+html.look-new body #view .th-est b,html.look-new body #view .th-est .owner-points{font:600 var(--t-lg)/1 var(--f-display);color:var(--ink)}
+html.look-new body #view .th-lock{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--sp-2);margin:var(--sp-3) 0 0;font-size:12px;color:var(--mute)}
+html.look-new body #view .th-lock b{font:600 var(--t-lg)/1 var(--f-display);color:var(--ink);font-variant-numeric:tabular-nums}
+html.look-new body #view .th-acts{display:grid;gap:var(--sp-2);margin-top:var(--sp-3)}
+html.look-new body #view .th-acts a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 var(--sp-3);font:700 var(--t-md)/1.15 var(--f-body);text-decoration:none}
+html.look-new body #view .th-cta{background:var(--hot);color:var(--on-hot);--c:var(--cut-s);clip-path:var(--cut)}
+html.look-new body #view .th-open{background:var(--panel2);color:var(--ink);border-radius:var(--r)}
+html.look-new body #view .th-saved{margin:var(--sp-2) 0 0;font-size:12px;color:var(--mute)}
+html.look-new body #view .th-saved a{color:inherit}
+html.look-new body[data-view=home] #view .hlock{margin:var(--sp-3) 0 0;padding:var(--sp-3);border:0;border-left:3px solid var(--alert);background:var(--panel);font-size:var(--t-md);color:var(--ink)}
+html.look-new body[data-view=home] #view .hlock .rdot{background:var(--alert)}
+
+/* Shortcuts: icon over label */
+html.look-new body #view .th-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-2);margin-top:var(--sp-3)}
+html.look-new body #view .th-quick a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:56px;padding:var(--sp-1);
+  background:var(--panel2);border-radius:var(--r);color:var(--ink);font:600 12px/1.1 var(--f-body);text-align:center;text-decoration:none}
+html.look-new body #view .th-quick svg{width:20px;height:20px;fill:none;stroke:var(--hot-text);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html.look-new body #view .th-quick .tbadge{position:absolute;top:4px;right:4px;background:var(--hot);color:var(--on-hot);box-shadow:none}
+
+/* Starters: one card, rows divided by lines. Bench: the same rows in a dashed box, names italic. */
+html.look-new body[data-view=home] #view .fx-sect{margin:var(--sp-5) 0 var(--sp-2)}
+html.look-new body[data-view=home] #view .fx-sect h2{font-size:var(--t-xl)}
+html.look-new body[data-view=home] #view .fx-sect>span{font:600 12px/1.2 var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+html.look-new body[data-view=home] #view .fx-sect.bench h2{font-size:var(--t-lg);color:var(--mute)}
+html.look-new body #view .th-rows{background:var(--panel);--c:var(--cut-m);clip-path:var(--cut)}
+html.look-new body #view .th-rows.bench{background:none;clip-path:none;border:1px dashed var(--line);border-radius:var(--r)}
+html.look-new body #view .th-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:var(--sp-3);row-gap:var(--sp-2);padding:var(--sp-3);cursor:pointer}
+html.look-new body #view .th-row+.th-row{border-top:1px solid var(--line)}
+html.look-new body #view .th-row:is(:hover,:focus-visible){background:var(--panel2)}
+html.look-new body #view .th-row:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+html.look-new body #view .th-row>.portrait{width:44px;height:44px}
+html.look-new body #view .th-rows.bench .portrait{opacity:.8}
+html.look-new body #view .th-who{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0;text-align:left}
+html.look-new body #view .th-who .nm{font:600 var(--t-lg)/1.2 var(--f-body);font-style:normal;text-transform:none;overflow-wrap:anywhere}
+html.look-new body #view .th-rows.bench .th-who .nm{font-style:italic}
+html.look-new body #view .th-meta{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-1) 6px;min-width:0}
+html.look-new body #view .th-meta .tag{font-size:12px;line-height:1.2;padding:1px 4px;border-radius:var(--r);white-space:nowrap}
+html.look-new body #view .th-meta .fx-pro{width:20px;height:20px;clip-path:none;border-radius:3px}
+html.look-new body #view .th-meta .fx-pro .pro{width:16px;height:16px;font-size:10px;box-shadow:none}
+html.look-new body #view .th-row :is(.fx-note,.th-next){font-size:12px;color:var(--mute)}
+html.look-new body #view .th-row .fx-num b{font:600 var(--t-2xl)/1 var(--f-display);font-style:normal;font-variant-numeric:tabular-nums}
+html.look-new body #view .th-row .fx-num small{font-size:12px;color:var(--mute)}
+/* The sheet's colour bands are for official scores. A season average shown before games start stays plain. */
+html.look-new body #view .th-row.up .fx-num .point-value{color:var(--ink)}
+html.look-new body #view .th-days{display:none;grid-column:1/-1}
+html.look-new body #view .th-days .fx-days>span{font-size:12px;border-radius:0}
+html.look-new body #view .th-days .fx-days>span.on{background:var(--s3)}
+html.look-new body #view .th-days .fx-nomatch{font-size:12px}
+
+/* Other teams: round crests, an orange line under the one on screen */
+html.look-new body #view .fx-teams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-2) var(--sp-1);margin:0;overflow:visible}
+html.look-new body #view .fx-teams a{flex:none;min-height:64px;padding:var(--sp-1) 2px 6px;background:none;clip-path:none;border-bottom:3px solid transparent;font:500 12px/1.2 var(--f-body)}
+html.look-new body #view .fx-teams a[aria-current]{background:none;box-shadow:none;border-bottom-color:var(--hot);font-weight:700}
+html.look-new body #view .fx-teams .crest{width:40px;height:40px;border-radius:50%;clip-path:none}
+html.look-new body #view .fx-teams a span{max-width:100%}
+
+/* The two fold-out rows */
+html.look-new body #view .th-more{margin-top:var(--sp-4);background:var(--panel)}
+html.look-new body #view .th-more .hchange{margin:0;padding:0;background:none;clip-path:none;color:var(--mute)}
+html.look-new body #view .th-more .hchange+.hchange{border-top:1px solid var(--line)}
+html.look-new body #view .th-more summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 var(--sp-3);font:600 var(--t-md)/1.2 var(--f-body);color:var(--ink);list-style:none}
+html.look-new body #view .th-more summary::-webkit-details-marker{display:none}
+html.look-new body #view .th-more summary::after{content:"›";color:var(--ink3);font-size:20px}
+html.look-new body #view .th-more [open]>summary::after{transform:rotate(90deg)}
+html.look-new body #view .th-more [open]{padding-bottom:var(--sp-3)}
+html.look-new body #view .th-more .hchange>:not(summary){margin-left:var(--sp-3);margin-right:var(--sp-3)}
+
+/* Phone: name and score on the first line; role, pro team and small print run the full width underneath. */
+@media (max-width:699px){
+  html.look-new body #view .th-row{row-gap:var(--sp-1)}
+  html.look-new body #view .th-who{display:contents}
+  html.look-new body #view .th-row>.portrait{grid-row:1/3;align-self:start}
+  html.look-new body #view .th-who .nm{grid-column:2;grid-row:1}
+  html.look-new body #view .th-row .fx-num{grid-column:3;grid-row:1}
+  html.look-new body #view .th-row :is(.th-meta,.th-next){grid-column:2/-1}
+}
+@media (min-width:700px){
+  html.look-new body #view .th-hero>div{font-size:var(--t-md)}
+  html.look-new body #view .th-acts{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+  html.look-new body #view .fx-teams{grid-template-columns:repeat(8,minmax(0,1fr))}
+}
+/* PC: one column of rows with the three-day strip, and the league rail on the right even in a narrow window. */
+@media (min-width:1100px){
+  html.look-new body[data-view=home] #view{display:block}
+  html.look-new body[data-view=home] main.wrap{grid-template-columns:minmax(0,1fr) 270px}
+  html.look-new body[data-view=home] main.wrap>#side{display:block;grid-column:2;grid-row:3}
+  html.look-new body #view .th-hero,html.look-new body #view .th-week{padding:var(--sp-3) var(--sp-4)}
+  html.look-new body #view .th-days{display:block}
+  html.look-new body #view .th-next{display:none}
+}
