@@ -1205,6 +1205,7 @@ table.dt .playerRole>.tag,.rt .playerRole>.tag{margin:0}
 
 /* Matchup · weekly scoreboard */
 #picker .route-menu select{min-width:0}
+#picker .mp-period{margin:12px auto 0}
 .weekly-board{width:100%;table-layout:fixed;margin-top:12px}
 .weekly-board :is(th,td){padding:10px 3px;overflow-wrap:anywhere}
 .weekly-board :is(th,td):first-child{width:7%;color:var(--mute)}

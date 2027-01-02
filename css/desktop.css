@@ -108,7 +108,7 @@ html body #view .mp-card>:is(.ptag,.mp-player-series,.d-days){grid-column:1/-1;g
 /* All scores: the four matchups two by two */
 body:has(.d-grid) main.wrap>#side,body:has(.d-grid) #ptitle,body:has(.d-grid) #view>.d-hide,body:has(.d-grid) #picker .subtabs{display:none}
 body:has(.d-grid) main.wrap>#view{grid-column:1/-1}
-body:has(.d-grid) #picker .route-menu{margin:0 0 10px}
+body:has(.d-grid) #picker .mp-period{margin:0 0 10px;max-width:420px}
 #view .d-scores h2{font-size:38px;margin:0;line-height:1.1}
 .d-sub{margin:0 0 14px;color:var(--mute);font-size:14px}
 .d-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
