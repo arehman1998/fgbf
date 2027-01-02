@@ -139,7 +139,7 @@ assert.match(event,/href="#event" aria-label="Previous period"/);
 assert.match(event,/<option value="event\/1\.1" selected>Week 3 · Qualifier 1<\/option>/);
 assert.match(event,/mp-arrow disabled/);
 assert.doesNotMatch(event,/999\.00|data-event-name=/);
-assert.match(event,/Player scores appear after the first stats are posted/);
+assert.match(event,/Player scores appear here once Qualifier 1 starts/);
 console.log("PASS shared Event header period selector, chronological arrows, selected dates, boundary controls, historical scores and future placeholders");
 
 // Desktop strip: all four matchups, one marked current, no live number shown before play starts.
