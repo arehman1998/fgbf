@@ -716,12 +716,18 @@
     const up = phase === "up", avg = Number.isFinite(st?.avg) ? pointValue(st.avg) : null;
     const act = swapKey ? `data-lupick="${esc(swapKey)}" aria-pressed="${LU.sel === swapKey}"${LU.busy ? " disabled" : ""} aria-label="${bench ? "Bench" : "Starter"} ${esc(base.player)}, tap to swap"`
       : `data-player="${esc(base.player)}" data-match-period="${esc(g.id)}" data-match-owner="${esc(id)}" aria-label="${esc(base.player)} · ${esc(periodName(g.id))} stats"`;
-    return `<button type="button" class="mp-card${bench ? " mp-bench" : ""}${swapKey ? " mp-swap" : ""}" ${act}>
+    // New look, phones: one line with the player's next pro match (the PC layout shows the three-day strip instead).
+    let when = "";
+    if (NEWLOOK && up && g.id === D.period.id && !g.final) {
+      const m = proMatches(base, g.id).find(x => Date.parse(x.start) > Date.now() - 36e5);
+      when = `<span class="mp-when">${m ? `${ymd(etDate(m.start), { weekday: "short" })} ${etClock(m.start)}` : "No match posted yet"}</span>`;
+    }
+    return `<button type="button" class="mp-card${bench ? " mp-bench" : ""}${swapKey ? " mp-swap" : ""}${up ? " mp-up" : ""}" ${act}>
       ${portrait(base)}<span class="mp-player-meta"><strong class="nm ${roleCls(base.role)}">${esc(base.player)}</strong>${roleBadge(base,base.role || "—")}</span>
       <span class="mp-player-numbers"><strong class="sc">${up ? avg ?? "—" : scoreHtml}</strong><small>${up ? "avg" : avg ? "avg " + avg : "event pts"}</small></span>
       ${g.id === D.period.id && !g.final && base.flag ? flagTag(base.flag) : ""}
       ${up ? "" : `<span class="mp-player-series">${matchupOrbs(g,info)}</span>`}
-      ${up && g.id === D.period.id && !g.final ? `<span class="d-days d-only">${dayStrip(base)}</span>` : ""}
+      ${up && g.id === D.period.id && !g.final ? `<span class="d-days d-only">${dayStrip(base)}</span>` : ""}${when}
     </button>`;
   }
   function matchupPairs(g,left,right,a,b,part) {

@@ -127,6 +127,34 @@ async function actions(browser, site, look) {
     assert.deepEqual(s.errors, []); await s.context.close();
   }
 
+  // Matchup in the new look: same official numbers as the current look, a next-match line only in the new one, and
+  // nothing overlapping in a player row at 360.
+  const matchup = {};
+  for (const look of [null, 'new']) for (const hash of ['#matchup', '#match/min1.1/ar']) {
+    s = await open(browser, site, { look, hash });
+    await s.page.waitForSelector('.mp-pairs .mp-card');
+    matchup[look + hash] = await s.page.evaluate(() => ({
+      totals: [...document.querySelectorAll('.mp-side .mtot')].map(x => x.textContent.trim()),
+      badge: document.querySelector('.mp-mid .status').textContent.trim(),
+      results: [...document.querySelectorAll('.mp-result')].map(x => x.textContent.trim()),
+      players: [...document.querySelectorAll('.mp-card')].map(c => [c.querySelector('.nm')?.textContent, c.querySelector('.sc')?.textContent.trim(), c.classList.contains('mp-bench')])
+    }));
+    assert.equal(await s.page.locator('.mp-when').count(), look && hash === '#matchup' ? 12 : 0);
+    if (look) {
+      assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.mp-card')].filter(c => {
+        const box = q => c.querySelector(q)?.getBoundingClientRect(), b = box('.mp-player-numbers small'), n = box('.nm'), sc = box('.sc');
+        const hit = (x, y) => x && y && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1;
+        // The role tag and pro logo themselves, not the row that holds them (that row is wider than what it shows).
+        return [...c.querySelectorAll('.playerRole > *')].some(x => hit(x.getBoundingClientRect(), b)) || hit(n, sc);
+      }).map(c => c.querySelector('.nm').textContent)), [], hash + ': no overlap in a player row');
+      assert.equal(await s.page.evaluate(() => [...document.querySelectorAll('.mp-bench .nm')].every(x => getComputedStyle(x).fontStyle === 'italic') && [...document.querySelectorAll('.mp-card:not(.mp-bench) .nm')].every(x => getComputedStyle(x).fontStyle === 'normal')), true, 'bench italic, starters upright');
+      assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    assert.deepEqual(s.errors, []); await s.context.close();
+  }
+  for (const hash of ['#matchup', '#match/min1.1/ar']) assert.deepEqual(matchup['new' + hash], matchup['null' + hash], hash + ': same numbers in both looks');
+  assert.equal(matchup['new#match/min1.1/ar'].badge, 'Final');
+
   const before = await actions(browser, site, null), after = await actions(browser, site, 'new');
   assert.equal(Object.keys(before).length, 7);
   assert.deepEqual(after, before, 'same requests in both looks');

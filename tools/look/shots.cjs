@@ -52,7 +52,7 @@ const sizes = [
     await board.setViewportSize({ width: w * 2 + 48, height: 600 });
     await board.setContent(`<body style="margin:0;padding:16px;background:#777;display:flex;gap:16px;align-items:flex-start;font:700 14px sans-serif;color:#fff">${
       pair.map((b, i) => `<div style="width:${w}px"><p style="margin:0 0 8px">${i ? 'New look (preview)' : 'Current site'}</p><img style="width:100%;display:block" src="data:image/png;base64,${b}"></div>`).join('')}</body>`);
-    await board.screenshot({ path: path.join(out, `${screen}-${size}.jpg`), type: 'jpeg', quality: 80, fullPage: true });
+    await board.screenshot({ path: path.join(out, `${screen.replace(/[^a-z0-9.]+/gi, '-')}-${size}.jpg`), type: 'jpeg', quality: 80, fullPage: true });
     await board.close();
   }
   await browser.close(); site.close();

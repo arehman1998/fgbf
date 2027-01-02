@@ -101,3 +101,106 @@ html.look-new .acct .fine{margin:0;padding:var(--sp-3);border-top:1px solid var(
   html.look-new #dnav .d-waiver{color:var(--on-hot);--c:var(--cut-s)}
 }
 html.look-new :is(#dnav,.bnav,#subtabs) .tbadge{background:var(--hot);color:var(--on-hot);box-shadow:none}
+
+/* ---- Step 3: Matchup ---- */
+
+/* Week switcher: neutral, no teal */
+html.look-new body #view .mp-period{gap:var(--sp-1)}
+html.look-new body #view .mp-arrow{background:var(--panel);border:0;border-radius:var(--r);color:var(--ink)}
+html.look-new body #view .mp-period-choice select{background:var(--panel);border:0;border-radius:var(--r);font:600 var(--t-md)/1.1 var(--f-body)}
+html.look-new body #view .mp-period-choice small{font-size:12px}
+html.look-new body #view .mp-period :is(select,a):focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+
+/* Scoreboard. Official numbers on top; anything estimated is below a dashed line and says so. */
+html.look-new body #view .mp-scoreboard{background:var(--panel);box-shadow:none;border:0;border-top:3px solid var(--hot);padding:var(--sp-4) var(--sp-3) var(--sp-3);--c:var(--cut-m)}
+html.look-new body #view .mp-scoreboard::before{display:none}
+html.look-new body #view .mp-side.mp-winner,html.look-new body #view .mp-side.mp-defeated{background:none;border-color:transparent}
+html.look-new body #view .mp-winner .crest{box-shadow:none}
+html.look-new body #view .mp-record{font-size:12px;color:var(--mute)}
+html.look-new body #view .mp-you{font-size:12px;color:var(--hot-text)}
+html.look-new body #view .mp-side .mtot{font-weight:600;font-style:normal}
+html.look-new body #view .mp-result{min-height:0;padding:0;border:0;background:none;font:700 12px/1 var(--f-body);letter-spacing:.06em;color:var(--ink)}
+html.look-new body #view .mp-result.mp-loss{color:var(--mute)}
+html.look-new body #view .mp-mid{font-size:12px;color:var(--mute);gap:6px}
+html.look-new body #view .mp-mid small{padding:3px 6px;border:1px dashed var(--ink3);border-radius:var(--r);font:700 12px/1 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+html.look-new body #view :is(.mp-projection,.mp-project-score,.mp-remaining){font-size:12px;color:var(--mute);font-weight:500}
+html.look-new body #view .mp-project-score .owner-points{font:600 var(--t-lg)/1 var(--f-display);color:var(--ink)}
+html.look-new body #view .mp-winbar{height:6px;margin:var(--sp-2) 0 0;background:var(--s3);border-radius:3px}
+html.look-new body #view .mp-winbar span{background:var(--hot);border-radius:0}
+
+/* The other matchups: neutral tiles, an orange line under the one on screen */
+html.look-new body #view .mp-scoreboard .mp-carousel-nav{border-top:1px solid var(--line)}
+html.look-new body #view .mp-carousel-nav .mp-arrow{color:var(--mute)}
+html.look-new body #view .mp-dots a{opacity:1;border:0;border-bottom:3px solid transparent;border-radius:var(--r);clip-path:none;background:var(--panel2)}
+html.look-new body #view .mp-dots a[aria-current=page]{border-bottom-color:var(--hot);background:var(--s3)}
+html.look-new body #view .mp-dot-crests .crest{box-shadow:none}
+
+/* Starters: one card, rows divided by lines. Bench: the same rows in a dashed box, names italic. */
+html.look-new body #view .mp-pairs{gap:0;background:var(--panel);--c:var(--cut-m);clip-path:var(--cut)}
+html.look-new body #view .mp-pairs:has(.mp-bench){background:none;clip-path:none;border:1px dashed var(--line);border-radius:var(--r)}
+html.look-new body #view .mp-card{background:none;border:0;border-radius:0;box-shadow:none;clip-path:none}
+html.look-new body #view .mp-card:nth-child(even){border-left:1px solid var(--line)}
+html.look-new body #view .mp-card:nth-child(n+3){border-top:1px solid var(--line)}
+html.look-new body #view .mp-card:is(:hover,:focus-visible){background:var(--panel2)}
+html.look-new body #view .mp-card:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+html.look-new body #view .mp-player-meta .nm{font:600 var(--t-md)/1.2 var(--f-body);font-style:normal;text-transform:none}
+html.look-new body #view .mp-bench .mp-player-meta .nm{font-style:italic}
+html.look-new body #view .mp-bench .portrait{opacity:.8}
+html.look-new body #view .mp-player-meta .tag{font-size:12px;padding:1px 4px}
+html.look-new body #view .mp-player-numbers .sc{font:600 var(--t-xl)/1 var(--f-display);font-style:normal;font-variant-numeric:tabular-nums}
+html.look-new body #view .mp-player-numbers :is(small,.pst){font-size:12px}
+/* The sheet's colour bands are for official scores. A season average shown before games start stays plain. */
+html.look-new body #view .mp-card.mp-up .sc .point-value{color:var(--mute)}
+html.look-new body #view .mp-when{grid-column:1/-1;font-size:12px;color:var(--mute);white-space:nowrap}
+html.look-new body #view .mp-card:nth-child(even) .mp-when{text-align:right}
+html.look-new body #view .mp-card.mp-swap{outline:1px dashed var(--hot);outline-offset:-1px}
+html.look-new body #view .mp-card.mp-swap[aria-pressed=true]{outline:2px solid var(--hot);outline-offset:-2px;background:var(--panel2)}
+html.look-new body #view .mp-lineups h3{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-2);margin:var(--sp-5) 0 var(--sp-2);font-size:var(--t-xl)}
+html.look-new body #view .mp-lineups h3::before{content:"/";color:var(--hot);margin-right:6px}
+html.look-new body #view .mp-lineups h3 .sub{margin-left:auto;font:600 12px/1.2 var(--f-body);font-style:normal;letter-spacing:.08em;color:var(--ink3)}
+html.look-new body #view :is(.mp-note,.mp-preview,.mp-no-series){font-size:12px}
+html.look-new body #view .mp-legend{font-size:12px}
+html.look-new body #view .mp-ring.w{border-color:var(--win)}html.look-new body #view .mp-ring.l{border-color:var(--loss)}
+
+/* Buttons and the two fold-out rows */
+html.look-new body #view .mp-swapbar button{border:1px solid var(--line);border-radius:var(--r);color:var(--ink)}
+html.look-new body #view .mp-swapact .mp-swapsave:not(:disabled){border-color:var(--hot);color:var(--on-hot)}
+html.look-new body #view .mp-cta{background:var(--hot);color:var(--on-hot);--c:var(--cut-s)}
+html.look-new body #view :is(.mp-secondary,.mp-owner-action a){flex:1;min-height:44px;border:0;border-radius:var(--r);background:var(--panel2);color:var(--ink);font:700 var(--t-md)/1.15 var(--f-body)}
+html.look-new body #view .sharebtn{border:0;border-radius:var(--r);background:var(--panel2);color:var(--ink);font:700 var(--t-md)/1.15 var(--f-body)}
+html.look-new body #view .mp-extra{margin-top:var(--sp-3);padding:0;border:0;background:var(--panel);color:var(--mute)}
+html.look-new body #view .mp-extra+.mp-extra{margin-top:0;border-top:1px solid var(--line)}
+html.look-new body #view .mp-extra>summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 var(--sp-3);font:600 var(--t-md)/1.2 var(--f-body);color:var(--ink);list-style:none}
+html.look-new body #view .mp-extra>summary::-webkit-details-marker{display:none}
+html.look-new body #view .mp-extra>summary::after{content:"›";color:var(--ink3);font-size:20px}
+html.look-new body #view .mp-extra[open]>summary::after{transform:rotate(90deg)}
+html.look-new body #view .mp-extra[open]{padding-bottom:var(--sp-3)}
+html.look-new body #view .mp-extra>:not(summary){margin-left:var(--sp-3);margin-right:var(--sp-3)}
+
+@media (min-width:1100px){
+  html.look-new body #view .mp-when{display:none}
+  html.look-new body #view .mp-player-meta .nm{font-size:var(--t-lg)}
+  html.look-new body #view .mp-player-numbers .sc{font-size:28px}
+  html.look-new body #view .mp-scoreboard{padding:var(--sp-4) var(--sp-5)}
+  html.look-new body #view .d-strip a{background:var(--panel)}
+}
+html.look-new body #view .mp-identity{align-items:flex-start;min-height:56px}
+/* Phone and tablet rows: picture, name and score on the first line; role, pro team and the small print on the second. */
+@media (max-width:1099px){
+  html.look-new body #view .mp-card{grid-template-columns:30px minmax(0,1fr) auto;column-gap:6px;row-gap:4px;padding:10px 8px;align-items:center}
+  html.look-new body #view .mp-card:nth-child(even){grid-template-columns:auto minmax(0,1fr) 30px}
+  html.look-new body #view .mp-card :is(.mp-player-meta,.mp-player-numbers){display:contents}
+  html.look-new body #view .mp-card>.portrait{grid-row:1;grid-column:1}
+  html.look-new body #view .mp-card .nm{grid-row:1;grid-column:2}
+  html.look-new body #view .mp-card .sc{grid-row:1;grid-column:3;text-align:right}
+  html.look-new body #view .mp-card .playerRole{grid-row:2;grid-column:1/3;flex-wrap:nowrap}
+  /* The small print may run left under the name's column, so a long "avg 88.31" never squeezes the name. */
+  html.look-new body #view .mp-card .mp-player-numbers small{grid-row:2;grid-column:3;justify-self:end;margin-left:-40px;white-space:nowrap}
+  html.look-new body #view .mp-card:nth-child(even)>.portrait{grid-column:3}
+  html.look-new body #view .mp-card:nth-child(even) .nm{text-align:right}
+  html.look-new body #view .mp-card:nth-child(even) .sc{grid-column:1;text-align:left}
+  html.look-new body #view .mp-card:nth-child(even) .playerRole{grid-column:2/4;justify-content:flex-start}
+  html.look-new body #view .mp-card:nth-child(even) .mp-player-numbers small{grid-column:1;justify-self:start;margin:0 -40px 0 0}
+  html.look-new body #view .mp-card>:is(.ptag,.mp-player-series,.mp-when){grid-column:1/-1}
+  html.look-new body #view .mp-card.mp-empty{grid-template-columns:1fr}
+}
