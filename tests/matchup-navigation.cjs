@@ -33,7 +33,7 @@ const context={
   crest:t=>"<img alt='"+t.id+"'>", portrait:p=>"<i>"+p.player+"</i>", canonName:String,
   playerTeamInfo:n=>({name:D.stats.find(s=>s.player===n)?.proTeam}),
   proSlug:n=>n.toLowerCase().replaceAll(" ","-"), roleOf:()=>null, roleBadge:()=>"<i>role</i>",
-  roleCls:()=>"", pstate:()=>({k:"pre"}), pscoreHtml:()=> "—", pscoreNum:p=>p.score,
+  roleCls:()=>"", NEWLOOK:false, pstate:()=>({k:"pre"}), pscoreHtml:()=> "—", pscoreNum:p=>p.score,
   oppName:c=>({HOU:"Houston Empire"})[c], playedOrb:(s,r)=>"<i class='ob "+(r?r.won?"w":"l":"neutral")+"'>"+s.opp+"</i>",
   eventStats:g=>g.id==="min1.1"?{[player.player.toLowerCase()]:archive}:{},
   eventSeries:(s,g)=>(s?.series||[]).filter(x=>x.periodId===g.id),
