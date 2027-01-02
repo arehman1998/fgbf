@@ -1,0 +1,41 @@
+/* New FGBF look (approved by Abdul, Jan 1 2027). PREVIEW ONLY: js/config.js loads this file when the address has
+   ?look=new, and every rule is under html.look-new. One pull request per screen builds on these tokens.
+   Dark only; the light theme is postponed. */
+html.look-new:root[data-theme]{
+  /* colour */
+  --bg:#0b0b0f;--panel:#16161d;--panel2:#20202a;--s3:#2c2c39;--line:#30303d;
+  --ink:#f4f1ea;--mute:#bab7c6;--ink3:#9794a6;--none:#bab7c6;
+  --hot:#ff6a2b;--on-hot:#160a04;--hot-text:#ff8a57;
+  --gold:#ffc857;--ar:#7fb2ff;--smg:#5fe08f;--alert:#ff6b6b;--drop:#ff6b6b;
+  --win:#5fe08f;--loss:#ff6b6b;--focus:#fff;
+  /* Status is never green or blue: those two mean SMG and AR/Flex. */
+  --prov:#ffc857;--fin:#f4f1ea;--up:#bab7c6;--live:#ff8a57;
+  /* type, space, shape, motion */
+  --f-display:"Barlow Condensed","Arial Narrow",sans-serif;--f-body:Inter,system-ui,sans-serif;
+  --t-xs:12px;--t-md:14px;--t-lg:16px;--t-xl:20px;--t-2xl:28px;--t-3xl:40px;
+  --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px;
+  --cut-s:6px;--cut-m:12px;--r:4px;--dur-1:120ms;--dur-2:220ms;--ease:cubic-bezier(.2,.7,.2,1)}
+
+html.look-new a{color:var(--hot-text)}
+
+/* Keyboard focus: one white ring. Drawn inside, because cut corners clip anything outside. */
+html.look-new body :is(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+
+/* Status badges: one language for every score. The .status classes come from the app; only their look changes. */
+html.look-new body .status{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:22px;padding:2px 7px;
+  border:1px solid var(--line);border-radius:var(--r);font:700 12px/1.2 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+html.look-new body .status.final{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+html.look-new body .status.prov{border-color:var(--gold);color:var(--gold)}
+html.look-new body .status.live{background:var(--hot);border-color:var(--hot);color:var(--on-hot)}
+html.look-new body .status.live::before{margin-right:0}
+html.look-new body #view .status{font-size:12px}
+/* The scoreboard's middle column is narrow on a phone. */
+html.look-new body #view :is(.mp-mid,.mp-score-top) .status{padding:2px 4px;letter-spacing:0;text-transform:none}
+
+/* Disabled buttons look disabled everywhere, not just faded. */
+html.look-new body :is(#view,dialog) button:disabled{background:var(--panel2);color:var(--ink3);border-color:var(--line);opacity:1;filter:none;box-shadow:none;cursor:not-allowed}
+
+/* The preview strip (added by js/config.js) */
+#look-strip{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 var(--sp-3);padding:0 var(--sp-3);
+  background:var(--s3);color:var(--ink);font:600 12px/1.3 var(--f-body)}
+#look-strip button{min-height:36px;padding:0;border:0;background:none;color:var(--hot-text);font:inherit;text-decoration:underline;cursor:pointer}
