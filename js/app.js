@@ -1080,30 +1080,37 @@
   // the k-th series against an opponent in an event = the k-th finished Breaking Point match between those two teams.
   // Map lines (K/D/Obj) exist only for the current period's scoring tab.
   const glDay = iso => new Date(iso).toLocaleDateString("en-US", { timeZone: C.timeZone, weekday: "short", month: "short", day: "numeric" });
-  function gameLog(p, bd) {
-    const ser = (p.series || []).filter(x => x.periodId && typeof x.score === "number");
-    if (!ser.length) return `<h3 class="pm">Game log</h3><p class="empty">No series on record yet.</p>`;
+  const finishedMatches = (periodId, pro) => (D.bp || []).filter(m => m.periodId === periodId && m.w && (m.t1 === pro || m.t2 === pro)).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const mapTable = maps => { const n = v => v ?? "—"; return `<table class="maps"><thead><tr><th>Mode</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead><tbody>${maps.map(r =>
+    `<tr><td>${esc(modeName(r[0]))}${r[9] ? `<span class="event-map-name">${esc(r[9])}</span>` : ""}</td><td class="num">${n(r[2])}</td><td class="num">${n(r[3])}</td><td class="num">${n(r[4])}</td><td class="num">${pointValue(r[5])}</td></tr>`).join("")}</tbody></table>`; };
+  // The sheet's series grouped by period, newest first, each with its Breaking Point match when one is found.
+  function logGroups(p, bd) {
     const pro = p.proTeam, groups = [];
-    ser.forEach((x, i) => { let g = groups.find(g => g.id === x.periodId); if (!g) groups.push(g = { id: x.periodId, rows: [] }); g.rows.push({ ...x, i }); });
-    const pinfo = id => (D.periods || []).find(x => x.id === id) || (D.period.id === id ? D.period : D.nextPeriod && D.nextPeriod.id === id ? D.nextPeriod : null);
-    const n = v => v ?? "—";
-    const body = groups.reverse().map(g => {
-      const bp = (D.bp || []).filter(m => m.periodId === g.id && m.w && (m.t1 === pro || m.t2 === pro)).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
-      const seen = {};
-      g.rows.forEach(x => { const k = seen[x.opp] = (seen[x.opp] || 0) + 1; x.m = bp.filter(m => m.t1 === x.opp || m.t2 === x.opp)[k - 1] || null; });
+    (p.series || []).filter(x => x.periodId && typeof x.score === "number")
+      .forEach((x, i) => { let g = groups.find(g => g.id === x.periodId); if (!g) groups.push(g = { id: x.periodId, rows: [] }); g.rows.push({ ...x, i }); });
+    return groups.reverse().map(g => {
+      const bp = finishedMatches(g.id, pro), seen = {};
+      const found = g.rows.map(x => { const k = seen[x.opp] = (seen[x.opp] || 0) + 1; return { x, m: bp.filter(m => m.t1 === x.opp || m.t2 === x.opp)[k - 1] || null }; });
       // Map lines for this period, when the player met this opponent once (the scoring tab can't split two series vs one team).
       const maps = x => { if (g.id !== D.period.id || !bd || g.rows.filter(y => y.opp === x.opp).length > 1) return [];
         return bd.modes.flatMap(m => m.maps.filter(r => oppName(r[0]) === x.opp).map(r => [m.mode, ...r])); };
+      return { id: g.id, rows: found.reverse().map(({ x, m }) => { const me = m ? (m.t1 === pro ? 1 : 2) : 0;
+        return { x, m, won: m && m.w === me, result: m ? (me === 1 ? m.s1 + "–" + m.s2 : m.s2 + "–" + m.s1) : "",
+          when: m && m.start ? `${glDay(m.start)}, ${etClock(m.start)}` : `Series ${x.i + 1}`, maps: maps(x) }; }) };
+    });
+  }
+  function gameLog(p, bd) {
+    const ser = (p.series || []).filter(x => x.periodId && typeof x.score === "number");
+    if (!ser.length) return `<h3 class="pm">Game log</h3><p class="empty">No series on record yet.</p>`;
+    const pinfo = id => (D.periods || []).find(x => x.id === id) || (D.period.id === id ? D.period : D.nextPeriod && D.nextPeriod.id === id ? D.nextPeriod : null);
+    const body = logGroups(p, bd).map(g => {
       const pi = pinfo(g.id), avg = p.avg;
-      const rows = g.rows.slice().reverse().map(x => {
-        const m = x.m, me = m ? (m.t1 === pro ? 1 : 2) : 0, won = m && m.w === me, mp = maps(x);
-        const res = m ? `<span class="gres ${won ? "w" : "l"}">${won ? "W" : "L"} ${me === 1 ? m.s1 + "–" + m.s2 : m.s2 + "–" + m.s1}</span>` : "";
-        const when = m && m.start ? `${glDay(m.start)}, ${etClock(m.start)}` : `Series ${x.i + 1}`;
+      const rows = g.rows.map(({ x, m, won, result, when, maps: mp }) => {
+        const res = m ? `<span class="gres ${won ? "w" : "l"}">${won ? "W" : "L"} ${result}</span>` : "";
         const line = `${proBadge(x.opp, x.oppLogo)}<span class="go"><span>vs ${esc(x.opp || "?")}</span><span class="sub">${res}${esc(when)}${m && m.round ? " · " + esc(m.round) : ""}</span></span>
           <b class="${typeof avg === "number" ? (x.score >= avg ? "hi" : "lo") : ""}">${pointValue(x.score)}</b>`;
         return mp.length ? `<li><details><summary class="glr">${line}<span class="car" aria-hidden="true">▾</span></summary>
-          <table class="maps"><thead><tr><th>Mode</th><th class="num">K</th><th class="num">D</th><th class="num">Obj</th><th class="num">Pts</th></tr></thead><tbody>${mp.map(r =>
-            `<tr><td>${esc(modeName(r[0]))}${r[9] ? `<span class="event-map-name">${esc(r[9])}</span>` : ""}</td><td class="num">${n(r[2])}</td><td class="num">${n(r[3])}</td><td class="num">${n(r[4])}</td><td class="num">${pointValue(r[5])}</td></tr>`).join("")}</tbody></table></details></li>`
+          ${mapTable(mp)}</details></li>`
           : `<li><div class="glr">${line}<span class="car"></span></div></li>`;
       }).join("");
       return `<h4 class="gev">${esc(periodName(g.id))}<span class="sub">${pi && pi.start ? esc(range(pi.start, pi.end)) + " · " : ""}${g.rows.length} series${g.id === D.period.id ? " · " + (D.period.status === "final" ? "Final" : "Provisional") : ""}</span></h4><ul class="glog">${rows}</ul>`;
@@ -1157,6 +1164,7 @@
     const score = periodScore(base.player);
     const bd = preEvent() ? null : (D.breakdown || {})[key];
     const splits = st ? [["Win", st.win], ["Loss", st.loss], ["S1", st.s1], ["S2", st.s2], ["S3", st.s3], ["S4+", st.s4], ["Online", st.online], ["LAN", st.lan]].filter(x => x[1] != null) : [];
+    if (NEWLOOK) return playerNew({ back, base, st, lp, pro, role, flag, benched, score, bd, splits });
     return `${back}<article class="ppage">
       <header class="ph pd-header">${portrait(base)}<div><h2 class="nm ${roleCls(role)}">${esc(base.player)}</h2>
         <p class="meta">${roleBadge(base, role || "Role not set")}<span>${esc(pro)}</span>${whereIs(base.player)}${benched ? "<span>bench</span>" : ""}</p></div></header>
@@ -1169,6 +1177,80 @@
         ${dashboardSeason(base.player)}
         ${splits.length ? `<h3 class="pm">Splits</h3><div class="kvs">${splits.map(([l, v]) => `<span class="kv"><span>${l}</span><b>${pointValue(v)}</b></span>`).join("")}</div>` : ""}${AVG_NOTE}</section>
       <section>${gameLog(st || base, bd)}</section></article>`;
+  }
+
+  // New look (?look=new): the same values as the page above, laid out as the approved mockup. Display only.
+  function playerNew({ back, base, st, lp, pro, role, flag, benched, score, bd, splits }) {
+    const name = base.player, o = ownerOf(name), info = playerTeamInfo(name);
+    const now = Date.now(), next = proMatches(name, D.period.id).find(m => Date.parse(m.start) > now);
+    const ser = (st?.series || []).filter(x => x.periodId && Number.isFinite(x.score));
+    const ss = window.FGBF_PLAYER_DASHBOARD.seriesSummary(st?.series);
+    const played = (D.stats || []).filter(p => p.series?.some(r => r.periodId && Number.isFinite(r.score)));
+    const rank = ss.count ? window.FGBF_PLAYER_DASHBOARD.rank(st?.avg, played.map(p => p.avg)) : null;
+    const cell = (l, v) => `<div><dt>${l}</dt><dd>${v}</dd></div>`;
+    const ids = [...new Set(ser.map(x => x.periodId))];
+    const over = ss.count ? `${ss.count} series${ids.length === 1 ? " · " + esc(periodName(ids[0])) : ""}` : "";
+    const labels = { Win: "In wins", Loss: "In losses" };
+    return `${back}<article class="ppage pn">
+      <header class="pn-hero">${portrait(base)}<div class="pn-id"><h2 class="nm ${roleCls(role)}">${esc(name)}</h2>
+          <p>${roleCls(role) ? `<span class="tag ${roleCls(role)}">${esc(role)}</span>` : `<span class="tag">${esc(role || "Role not set")}</span>`}${pro ? `${proLogo(name)}<span>${esc(pro)}</span>` : ""}</p>
+          <p>${o ? `${crest(o)}<span>On ${tname(o)}${benched ? " · bench" : ""}</span>` : `<span>${availLabel(name)}</span>`}</p></div>
+          <div class="pn-acts">${starBtn(name)}<button type="button" class="pbtn" data-cmp="${esc(name)}">⇄ Compare</button></div></header>
+        <div class="pn-side">
+          <div class="pn-now"><div><b>${esc(periodName(D.period.id))}</b>${next ? `<span>Next match ${esc(glDay(next.start))}, ${esc(etClock(next.start))}</span>` : ""}</div>
+            <strong>${pointValue(score)}</strong>${phaseBadge(D.period.status === "final" ? "final" : "provisional", periodPhase())}</div>
+          ${flag ? `<p class="pflag">${flagTag(flag, true)} <span class="sub">${esc(flag.source)}${flag.date ? ", " + esc(flag.date) : ""}</span></p>` : ""}
+          ${benched ? '<p class="fine">Bench: this score does not count toward the team total.</p>' : ""}
+        </div>
+      <div class="pn-news">${playerNews(name, pro)}</div>
+      <div class="pn-head"><h3>Season</h3><span>${over}</span></div>
+      ${ss.count ? `<div class="pn-card">
+        <dl class="pn-stats">${cell("Avg per series", pointValue(st?.avg))}${cell("Last 5 avg", pointValue(ss.last5))}${cell(rank ? "Rank of " + rank.count : "Fantasy rank", rank ? "#" + rank.position : "—")}${cell("Best series", pointValue(ss.best?.score))}</dl>
+        ${seriesBars(st, ser)}
+      </div>` : '<p class="empty">No series on record yet.</p>'}
+      ${splits.length ? `<div class="pn-splits">${splits.map(([l, v]) => `<span>${labels[l] || l} <b>${pointValue(v)}</b></span>`).join("")}</div>` : ""}
+      <section class="pn-maps" data-season-player="${esc(name)}" data-season-look="new">${seasonMapsNew(name)}</section>
+      ${AVG_NOTE}
+      <section class="pn-log">${gameLogNew(st || base, bd)}</section></article>`;
+  }
+  // The last eight series as bars, each with its sheet score; the dashed line is the sheet's season average.
+  function seriesBars(st, ser) {
+    const pro = st.proTeam, dates = new Map();
+    const seen = {};
+    ser.forEach((x, i) => {
+      const k = x.periodId + "|" + x.opp, n = seen[k] = (seen[k] || 0) + 1;
+      const m = finishedMatches(x.periodId, pro).filter(m => m.t1 === x.opp || m.t2 === x.opp)[n - 1];
+      dates.set(i, m?.start ? md(etDate(m.start)) : "S" + (i + 1));
+    });
+    const from = Math.max(0, ser.length - 8), shown = ser.slice(from), avg = Number.isFinite(st.avg) ? st.avg : null;
+    const top = Math.max(...shown.map(x => x.score), avg ?? 0) || 1, best = Math.max(...shown.map(x => x.score));
+    const pct = v => (Math.max(0, v) / top * 100).toFixed(1) + "%";
+    return `<figure class="pn-chart"><figcaption>${from ? "Last 8 series" : "Points per series"}${avg != null ? " · dashed line is season average" : ""}</figcaption>
+      <div class="pn-plot" role="img" aria-label="${esc("Fantasy points by series: " + shown.map(x => pts(x.score)).join(", ") + (avg != null ? ". Season average " + pts(avg) : ""))}">
+        ${avg != null ? `<i class="pn-avg" style="--h:${pct(avg)}"></i>` : ""}
+        ${shown.map(x => `<span class="pn-bar${x.score === best ? " best" : ""}" style="--h:${pct(x.score)}"><b>${pts(x.score)}</b><i></i></span>`).join("")}
+      </div><div class="pn-dates" aria-hidden="true">${shown.map((x, i) => `<span>${esc(dates.get(from + i))}</span>`).join("")}</div></figure>`;
+  }
+  // Kills, deaths, K/D and the per-mode cards show up by themselves once map stats exist; until then, one sentence.
+  function seasonMapsNew(name) {
+    const { entries, missing, waiting, totals, card } = seasonData(name), all = totals.overall;
+    if (!all.maps) return `<p class="pn-note">${waiting.length ? "Loading map stats…" : "Kills, deaths and per-mode numbers appear once map stats are in."}</p>`;
+    return `<div class="pn-card"><dl class="pn-stats">${[["K/D", dashNumber(all.kd)], ["Kills", all.paired ? all.kills : "—"], ["Deaths", all.paired ? all.deaths : "—"], ["Maps", all.maps]].map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join("")}</dl></div>
+      <div class="pd-mode-grid">${totals.modes.map(card).join("")}</div>
+      ${waiting.length ? '<p class="pn-note">Loading more map stats… totals are partial.</p>' : missing.length ? `<p class="pn-note">Map totals cover ${entries.length} of ${entries.length + missing.length} periods.</p>` : ""}`;
+  }
+  function gameLogNew(p, bd) {
+    const groups = logGroups(p, bd), head = badge => `<div class="pn-head"><h3>Game log</h3>${badge}</div>`;
+    if (!groups.length) return head("") + '<p class="empty">No series on record yet.</p>';
+    const badgeOf = id => matchupPeriods().find(g => g.id === id)?.final ? phaseBadge("final", "final") : id === D.period.id ? phaseBadge("provisional") : "";
+    const avg = p.avg;
+    return head(groups.length === 1 ? badgeOf(groups[0].id) : "") + groups.map(g => `${groups.length === 1 ? "" : `<h4 class="pn-ev"><span>${esc(periodName(g.id))}</span>${badgeOf(g.id)}</h4>`}<ul class="pn-rows">${g.rows.map(({ x, m, won, result, when, maps }) => {
+      const up = typeof avg === "number" ? x.score >= avg : null;
+      const line = `${m ? `<span class="pn-orb ${won ? "w" : "l"}" role="img" aria-label="Series ${won ? "win" : "loss"}">${won ? "W" : "L"}</span>` : '<span class="pn-orb none"></span>'}${proBadge(x.opp, x.oppLogo)}
+        <span class="pn-go"><b>vs ${esc(x.opp || "?")}</b><small>${m ? `<strong>${won ? "Won" : "Lost"} ${result}</strong> · ` : ""}${esc(when)}${m && m.round ? `<span class="pn-round"> · ${esc(m.round)}</span>` : ""}</small></span>
+        <span class="pn-pts"><b>${pointValue(x.score)}</b>${up == null ? "" : `<small>${up ? "▲ above avg" : "▼ below avg"}</small>`}</span>`;
+      return maps.length ? `<li><details><summary>${line}</summary>${mapTable(maps)}</details></li>` : `<li><div>${line}</div></li>`;
+    }).join("")}</ul>`).join("");
   }
 
   // ---- Compare: two players side by side, before a pickup or trade. Display only; higher number highlighted. ----
@@ -1518,7 +1600,7 @@
   function completedDashboardPeriods() {
     return matchupPeriods().filter(g=>g.final || (g.id === D.period.id && matchupPhase(g) !== "up"));
   }
-  function dashboardSeasonContents(name) {
+  function seasonData(name) {
     const key = canonName(name).toLowerCase(), a = window.FGBF_PLAYER_DASHBOARD;
     const st = (D.stats || []).find(p=>canonName(p.player).toLowerCase()===key), ss=a.seriesSummary(st?.series);
     const periods = completedDashboardPeriods();
@@ -1545,6 +1627,11 @@
         ${dashMetric(obj,m.objectiveMaps?n(m.objectives):"—")}${dashMetric(obj+" / map",fmt(m.objAvg))}${dashMetric("Mean map points",pointValue(m.pointsAvg))}${snd?dashMetric("Rounds",m.rounds?n(m.rounds):"—"):""}</div>
         ${m.paired!==m.maps || m.objectiveMaps!==m.maps || (snd&&m.roundMaps!==m.paired)?'<p class="pd-small">Some map stats missing; averages use available data.</p>':""}</article>`;
     };
+    return { st, ss, periods, entries, missing, waiting, totals, rank, card };
+  }
+  function dashboardSeasonContents(name) {
+    const { st, ss, periods, entries, missing, waiting, totals, rank, card } = seasonData(name), all = totals.overall;
+    const fmt = v=>dashNumber(v), n=v=>Number.isFinite(v)?String(v):"—";
     const coverage = periods.length ? `${entries.length} of ${periods.length} played/final periods checked` : "No played periods yet";
     return `<div class="pd-section-head"><h3>Season performance</h3><span class="pd-small">${esc(coverage)}</span></div>
       <div class="pd-season-grid">${dashMetric("Season avg / series",pointValue(st?.avg))}${dashMetric("Fantasy rank",dashRank(rank))}
@@ -1573,7 +1660,7 @@
     return [...document.querySelectorAll("[data-season-player]")].filter(el=>!el.closest("dialog") || el.closest("dialog").open);
   }
   function updateSeasonPanels() {
-    visibleSeasonPanels().forEach(el=>{el.innerHTML=dashboardSeasonContents(el.dataset.seasonPlayer);});
+    visibleSeasonPanels().forEach(el=>{el.innerHTML=(el.dataset.seasonLook ? seasonMapsNew : dashboardSeasonContents)(el.dataset.seasonPlayer);});
   }
   let seasonPump = false;
   async function pumpSeasonArchives() {
@@ -4123,7 +4210,7 @@
     const stand = `<section aria-labelledby="sdst"><div class="mhead"><h2 id="sdst">Standings</h2><a class="sub" href="#league">Full table ›</a></div><div class="sdlist">${st}</div></section>`;
     const order = (wo.length ? `<section aria-labelledby="sdwo"><div class="mhead"><h2 id="sdwo">Waiver order</h2><a class="sub" href="#moves">Moves ›</a></div><ol class="sdwo">${wo.map(x => `<li>${crest(x)}<span>${tname(x)}</span></li>`).join("")}</ol></section>` : "");
     const moves = `<section aria-labelledby="sdtx"><div class="mhead"><h2 id="sdtx">Recent moves</h2><a class="sub" href="#league">All ›</a></div>${txList(5, me)}</section>`;
-    el.innerHTML = (tab === "league" ? order : stand) + (tab === "team" || tab === "league" ? "" : order) + (tab === "activity" ? "" : moves);
+    el.innerHTML = (tab === "league" ? order : stand) + (tab === "team" || tab === "league" || (NEWLOOK && tab === "player") ? "" : order) + (tab === "activity" ? "" : moves);
   }
 
   // Header button follows the league calendar (2026-12-14 review). Waiver claims open → Submit Waiver Claims; free agency →

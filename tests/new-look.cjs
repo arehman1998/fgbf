@@ -413,6 +413,35 @@ async function actions(browser, site, look) {
   }
   assert.deepEqual(signin.new, signin.null, 'Sign-in: same fields and buttons in both looks');
 
+  // Player page in the new look: the same name, score, badge, news, averages, splits and game-log scores as the current
+  // look; the current site keeps its own layout; fits at every width.
+  const player = {};
+  for (const look of [null, 'new']) {
+    s = await open(browser, site, { look, hash: '#player/Simp' });
+    await s.page.waitForSelector('.ppage');
+    player[look] = await s.page.evaluate(look => {
+      const t = q => [...document.querySelectorAll(q)].map(x => x.textContent.trim());
+      return { score: t(look ? '.pn-now>strong' : '.ptot b'), badge: t(look ? '.pn-now .status' : '.ptot .status'), news: t('.pnews li, [aria-labelledby=ppn] .empty'),
+        avg: t(look ? '.pn-stats dd' : '.pd-season-grid strong').slice(0, 1), splits: t(look ? '.pn-splits b' : '.ppage .kvs b'), log: t(look ? '.pn-pts>b' : '.glog .glr>b') };
+    }, look);
+    assert.equal(await s.page.locator('.pn').count(), look ? 1 : 0);
+    if (look) {
+      assert.equal(await s.page.locator('.pn-bar').count(), 6);
+      assert.match(await s.page.locator('.pn-note').first().textContent(), /appear once map stats are in/);
+      for (const width of [360, 768, 1100, 1440]) {
+        await s.page.setViewportSize({ width, height: 800 });
+        assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'player page fits at ' + width);
+        assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('#view .pn *')].filter(x => !x.matches('.initials') && x.children.length === 0 && x.textContent.trim() && x.getClientRects().length && parseFloat(getComputedStyle(x).fontSize) < 12).map(x => x.className + ':' + x.textContent.trim().slice(0, 20))), [], 'no text under 12px at ' + width);
+      }
+      await s.page.setViewportSize({ width: 1100, height: 800 });
+      assert.ok(await s.page.evaluate(() => document.querySelector('#side').getBoundingClientRect().left >= document.querySelector('#view').getBoundingClientRect().right), 'rail on the right at 1100');
+      assert.equal(await s.page.locator('#side #sdwo').count(), 0, 'no waiver order beside a player');
+    }
+    assert.deepEqual(s.errors, []); await s.context.close();
+  }
+  assert.equal(player.new.log.length, 6);
+  assert.deepEqual(player.new, player.null, 'Player page: same score, badge, news, averages, splits and log in both looks');
+
   const before = await actions(browser, site, null), after = await actions(browser, site, 'new');
   assert.equal(Object.keys(before).length, 7);
   assert.deepEqual(after, before, 'same requests in both looks');
