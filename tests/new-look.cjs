@@ -332,6 +332,54 @@ async function actions(browser, site, look) {
   assert.match(await s.page.locator('[data-push-note]').textContent(), /blocked/);
   assert.equal(await s.page.locator('#push-settings button').count(), 0);
   await s.context.close();
+  // Trades in the new look: same offers, votes, choices and recent trades as the current look; the trade under review
+  // shows once; rules open on request; the same pair rules for sending; fits at every width; two columns on PC.
+  const trades = {};
+  for (const look of [null, 'new']) {
+    s = await open(browser, site, { look, hash: '#trades' });
+    await s.page.waitForSelector('#trnew');
+    trades[look] = await s.page.evaluate(() => ({
+      buttons: [...document.querySelectorAll('[data-tract]')].map(b => [b.dataset.tract, b.dataset.trid, b.disabled]),
+      mine: [...document.querySelectorAll('#trnew input[data-trside]')].map(x => x.value),
+      teams: [...document.querySelector('#trnew select').options].map(o => o.value),
+      ids: [...new Set([...document.querySelectorAll('#view .trade h3')].map(x => x.textContent))].sort()
+    }));
+    if (look) {
+      assert.equal(await s.page.locator('.trade h3', { hasText: 'T-902' }).count(), 1, 'under review shown once');
+      assert.equal(await s.page.locator('[data-veto-bar="T-902"] i.on').count(), 1);
+      assert.match(await s.page.locator('.tr-banner').textContent(), /^1 trade under review\..*T-902\..*You can vote below\.$/);
+      assert.equal(await s.page.locator('.tr-rules p').isVisible(), false);
+      await s.page.click('.tr-rules summary');
+      assert.match(await s.page.locator('.tr-rules p').textContent(), /4 vetoes stop it/);
+      await s.page.selectOption('#trnew select[name=to]', 'huq');
+      await s.page.check(`#trnew input[data-trside=give][value="${s.roster.ar[0]}"]`);
+      assert.equal(await s.page.locator('#trnew button[type=submit]').isDisabled(), true);
+      assert.match(await s.page.locator('#trnew > .tr-note').textContent(), /^1 for 0: both sides need the same number/);
+      await s.page.check(`#trnew input[data-trside=get][value="${s.roster.huq[0]}"]`);
+      assert.equal(await s.page.locator('#trnew button[type=submit]').isDisabled(), false);
+      assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('#trnew .tag')].filter(x => !x.textContent.trim()).length), 0, 'every player has a text tag');
+      for (const width of [360, 768, 1100, 1440]) {
+        await s.page.setViewportSize({ width, height: 800 });
+        assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'trades fits at ' + width);
+        assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.tr-new :is(.trbtns button, #trnew > button, select, .tr-chips label, summary)')].filter(b => b.getBoundingClientRect().height < 43.5).map(b => b.textContent)), [], '44px targets at ' + width);
+        assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.tr-new .trade, .tr-form')].filter(c => {
+          const box = c.getBoundingClientRect();
+          return [...c.querySelectorAll('.nm, .tag, .fx-pro, button')].some(x => x.getBoundingClientRect().right > box.right + 1);
+        }).map(c => c.textContent.trim().slice(0, 30))), [], 'nothing spills out of a card at ' + width);
+      }
+      assert.equal(await s.page.locator('.league-review').isVisible(), false, 'one line about the review');
+      assert.ok(await s.page.evaluate(() => document.querySelector('.tr-vote').getBoundingClientRect().left >= document.querySelector('.tr-in').getBoundingClientRect().right), 'votes beside offers on PC');
+      assert.ok(await s.page.evaluate(() => document.querySelector('#side').getBoundingClientRect().left >= document.querySelector('#view').getBoundingClientRect().right), 'rail on the right on PC');
+      assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('#view .tr-new *')].filter(x => !x.matches('.initials') && x.children.length === 0 && x.textContent.trim() && x.getClientRects().length && parseFloat(getComputedStyle(x).fontSize) < 12).map(x => x.className + ':' + x.textContent.trim().slice(0, 20))), [], 'no text under 12px');
+    }
+    assert.deepEqual(s.errors, []); await s.context.close();
+    // Signed out: the sign-in form, and the public trades.
+    s = await open(browser, site, { look, hash: '#trades', session: false });
+    await s.page.waitForSelector('#owner-login');
+    assert.equal(await s.page.locator('[data-tract], #trnew').count(), 0);
+    assert.deepEqual(s.errors, []); await s.context.close();
+  }
+  assert.deepEqual(trades.new, trades.null, 'Trades: same buttons, choices and trades in both looks');
 
   const before = await actions(browser, site, null), after = await actions(browser, site, 'new');
   assert.equal(Object.keys(before).length, 7);
