@@ -700,3 +700,37 @@ html.look-new body #view .tr-new .anbox.ask button>span:first-of-type{text-align
   html.look-new body[data-view=trades] main.wrap>#side{display:block;grid-column:2;grid-row:3}
 }
 html.look-new body #view .tr-new .fx-sect>span{font-size:12px}
+
+/* ---- Step 8: Sign-in ---- */
+/* The signed-out screen sits inside the normal header and tabs (css/signin.css steps aside in this look). */
+html.look-new body[data-view=signin] #view .owner-account:not(.acct){max-width:440px;margin:var(--sp-3) auto 0;padding:var(--sp-3);
+  background:var(--panel);--c:var(--cut-m);clip-path:var(--cut)}
+html.look-new body[data-view=signin] #view .owner-account:not(.acct)>h2{margin:0;font:700 24px/1.1 var(--f-display);font-style:italic;text-transform:uppercase;letter-spacing:0;color:var(--ink)}
+html.look-new body[data-view=signin] #view #owner-login{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3);max-width:none;margin:6px 0 0}
+html.look-new body[data-view=signin] #view #owner-login>*{margin:0}
+html.look-new body[data-view=signin] #view #owner-login .fine{padding:0;border:0;font-size:12px;line-height:1.45;color:var(--mute)}
+html.look-new body[data-view=signin] #view #owner-login .fine:first-child{font-size:13px}
+html.look-new body[data-view=signin] #view #owner-login label{display:grid;gap:var(--sp-1);min-width:0;font:700 12px/1.3 var(--f-body);color:var(--mute)}
+html.look-new body[data-view=signin] #view #owner-login :is(select,input[name=pin]){width:100%;min-width:0;min-height:48px;padding:0 var(--sp-3);
+  border:1px solid var(--line);border-radius:var(--r);background:var(--panel2);color:var(--ink);font:500 var(--t-lg)/1.2 var(--f-body)}
+html.look-new body[data-view=signin] #view #owner-login label.remember-owner{display:flex!important;align-items:center;gap:var(--sp-2);min-height:44px;font:500 var(--t-md)/1.3 var(--f-body);color:var(--ink)}
+html.look-new body[data-view=signin] #view #owner-login .remember-owner input{accent-color:var(--hot)}
+html.look-new body[data-view=signin] #view #owner-login .remember-owner+.fine{margin-top:calc(-1 * var(--sp-3))}
+html.look-new body[data-view=signin] #view :is(#owner-login button,.luform>button,.ownerbar button){width:100%;min-height:48px;margin:0;padding:0 var(--sp-3);border:0;border-radius:var(--r);
+  background:var(--panel2);color:var(--ink);font:700 var(--t-lg)/1 var(--f-body);text-decoration:none;cursor:pointer}
+html.look-new body[data-view=signin] #view #owner-login button[type=submit]:not(:disabled){background:var(--hot);color:var(--on-hot);border-radius:0;--c:var(--cut-s);clip-path:var(--cut)}
+html.look-new body[data-view=signin] #view #owner-login .lumsg{order:1;font-size:var(--t-md);line-height:1.45;border-radius:var(--r)}
+/* "Checking PIN…" and Cancel, in place of the form */
+html.look-new body[data-view=signin] #view .owner-account:not(.acct) .ownerbar{justify-content:center;gap:var(--sp-3);margin:var(--sp-3) 0 0;font-size:var(--t-md);color:var(--mute)}
+html.look-new body[data-view=signin] #view .owner-account:not(.acct) .ownerbar span{flex:none}
+/* Wider screens: Sign in and Continue as guest side by side */
+@media (min-width:700px){
+  html.look-new body[data-view=signin] #view #owner-login{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-2)}
+  html.look-new body[data-view=signin] #view #owner-login>*{grid-column:1/-1}
+  html.look-new body[data-view=signin] #view #owner-login>button{grid-column:auto}
+}
+/* PC: the card sits under the title on the left, and no league rail beside a sign-in form */
+@media (min-width:1100px){
+  html.look-new body[data-view=signin]:has(#owner-login) main.wrap>#side{display:none}
+  html.look-new body[data-view=signin] #view .owner-account:not(.acct){margin-left:0}
+}
