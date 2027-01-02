@@ -399,8 +399,8 @@
     const upcoming = matchupPhase(selected) === "up";
     const label = g => PHASE[matchupPhase(g)][1];
     const rowsOwner = selected.rows.find(r => r.owner === me)?.owner || selected.rows[0]?.owner;
-    const options = weeks.map(g => [link(g), esc(`${g.week != null ? "W" + g.week + " · " : ""}${periodName(g.id)} · ${label(g)}`)]);
-    $("#picker").innerHTML = matchupTabs(matchupRoute(selected, rowsOwner || me || D.teams[0].id), true, link(selected)) + routeMenu("Week", options, link(selected));
+    // Same period bar as the Matchup page: arrows either side, dates underneath.
+    $("#picker").innerHTML = matchupTabs(matchupRoute(selected, rowsOwner || me || D.teams[0].id), true, link(selected)) + periodSelector(weeks, selected, link);
     const rows = selected.rows.slice();
     if (!upcoming) rows.sort((a,b) => (b.points ?? -Infinity) - (a.points ?? -Infinity));
     const body = rows.map(r => {
