@@ -342,6 +342,30 @@ async function actions(browser, site, look) {
     assert.deepEqual(s.errors, []); await s.context.close();
   }
   assert.deepEqual(trades.new, trades.null, 'Trades: same buttons, choices and trades in both looks');
+  // Sign-in, signed out: the same form in both looks. The new one keeps the header and tabs, and guests get past it the same way.
+  const signin = {};
+  for (const look of [null, 'new']) {
+    s = await open(browser, site, { look, hash: '#signin', session: false });
+    await s.page.waitForSelector('#owner-login');
+    signin[look] = await s.page.evaluate(() => [...document.querySelectorAll('#owner-login :is(select,input,button)')].map(x => [x.tagName, x.type, x.name, x.required, x.textContent.trim()]));
+    assert.equal(await s.page.locator('header.top').isVisible(), !!look);
+    assert.equal(await s.page.locator('.bnav').isVisible(), !!look);
+    if (look) {
+      assert.equal(await s.page.locator('#ptitle').textContent(), 'Sign in');
+      for (const width of [360, 768, 1100]) {
+        await s.page.setViewportSize({ width, height: 800 });
+        assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sign-in fits at ' + width);
+        assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('#owner-login :is(select,input[name=pin],button,.remember-owner)')].filter(x => x.getBoundingClientRect().height < 43.5).map(x => x.tagName)), [], '44px targets at ' + width);
+        const [a, b] = await s.page.locator('#owner-login button').evaluateAll(xs => xs.map(x => x.getBoundingClientRect().top));
+        assert.equal(a === b, width >= 700, 'buttons side by side from 700px, at ' + width);
+      }
+    }
+    await s.page.click('[data-owner-guest]');
+    await s.page.waitForFunction(() => location.hash === '#matchup');
+    assert.equal(await s.page.evaluate(() => localStorage.getItem('fgbf-guest-v1')), '1');
+    assert.deepEqual(s.errors, []); await s.context.close();
+  }
+  assert.deepEqual(signin.new, signin.null, 'Sign-in: same fields and buttons in both looks');
 
   const before = await actions(browser, site, null), after = await actions(browser, site, 'new');
   assert.equal(Object.keys(before).length, 7);
