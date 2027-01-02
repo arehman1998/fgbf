@@ -231,3 +231,26 @@ section.fx-stand{padding:0;margin:0;overflow:hidden}
 .pnews{list-style:none;margin:0;padding:0}
 .pnews li{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-bottom:1px solid var(--line,#3334)}
 .ppage .meta .own{display:inline-flex;align-items:center;gap:5px}
+
+/* Review fixes, Jan 1 2027 */
+/* Matchup header: both totals sit on one line whatever the names do */
+#view .mp-identity{align-items:flex-start}
+@media(max-width:1099px){#view .mp-side{height:100%}#view .mp-identity{min-height:46px}#view .mp-team-name{font-size:18px}}
+/* Phone matchup cards: narrower name face, and a name can never run over the score */
+#view .mp-player-meta .nm{max-width:100%;min-width:0}
+@media(max-width:1099px){#view .mp-player-meta .nm{font:700 17px/1.15 "Barlow Condensed",Inter,sans-serif;letter-spacing:.01em}
+.pc>.sc{font:700 19px/1 "Barlow Condensed",Inter,sans-serif}.pc>.nm.long{font-size:15px}}
+/* Folded parts */
+.fold-players,.fold-rules{margin:0 0 12px}
+.fold-players>summary,.fold-rules>summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;font-size:14px;color:var(--mute)}
+.fold-players>summary::before,.fold-rules>summary::before{content:"▸";color:var(--hot)}
+.fold-players[open]>summary::before,.fold-rules[open]>summary::before{content:"▾"}
+.fold-players>summary::-webkit-details-marker,.fold-rules>summary::-webkit-details-marker{display:none}
+/* Free agents: name and tags stay on one line */
+.fx-fa .fx-name{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:nowrap}
+.fx-fa .fx-name .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-fa .fx-name .tag{flex:none}
+.fx-fa .fx-who{min-width:0;flex:1}
+/* Commissioner notes live on How scoring works only */
+body:not([data-view=scoring]) footer .about{display:none}
+#seasonbtn[hidden]{display:none}

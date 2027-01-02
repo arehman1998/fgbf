@@ -63,17 +63,17 @@ body[data-view=chat] main.wrap>#view{grid-column:1/-1}
 #view .mp-carousel-nav{display:none}
 #view .mp-scoreboard{padding:16px 18px}
 #view .mp-sides{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:center}
-#view .mp-side{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-auto-flow:row;column-gap:14px;align-items:center;border:0;background:none;padding:0}
-#view .mp-side .mp-identity{grid-column:1;grid-row:1/span 4;justify-content:flex-start;gap:14px}
-#view .mp-side>:not(.mp-identity){grid-column:2;justify-self:end}
-#view .mp-side .crest{width:64px;height:64px;font-size:20px}
-#view .mp-team-name{font-size:34px}
+/* Each side: crest and name on top, total and result underneath, so a name has the full width and never breaks inside a word */
+#view .mp-sides{align-items:start}
+#view .mp-side{display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:0;background:none;padding:0}
+#view .mp-sides>.mp-side:last-child{align-items:flex-end}
+#view .mp-side .mp-identity{justify-content:flex-start;align-items:center;gap:14px;min-height:64px;width:100%}
+#view .mp-side .crest{width:56px;height:56px;font-size:18px}
+#view .mp-team-name{font-size:32px}
 #view .mp-record{font-size:13px}
 #view .mp-side .mtot{font-size:54px}
 #view .mp-projection,#view .mp-project-score,#view .mp-remaining{font-size:13px}
-#view .mp-sides>.mp-side:last-child{grid-template-columns:auto minmax(0,1fr)}
-#view .mp-sides>.mp-side:last-child .mp-identity{grid-column:2;justify-content:flex-start}
-#view .mp-sides>.mp-side:last-child>:not(.mp-identity){grid-column:1;justify-self:start}
+#view .mp-mid{align-self:center}
 #view .mp-lineups{margin-top:14px;container-type:inline-size}
 #view .mp-pairs{gap:6px 10px}
 html body #view .mp-card{display:grid;grid-template-columns:48px minmax(0,1fr) auto;column-gap:10px;row-gap:6px;align-items:center;padding:9px 12px;text-align:left}

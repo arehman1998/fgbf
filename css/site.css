@@ -92,6 +92,8 @@ tr:last-child td{border-bottom:0}
 .mini .r.ld::after{content:"leading";font:600 11px Inter,sans-serif;color:var(--prov)}
 .series{padding:12px 0;border-top:1px solid var(--line)}.series:first-of-type{border-top:0}
 .sline{display:flex;align-items:center;gap:8px;font-weight:600;flex-wrap:wrap}
+.sline .pt{min-width:0;white-space:normal}.sline .pt.tbd{white-space:nowrap}
+@media (max-width:480px){.sline{gap:6px}.sline .pro{width:28px;height:28px}}
 .sline .pro{width:34px;height:34px;font-size:9px;border-radius:8px;padding:3px}
 .sline .v{color:var(--mute);font-weight:500}
 .when{font-size:13px;color:var(--mute);margin-bottom:6px}
@@ -1447,7 +1449,7 @@ body.xmas[data-view="team"]::before,body.xmas[data-view="team"]::after{opacity:.
 .mp-identity{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;max-width:100%;width:100%;min-height:45px}
 .mp-side .crest{width:48px;height:48px;font-size:16px;flex:none}
 .mp-team-details{text-align:left;min-width:0;display:grid;gap:4px}
-.mp-team-name{font:700 clamp(19px,4.6vw,27px)/1.07 "Barlow Condensed",Inter,sans-serif;overflow-wrap:anywhere;display:block}
+.mp-team-name{font:700 clamp(19px,4.6vw,27px)/1.07 "Barlow Condensed",Inter,sans-serif;overflow-wrap:break-word;display:block}
 .mp-sides>.mp-side:last-child .mp-identity{flex-direction:row-reverse}
 .mp-sides>.mp-side:last-child .mp-team-details{text-align:right}
 .mp-you{font:700 9px/1 Inter,sans-serif;color:var(--match-score-accent);text-transform:uppercase;display:inline-block;vertical-align:1px;padding-left:3px}
