@@ -155,6 +155,53 @@ async function actions(browser, site, look) {
   for (const hash of ['#matchup', '#match/min1.1/ar']) assert.deepEqual(matchup['new' + hash], matchup['null' + hash], hash + ': same numbers in both looks');
   assert.equal(matchup['new#match/min1.1/ar'].badge, 'Final');
 
+  // Team home in the new look: the same players, numbers and links as the current look; the week card's badge,
+  // estimate and lock time are the feed's; bench italic; nothing overlapping at 360; another team has no owner buttons.
+  const home = {};
+  for (const look of [null, 'new']) {
+    s = await open(browser, site, { look, hash: '#home' });
+    const row = look ? '.th-row' : '.fx-pc';
+    await s.page.waitForSelector(row);
+    home[look] = await s.page.evaluate(row => ({
+      players: [...document.querySelectorAll(row)].map(c => [c.dataset.player, c.querySelector('.nm').textContent, c.querySelector('.tag').textContent, c.querySelector('.fx-num b').textContent.trim(), c.querySelector('.fx-num small').textContent, !!c.closest('.bench')]),
+      quick: [...document.querySelectorAll('.fx-quick a, .th-quick a')].map(a => a.getAttribute('href')),
+      teams: [...document.querySelectorAll('.fx-teams a')].map(a => a.getAttribute('href')),
+      text: document.querySelector('#view').textContent
+    }), row);
+    assert.equal(home[look].players.length, 6);
+    for (const part of ['74%', 'Dec 24, 8:44 PM ET']) assert.ok(home[look].text.includes(part), part);
+    if (look) {
+      assert.equal(await s.page.locator('.th-week .status').textContent(), 'Upcoming');
+      assert.equal(await s.page.locator('.th-week .mtot').count(), 0, 'no totals before the period starts');
+      assert.match(await s.page.locator('.th-est').textContent(), /^Estimate74% win chanceProjected 325\.39$/);
+      assert.match(await s.page.locator('.th-lock').textContent(), /^Lineups lock in \dd \d\d:\d\d:\d\dFri, Jan 8, 10:00 AM ET$/);
+      assert.equal(await s.page.locator('#lock').isVisible(), false, 'one countdown, in the week card');
+      assert.deepEqual(await s.page.locator('.th-acts a').evaluateAll(xs => xs.map(x => x.getAttribute('href'))), ['#lineup', '#ar']);
+      assert.equal(await s.page.locator('.th-edit').getAttribute('href'), '#look');
+      assert.equal(await s.page.evaluate(() => [...document.querySelectorAll('.th-rows.bench .nm')].every(x => getComputedStyle(x).fontStyle === 'italic') && [...document.querySelectorAll('.th-rows:not(.bench) .nm')].every(x => getComputedStyle(x).fontStyle === 'normal')), true, 'bench italic, starters upright');
+      assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.th-row')].filter(c => {
+        const r = q => c.querySelector(q).getBoundingClientRect(), n = r('.nm'), sc = r('.fx-num'), m = r('.th-meta');
+        return n.right > sc.left + 1 || m.top < sc.bottom - 1 || [...c.querySelectorAll('.th-meta > *')].some(x => x.getBoundingClientRect().right > c.getBoundingClientRect().right);
+      }).map(c => c.dataset.player)), [], 'no overlap in a roster row');
+      assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('#view :is(.th-hero,.th-week,.th-quick,.th-rows,.fx-sect,.fx-teams) *, .th-more summary')].filter(x => !x.matches('.initials') && x.children.length === 0 && x.textContent.trim() && x.getClientRects().length && parseFloat(getComputedStyle(x).fontSize) < 12).map(x => x.className + ':' + x.textContent.trim().slice(0, 20))), [], 'no text under 12px');
+      assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      // A player row still opens the player card.
+      await s.page.click('.th-row'); await s.page.waitForSelector('dialog[open]');
+      await s.page.goto(site.url + '#roster/huq'); await s.page.waitForSelector('.th-hero');
+      assert.equal(await s.page.locator('.th-edit, .th-cta, .th-quick, .th-saved, .th-more').count(), 0, "another team: no owner buttons");
+      assert.equal(await s.page.locator('.th-row').count(), 6);
+      // PC keeps the three-day strip and puts the league rail on the right.
+      await s.page.setViewportSize({ width: 1100, height: 800 });
+      assert.equal(await s.page.locator('.th-days').first().isVisible(), true);
+      assert.equal(await s.page.locator('.th-next').first().isVisible(), false);
+      assert.ok(await s.page.evaluate(() => document.querySelector('#side').getBoundingClientRect().left >= document.querySelector('#view').getBoundingClientRect().right), 'rail on the right at 1100');
+      assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    assert.deepEqual(s.errors, []); await s.context.close();
+  }
+  const same = ({ players, quick, teams }) => ({ players, quick, teams });
+  assert.deepEqual(same(home.new), same(home.null), 'Team home: same players, numbers and links in both looks');
+
   const before = await actions(browser, site, null), after = await actions(browser, site, 'new');
   assert.equal(Object.keys(before).length, 7);
   assert.deepEqual(after, before, 'same requests in both looks');
