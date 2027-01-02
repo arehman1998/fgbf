@@ -294,6 +294,36 @@ async function actions(browser, site, look) {
   }
   assert.deepEqual(moves.new, moves.null, 'Moves: same choices, claim buttons, waiver order and facts in both looks');
 
+  // Team logo and name in the new look: same pictures, same save request (an upload too); fits at every width.
+  const picks = {};
+  for (const look of [null, 'new']) {
+    s = await open(browser, site, { look, hash: '#look' });
+    await s.page.waitForSelector('#look-form');
+    const gallery = await s.page.locator('.look-grid [data-look-logo]').evaluateAll(b => b.map(x => x.dataset.lookLogo));
+    await s.page.fill('[data-look-name]', 'Test Squad');
+    assert.equal(await s.page.locator('.look-preview strong').textContent(), 'Test Squad');
+    await s.page.click('[data-look-logo="g:crown"]');
+    assert.equal(await s.page.locator('[data-look-logo="g:crown"]').getAttribute('aria-pressed'), 'true');
+    if (look) {
+      for (const width of [360, 768, 1100, 1440]) {
+        await s.page.setViewportSize({ width, height: 800 });
+        assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'team logo fits at ' + width);
+        assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.lk-card :is(button, input:not([type=file]), .lk-upload)')].filter(b => b.getBoundingClientRect().height < 43.5).map(b => b.textContent)), [], '44px targets at ' + width);
+      }
+      assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('#view .lk-new *')].filter(x => !x.matches('.initials, input') && x.children.length === 0 && x.textContent.trim() && x.getClientRects().length && parseFloat(getComputedStyle(x).fontSize) < 12).map(x => x.className)), [], 'no text under 12px');
+    }
+    await s.page.click('#look-form button[type=submit]');
+    await until(() => posted(s.sent, 'team_save'));
+    const { entropy, ...body } = posted(s.sent, 'team_save');
+    await s.page.waitForSelector('.look .lumsg');   // answered, so the file box is enabled again
+    await s.page.setInputFiles('[data-look-file]', 'icons/icon-192.png');
+    await s.page.waitForSelector('.look .lumsg.ok');
+    picks[look] = { gallery, body, upload: await s.page.locator('.look-preview img').getAttribute('src').then(x => x.slice(0, 23)) };
+    assert.deepEqual(s.errors, []); await s.context.close();
+  }
+  assert.deepEqual(picks.new, picks.null, 'Team logo: same pictures, upload and save request in both looks');
+  assert.equal(picks.new.gallery.length, 12);
+
   const before = await actions(browser, site, null), after = await actions(browser, site, 'new');
   assert.equal(Object.keys(before).length, 7);
   assert.deepEqual(after, before, 'same requests in both looks');
