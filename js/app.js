@@ -3889,7 +3889,7 @@
       else if (g === "manage" && (dots.moves || dots.lineup)) { a.insertAdjacentHTML("beforeend", rdot(true)); a.setAttribute("aria-label", "Team, something new"); }
       else a.removeAttribute("aria-label");
     });
-    const title = $("#ptitle"); if (title) title.textContent = NEWLOOK && tab === "alerts" ? "Alerts" : TITLES[grp] || "";
+    const title = $("#ptitle"); if (title) title.textContent = NEWLOOK && tab === "alerts" ? "Alerts" : NEWLOOK && tab === "signin" ? (owner?.ready ? "Account" : "Sign in") : TITLES[grp] || "";
     sideMenu(tab);
     // The hash #league also names the brand link, so the browser focuses it; let go of it.
     if (document.activeElement?.id === "league" && location.hash === "#league") document.activeElement.blur();
