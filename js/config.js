@@ -76,3 +76,27 @@ if (new URLSearchParams(location.search).get("backend") === "1") {
     tradeUrl: site === "main" ? window.FGBF_CONFIG.feedUrl : ""
   });
 }
+
+// New look preview (css/look.css): ?look=new turns it on for this browser, ?look=old turns it off again. It is
+// remembered so the installed app can show it too. Without it nothing on the site changes.
+(() => {
+  const asked = new URLSearchParams(location.search).get("look");
+  let saved = null;
+  try {
+    if (asked === "new") localStorage.setItem("fgbf-look", "new");
+    if (asked === "old") localStorage.removeItem("fgbf-look");
+    saved = localStorage.getItem("fgbf-look");
+  } catch (e) {}   // storage blocked: the address alone decides
+  if (asked === "old" || (asked !== "new" && saved !== "new")) return;
+  document.documentElement.classList.add("look-new");
+  const css = document.createElement("link");
+  // Not "?v=": the open-tab update check in app.js compares those with index.html, which doesn't list this file.
+  css.rel = "stylesheet"; css.href = "css/look.css?look=1";
+  document.head.appendChild(css);
+  const strip = document.createElement("div"), off = document.createElement("button");
+  strip.id = "look-strip"; strip.textContent = "New look preview";
+  off.type = "button"; off.textContent = "Back to the current look";
+  off.addEventListener("click", () => { const u = new URL(location.href); u.searchParams.set("look", "old"); location.replace(u); });
+  strip.appendChild(off);
+  document.body.prepend(strip);
+})();

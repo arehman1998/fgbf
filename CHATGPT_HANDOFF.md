@@ -185,6 +185,13 @@ and its own saved copies in the browser. A lineup save names the period the page
 is open. A claim, pickup, trade or vote carries a request id; the backend keeps its answer, so a repeat is done once.
 At the switch every owner turns alerts on again.
 
+**New look (preview, approved January 1, 2027).** Adding `?look=new` shows the redesign in progress on that browser and
+`?look=old` turns it off; nobody else sees a change. It is built one screen per pull request in `css/look.css`, every rule
+under `html.look-new`, with no change to requests, scoring, waivers, sign-in or permissions (`tests/new-look.cjs`
+compares what the page sends in both looks). `tools/look/shots.cjs <folder>` makes before and after screenshots. Making
+it the default needs the commissioner's yes. Roll back: revert the pull request and move `?v=` on `js/config.js` and
+`VERSION` in `sw.js` forward.
+
 ## 4. Workbook
 
 ### 4.1 Tabs in use
