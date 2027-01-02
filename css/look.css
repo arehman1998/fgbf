@@ -208,7 +208,7 @@ html.look-new body #view .mp-identity{align-items:flex-start;min-height:56px}
 /* ---- Step 4: Team home (Roster) ---- */
 
 /* The week card carries the lock countdown here, so the header's copy is hidden on this screen. */
-html.look-new body[data-view=home]:not(#_) header.top #lock{display:none}
+html.look-new body:is([data-view=home],[data-view=lineup]):not(#_) header.top #lock{display:none}
 
 /* Team card */
 html.look-new body #view .th-hero{display:flex;align-items:flex-start;gap:var(--sp-3);margin:0;padding:var(--sp-3);background:var(--panel);border:0;--c:var(--cut-m)}
@@ -253,10 +253,10 @@ html.look-new body #view .th-quick svg{width:20px;height:20px;fill:none;stroke:v
 html.look-new body #view .th-quick .tbadge{position:absolute;top:4px;right:4px;background:var(--hot);color:var(--on-hot);box-shadow:none}
 
 /* Starters: one card, rows divided by lines. Bench: the same rows in a dashed box, names italic. */
-html.look-new body[data-view=home] #view .fx-sect{margin:var(--sp-5) 0 var(--sp-2)}
-html.look-new body[data-view=home] #view .fx-sect h2{font-size:var(--t-xl)}
-html.look-new body[data-view=home] #view .fx-sect>span{font:600 12px/1.2 var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
-html.look-new body[data-view=home] #view .fx-sect.bench h2{font-size:var(--t-lg);color:var(--mute)}
+html.look-new body:is([data-view=home],[data-view=lineup]) #view .fx-sect{margin:var(--sp-5) 0 var(--sp-2)}
+html.look-new body:is([data-view=home],[data-view=lineup]) #view .fx-sect h2{font-size:var(--t-xl)}
+html.look-new body:is([data-view=home],[data-view=lineup]) #view .fx-sect>span{font:600 12px/1.2 var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+html.look-new body:is([data-view=home],[data-view=lineup]) #view .fx-sect.bench h2{font-size:var(--t-lg);color:var(--mute)}
 html.look-new body #view .th-rows{background:var(--panel);--c:var(--cut-m);clip-path:var(--cut)}
 html.look-new body #view .th-rows.bench{background:none;clip-path:none;border:1px dashed var(--line);border-radius:var(--r)}
 html.look-new body #view .th-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:var(--sp-3);row-gap:var(--sp-2);padding:var(--sp-3);cursor:pointer}
@@ -322,4 +322,88 @@ html.look-new body #view .th-more .hchange>:not(summary){margin-left:var(--sp-3)
   html.look-new body #view .th-hero,html.look-new body #view .th-week{padding:var(--sp-3) var(--sp-4)}
   html.look-new body #view .th-days{display:block}
   html.look-new body #view .th-next{display:none}
+}
+
+/* ---- Step 5: Lineup ---- */
+
+/* "Signed in as" bar on owner screens (Sign out lives in the account menu) */
+html.look-new body #view .ownerbar.who{display:flex;align-items:center;flex-wrap:nowrap;gap:var(--sp-2);margin:0 0 var(--sp-3);font-size:var(--t-md);color:var(--mute)}
+html.look-new body #view .ownerbar.who .crest{flex:none;width:24px;height:24px;font-size:10px;border-radius:50%;clip-path:none;box-shadow:none}
+html.look-new body #view .ownerbar.who>span{flex:1;min-width:0;overflow-wrap:anywhere}
+html.look-new body #view .ownerbar.who strong{color:var(--ink)}
+html.look-new body #view .ownerbar.who button{flex:none;display:inline-flex;align-items:center;gap:var(--sp-2);min-height:44px;padding:0 var(--sp-3);border:1px solid var(--line);border-radius:var(--r);background:none;color:var(--ink);font:700 var(--t-md)/1 var(--f-body)}
+html.look-new body #view .ownerbar.who svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+html.look-new body #view .lu-new{margin:0;padding:0;background:none;border:0;clip-path:none;box-shadow:none}
+html.look-new body #view .lu-form{display:block;margin:0}
+/* Status card: which period, its badge, the lock countdown and the last save */
+html.look-new body #view .lu-status{padding:var(--sp-3);background:var(--panel);border-top:3px solid var(--hot);--c:var(--cut-m);clip-path:var(--cut)}
+html.look-new body #view .lu-status .th-lock{margin-top:var(--sp-2)}
+html.look-new body #view .lu-status .th-lock.lockd{color:var(--ink);font-weight:600}
+html.look-new body #view .lu-hint{margin:0 0 var(--sp-2);font-size:12px;line-height:1.4;color:var(--mute)}
+html.look-new body #view .lu-hint b{color:var(--ink)}
+html.look-new body #view .lu-new .luwarn{margin:var(--sp-3) 0 0}
+
+/* Starters: one card of rows. Bench: the same rows in a dashed box, names italic. */
+html.look-new body #view .lu-rows{background:var(--panel);--c:var(--cut-m);clip-path:var(--cut)}
+html.look-new body #view .lu-rows.bench{background:none;clip-path:none;border:1px dashed var(--line);border-radius:var(--r)}
+html.look-new body #view .lu-row{display:grid;grid-template-columns:20px 36px minmax(0,1fr) auto;align-items:center;column-gap:var(--sp-2);width:100%;min-height:64px;margin:0;padding:var(--sp-3);
+  border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);font:inherit;text-align:left}
+html.look-new body #view button.lu-row{cursor:pointer}
+html.look-new body #view button.lu-row:hover{background:var(--panel2)}
+html.look-new body #view .lu-rows>*+*{border-top:1px solid var(--line)}
+html.look-new body #view .lu-row[aria-pressed=true]{background:var(--panel2);outline:2px solid var(--hot);outline-offset:-2px}
+html.look-new body #view .lu-row .sl{font:600 var(--t-md)/1 var(--f-display);color:var(--ink3);text-align:center}
+html.look-new body #view .lu-row>.portrait{width:36px;height:36px}
+html.look-new body #view .lu-rows.bench .portrait{opacity:.8}
+html.look-new body #view .lu-who{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0}
+html.look-new body #view .lu-who .nm{font:600 var(--t-lg)/1.2 var(--f-body);font-style:normal;overflow-wrap:anywhere}
+html.look-new body #view .lu-rows.bench .nm{font-style:italic}
+html.look-new body #view .lu-meta{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-1) 6px;min-width:0}
+html.look-new body #view .lu-meta .tag{margin:0;font-size:12px;line-height:1.2;padding:1px 4px;border-radius:var(--r);white-space:nowrap}
+html.look-new body #view .lu-meta .ptag{font-size:12px}
+html.look-new body #view .lu-meta .fx-pro{width:20px;height:20px;clip-path:none;border-radius:3px}
+html.look-new body #view .lu-meta .fx-pro .pro{width:16px;height:16px;font-size:10px;box-shadow:none}
+html.look-new body #view .lu-next{font-size:12px;color:var(--mute)}
+html.look-new body #view .lu-num{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+html.look-new body #view .lu-num b{font:600 var(--t-xl)/1 var(--f-display);font-style:normal;font-variant-numeric:tabular-nums}
+html.look-new body #view .lu-num .point-value{color:var(--ink);background:none;padding:0}
+html.look-new body #view .lu-num small{font-size:12px;color:var(--mute)}
+html.look-new body #view .lu-swap{display:block;min-height:44px;margin:0 var(--sp-3) var(--sp-3) 76px;padding:0 var(--sp-3);border:0;border-radius:var(--r);background:var(--panel2);color:var(--ink);font:700 var(--t-md)/1 var(--f-body);cursor:pointer}
+
+/* Save, Cancel swap and the small print */
+html.look-new body #view .lu-acts{display:grid;gap:var(--sp-2);margin-top:var(--sp-3)}
+html.look-new body #view .lu-acts button{width:100%;min-height:48px;margin:0;border:0;font:700 var(--t-lg)/1 var(--f-body);cursor:pointer}
+html.look-new body #view .lu-acts button[type=submit]:not(:disabled){background:var(--hot);color:var(--on-hot);--c:var(--cut-s);clip-path:var(--cut)}
+html.look-new body #view .lu-cancel{background:var(--panel2);color:var(--ink);border-radius:var(--r);clip-path:none}
+html.look-new body #view .lu-note{margin:var(--sp-2) 0 0;font-size:12px;line-height:1.4;color:var(--mute)}
+html.look-new body #view .lu-new .lumsg{font-size:var(--t-md);border-radius:var(--r)}
+html.look-new body #view .lu-new .lumsg:is(.ok,.open){border-color:var(--line)}
+
+/* Start / sit helper: an estimate, so a dashed box and the Estimate badge; the full ranking folds away */
+html.look-new body #view .lu-hh{align-items:center}
+html.look-new body #view .lu-help{padding:var(--sp-3);border:1px dashed var(--line);border-radius:var(--r)}
+html.look-new body #view .lu-help .sitmsg{margin:0;font-size:var(--t-md);line-height:1.7}
+html.look-new body #view .lu-help .fine{margin:var(--sp-2) 0 0;font-size:12px;line-height:1.4;color:var(--mute)}
+html.look-new body #view .lu-help summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-top:var(--sp-1);font:600 var(--t-md)/1.2 var(--f-body);color:var(--ink);list-style:none;cursor:pointer}
+html.look-new body #view .lu-help summary::-webkit-details-marker{display:none}
+html.look-new body #view .lu-help summary::after{content:"›";color:var(--ink3);font-size:20px}
+html.look-new body #view .lu-help [open]>summary::after{transform:rotate(90deg)}
+html.look-new body #view .lu-help .sitl li{font-size:12px;border-radius:var(--r);background:var(--panel)}
+html.look-new body #view .lu-help .sitl li.in{box-shadow:inset 3px 0 0 var(--hot)}
+html.look-new body #view .lu-help .sitl :is(.tag,.ss){font-size:12px}
+html.look-new body #view .lu-help .sitl b{color:var(--ink)}
+
+/* PC: lineup on the left, helper beside it, league rail on the right (as on Team home) */
+@media (min-width:1100px){
+  html.look-new body[data-view=lineup] #view{display:block}
+  html.look-new body[data-view=lineup] main.wrap{grid-template-columns:minmax(0,1fr) 270px}
+  html.look-new body[data-view=lineup] main.wrap>#side{display:block;grid-column:2;grid-row:3}
+  html.look-new body #view #lusave.lu-form{display:block}
+  html.look-new body #view #lusave.lu-form>.dc{display:block}
+}
+/* Two columns only once each is wide enough for a player row on one line. */
+@media (min-width:1400px){
+  html.look-new body #view #lusave.lu-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--sp-5);align-items:start}
+  html.look-new body #view #lusave.lu-form>.dc>.lu-hh{margin-top:0}
 }

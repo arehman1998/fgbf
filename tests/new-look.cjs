@@ -202,6 +202,60 @@ async function actions(browser, site, look) {
   const same = ({ players, quick, teams }) => ({ players, quick, teams });
   assert.deepEqual(same(home.new), same(home.null), 'Team home: same players, numbers and links in both looks');
 
+  // Lineup in the new look: the same six players, roles and averages in the same slots as the current look; lock time
+  // and last save are the owner service's and the feed's; the swap taps behave the same; bench italic; fits at 360.
+  const lineup = {};
+  for (const look of [null, 'new']) {
+    s = await open(browser, site, { look, hash: '#lineup' });
+    await s.page.waitForSelector('#lusave');
+    const rows = () => s.page.evaluate(() => [...document.querySelectorAll('#lusave [data-lupick]:is(.lupick,.lu-row)')].map(b =>
+      [b.dataset.lupick, b.querySelector('.nm').textContent, b.querySelector('.tag').textContent, (b.textContent.match(/\d+\.\d\d/) || [''])[0], b.getAttribute('aria-pressed')]));
+    lineup[look] = { start: await rows() };
+    assert.equal(lineup[look].start.length, 6);
+    await s.page.click('[data-lupick="s:2"]');
+    lineup[look].picked = await rows();
+    if (look) {
+      const text = q => s.page.locator(q).evaluate(x => x.textContent.replace(/\s+/g, ' ').trim());
+      assert.match(await text('.lu-status'), /^Minor 1 · Jan 8–10Upcoming Locks in \dd \d\d:\d\d:\d\dFri, Jan 8, 10:00 AM ET Last saved Thu Dec 24, 8:44 PM ET\. If you change nothing, your default four start\.$/);
+      assert.equal(await s.page.locator('#lock').isVisible(), false, 'one countdown, in the status card');
+      const name = lineup.new.start[2][1];
+      assert.equal(await text('.lu-hint'), `${name} selected. Pick the bench player to swap in, or tap ${name} again to cancel.`);
+      assert.deepEqual(await s.page.locator('.lu-swap').allTextContents(), [`Swap in for ${name}`, `Swap in for ${name}`]);
+      assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits at 360 mid-swap');
+      await s.page.click('.lu-cancel');
+      await s.page.waitForSelector('.lu-cancel', { state: 'detached' });
+      assert.equal(await s.page.locator('.lu-new [aria-pressed=true], .lu-swap, .lu-cancel').count(), 0, 'Cancel swap clears the selection');
+      assert.deepEqual(await rows(), lineup.new.start, 'Cancel swap changes no pick');
+      await s.page.click('[data-lupick="s:2"]');
+      await s.page.locator('.lu-swap').nth(1).click();
+    } else await s.page.locator('[data-lupick^="b:"]').nth(1).click();
+    lineup[look].swapped = await rows();
+    if (look) {
+      assert.match(await s.page.locator('.lu-rows.bench .lu-row').first().textContent(), new RegExp(lineup.new.start[2][1]));
+      assert.equal(await s.page.evaluate(() => [...document.querySelectorAll('.lu-rows.bench .nm')].every(x => getComputedStyle(x).fontStyle === 'italic') && [...document.querySelectorAll('.lu-rows:not(.bench) .nm')].every(x => getComputedStyle(x).fontStyle === 'normal')), true, 'bench italic, starters upright');
+      assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.lu-row')].filter(c => {
+        const r = q => c.querySelector(q).getBoundingClientRect(), n = r('.nm'), sc = r('.lu-num'), box = c.getBoundingClientRect();
+        return n.right > sc.left + 1 || [...c.querySelectorAll('.lu-meta > *, .lu-next')].some(x => { const m = x.getBoundingClientRect(); return m.right > sc.left + 1 && m.top < sc.bottom - 1 || m.right > box.right; });
+      }).map(c => c.dataset.lupick)), [], 'no overlap in a lineup row');
+      assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('#view .lu-new *')].filter(x => !x.matches('.initials') && x.children.length === 0 && x.textContent.trim() && x.getClientRects().length && parseFloat(getComputedStyle(x).fontSize) < 12).map(x => x.className + ':' + x.textContent.trim().slice(0, 20))), [], 'no text under 12px');
+      // The helper: labelled an estimate, full ranking folded away until asked for.
+      assert.equal(await s.page.locator('.lu-hh .th-estb').textContent(), 'Estimate');
+      assert.equal(await s.page.locator('.lu-help .sitl').isVisible(), false);
+      await s.page.click('.lu-help summary');
+      assert.equal(await s.page.locator('.lu-help .sitl li:visible').count(), 6);
+      assert.match(await s.page.locator('.lu-note').textContent(), /private until the lock.*At most one AM player can start/);
+      assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      for (const width of [768, 1100, 1440]) {
+        await s.page.setViewportSize({ width, height: 800 });
+        assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits at ' + width);
+      }
+      assert.ok(await s.page.evaluate(() => document.querySelector('#side').getBoundingClientRect().left >= document.querySelector('#view').getBoundingClientRect().right), 'rail on the right on PC');
+    }
+    assert.deepEqual(s.errors, []); await s.context.close();
+  }
+  assert.deepEqual(lineup.new, lineup.null, 'Lineup: same players, roles, averages and swap result in both looks');
+  assert.notDeepEqual(lineup.new.swapped, lineup.new.start);
+
   const before = await actions(browser, site, null), after = await actions(browser, site, 'new');
   assert.equal(Object.keys(before).length, 7);
   assert.deepEqual(after, before, 'same requests in both looks');
