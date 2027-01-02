@@ -102,6 +102,107 @@ html.look-new .acct .fine{margin:0;padding:var(--sp-3);border-top:1px solid var(
 }
 html.look-new :is(#dnav,.bnav,#subtabs) .tbadge{background:var(--hot);color:var(--on-hot);box-shadow:none}
 
+/* ---- League screens: Standings, Playoffs, Activity, History and the pages under them ---- */
+
+/* Win streaks are green. --fin became the Final badge colour, which had turned them white. */
+html.look-new body .stk.up{color:var(--win)}
+
+/* Second row of pages: outlined chips, the current one in orange */
+html.look-new body[data-view] #subtabs .fx-more{gap:var(--sp-2);margin:0 0 var(--sp-3)}
+html.look-new body:is([data-view=league],[data-view=power],[data-view=allplay],[data-view=rosters],[data-view=scoring],[data-view=history],[data-view=recap],[data-view=hof],[data-view=draft]) #subtabs .fx-more a{
+  min-height:44px;padding:0 var(--sp-3);border:1px solid var(--line);border-radius:var(--r);clip-path:none;background:none;color:var(--ink);font:600 12px/1 var(--f-body)}
+html.look-new body:is([data-view=league],[data-view=power],[data-view=allplay],[data-view=rosters],[data-view=scoring],[data-view=history],[data-view=recap],[data-view=hof],[data-view=draft]) #subtabs .fx-more a[aria-current=page]{border-color:var(--hot);color:var(--hot-text)}
+
+/* Cards and headings */
+html.look-new body:is([data-view=league],[data-view=odds],[data-view=power],[data-view=allplay],[data-view=rosters],[data-view=scoring],[data-view=history],[data-view=recap],[data-view=hof],[data-view=draft]) #view section:not(.estbox):not(.gradebox){border:0;--c:var(--cut-m)}
+html.look-new body:is([data-view=league],[data-view=odds],[data-view=power],[data-view=allplay],[data-view=rosters],[data-view=history],[data-view=recap],[data-view=hof]) #view .mhead h2{font-size:var(--t-xl)}
+
+/* Standings and All-play tables */
+html.look-new body #view table.stand :is(th,td.num,.sub,.wl b,td.num b){font-size:12px}
+html.look-new body #view table.stand th{background:none;color:var(--ink3);border-bottom:1px solid var(--line)}
+html.look-new body #view table.stand td{border-top:1px solid var(--line)}
+html.look-new body #view table.stand :is(.mv,.luck,.owner-points){font-size:12px}
+html.look-new body #view table.stand .crest{border-radius:50%;clip-path:none}
+html.look-new body #view table.stand tr.mine td{background:var(--panel2)}
+html.look-new body #view table.stand tr.in td.rk::before{background:var(--gold)}
+html.look-new body #view .fx-stand tr.cutrow td{border-top:1px dashed var(--gold);font:700 12px/1.2 var(--f-body);font-style:normal;letter-spacing:.06em}
+@media (max-width:380px){html.look-new body #view table.stand :is(th,td):not(.rk){padding-left:2px;padding-right:2px}
+  html.look-new body #view .fx-stand .num:last-child{padding-right:8px}}
+
+/* This period's matchups: official totals and the badge first, the estimate in plain grey */
+html.look-new body #view .mini{border-top-color:var(--line)}
+html.look-new body #view .mini .r .crest{border-radius:50%;clip-path:none}
+html.look-new body #view .mini .mg{font-size:12px}
+html.look-new body #view .estin{color:var(--mute);font-weight:500;font-size:12px}
+
+/* Estimates and for-fun boxes: dashed line and a badge, no colour of their own */
+html.look-new body #view :is(.estbox,.gradebox){border:1px dashed var(--ink3);border-radius:var(--r);clip-path:none;background:var(--panel)}
+html.look-new body #view :is(.esttag,.funtag,.earlytag){padding:3px 6px;border:1px dashed var(--ink3);border-radius:var(--r);background:none;color:var(--mute);font:700 12px/1 var(--f-body)}
+html.look-new body #view .earlytag{border:1px solid var(--gold);color:var(--gold)}
+html.look-new body #view .earlynote{background:none;border-left:3px solid var(--gold);border-radius:0;color:var(--mute)}
+html.look-new body #view .earlynote b{color:var(--ink)}
+/* The sheet's colour bands are for official scores, not estimates or season averages. */
+html.look-new body #view :is(.estbox .point-value,.gradebox .point-value,.rt td.avg .point-value,.dt .point-value){color:var(--mute);background:none;padding:0}
+html.look-new body #view .obar{background:var(--s3)}
+html.look-new body #view .obar>span{background:var(--mute)}
+
+/* Ranked lists (playoff odds and picture, power rankings, week all-play): one card, rows divided by lines */
+html.look-new body #view .pol{gap:0}
+html.look-new body #view .pol li:not(.cut){border-top:1px solid var(--line);border-radius:0;background:none}
+html.look-new body #view .pol li:first-child{border-top:0}
+html.look-new body #view .pol li.mine{background:var(--panel2);outline:0}
+html.look-new body #view .pol li.in{box-shadow:inset 3px 0 0 var(--gold)}
+html.look-new body #view .pol .crest{border-radius:50%;clip-path:none}
+html.look-new body #view .pol :is(.sub,.po),html.look-new body #view .pol li.cut{font-size:12px}
+html.look-new body #view .pol li:has(>.mn){grid-template-columns:18px 28px minmax(0,1fr) auto 56px}
+html.look-new body #view .pol .mn .sub{white-space:nowrap}
+html.look-new body #view .pol li.cut{border-top-color:var(--gold);color:var(--gold)}
+html.look-new body #view .po{border-radius:var(--r)}
+html.look-new body #view .po.cl{background:var(--ink);color:var(--bg)}
+html.look-new body #view .po.el{background:none;border:1px solid var(--alert);color:var(--alert)}
+
+/* Bracket */
+html.look-new body #view .duel{background:var(--panel2);border-color:var(--line);border-radius:var(--r)}
+html.look-new body #view .playtree .duel::before,html.look-new body #view .playtree .duel::after{border-color:var(--ink3)}
+html.look-new body #view .playtree .crest{border-radius:50%;clip-path:none}
+
+/* Activity */
+html.look-new body #view .fx-acts li{margin-bottom:var(--sp-2);padding:var(--sp-3);--c:var(--cut-m)}
+html.look-new body #view .fx-acts li.mine{box-shadow:inset 3px 0 0 var(--hot)}
+html.look-new body #view .fx-acth .crest{border-radius:50%;clip-path:none}
+html.look-new body #view .fx-acth :is(.fx-kind,.fx-when),html.look-new body #view .fx-who :is(small,.tag){font-size:12px}
+html.look-new body #view .fx-who .nm{font:600 var(--t-lg)/1.2 var(--f-body);font-style:normal;text-transform:none}
+html.look-new body #view .fx-pro{clip-path:none;border-radius:var(--r)}
+
+/* Rosters */
+html.look-new body #view .rcard{border:0;--c:var(--cut-m)}
+html.look-new body #view .rcard.mine{outline:0;box-shadow:inset 0 3px 0 var(--hot)}
+html.look-new body #view .rcard .crest{border-radius:50%;clip-path:none}
+html.look-new body #view .rcard :is(.oname,.tag,th){font-size:12px}
+html.look-new body #view .rcard .tag{border-radius:var(--r)}
+
+/* History, recap and Hall of Fame: jump links, award rows, rivals, small tables */
+html.look-new body #view :is(.jump a,.rpick button,.weeks button){min-height:44px;border:1px solid var(--line);border-radius:var(--r);clip-path:none;background:none;color:var(--ink)}
+html.look-new body #view :is(.rpick button[aria-pressed=true],.weeks button[aria-pressed=true],.weeks button[aria-current]){border-color:var(--hot);background:none;color:var(--hot-text)}
+html.look-new body #view :is(.awards li,.gradebox li){border-radius:var(--r);background:var(--panel2)}
+html.look-new body #view :is(.awards,ul.rivals,.gradebox,.mini,.hofl,.dteam summary,.rpick,.tscroll) .crest{border-radius:50%;clip-path:none}
+html.look-new body #view :is(.awards .at,.awards .as,.rivals .res,.playerRole .tag,.dteam .as){font-size:12px}
+html.look-new body:is([data-view=history],[data-view=recap],[data-view=hof]) #view :is(.as,.sub,.res){font-size:12px}
+html.look-new body:is([data-view=history],[data-view=hof]) #view table:not(.h2h) :is(th,td.num,b){font-size:12px}
+html.look-new body #view table.h2h :is(th,td,caption,span:not(.crest)){font-size:12px}
+html.look-new body #view table.h2h :is(th,td){padding-left:3px;padding-right:3px}
+
+/* Draft board: neutral header card; orange for odd rounds, gold for even */
+html.look-new body #view .draft-hero{background:var(--panel2);border:0;border-top:3px solid var(--hot);border-radius:var(--r)}
+html.look-new body #view .draft-hero :is(.draft-kicker,p:not(.draft-kicker)){color:var(--mute)}
+html.look-new body #view .draft-hero a{display:inline-flex;align-items:center;min-height:44px;border:1px solid var(--line);border-radius:var(--r);background:none;color:var(--ink)}
+html.look-new body #view .draft-help :is(span,.draft-swipe),html.look-new body #view :is(.draft-slot,.draft-number){font-size:12px}
+html.look-new body #view .draft-arrow{color:var(--hot)}
+html.look-new body #view .draft-reverse .draft-arrow{color:var(--gold)}
+html.look-new body #view .draft-pick{background:var(--panel2);border-radius:var(--r);box-shadow:inset 0 2px var(--hot)}
+html.look-new body #view .draft-reverse .draft-pick{box-shadow:inset 0 2px var(--gold)}
+html.look-new body #view .draft-pick:is(:hover,:focus-visible){border-color:var(--ink3)}
+
 /* ---- Step 3: Matchup ---- */
 
 /* Week switcher: neutral, no teal */
