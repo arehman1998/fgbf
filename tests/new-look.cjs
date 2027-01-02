@@ -29,7 +29,7 @@ async function actions(browser, site, look) {
   await s.page.fill('#owner-login input[name=pin]', '123');
   await s.page.click('#owner-login button[type=submit]');
   await until(() => posted(s.sent, 'owner_session_login'));
-  await s.page.waitForSelector('.owner-account [data-owner-out]');
+  await s.page.waitForFunction(() => location.hash === '#matchup');   // signed in: back to where they were going
   take(s, 'owner_session_login');
   assert.deepEqual(s.errors, []); await s.context.close();
 
@@ -98,6 +98,34 @@ async function actions(browser, site, look) {
   await s.page.goto(site.url + '#matchup'); await s.page.waitForSelector('#view .mp-shell');
   assert.equal(await isNew(s.page), false);
   assert.deepEqual(s.errors, []); await s.context.close();
+
+  // The shell. Current look: four tabs, Sign out on every owner page. New look: a fifth tab (Stats) and Sign out
+  // only in the account menu, where it sends the same request.
+  for (const look of [null, 'new']) {
+    s = await open(browser, site, { look, hash: '#lineup' });
+    await s.page.waitForSelector('#lusave');
+    assert.equal(await s.page.locator('.bnav a').count(), look ? 5 : 4);
+    assert.equal(await s.page.locator('[data-owner-out]').count(), look ? 0 : 1);
+    assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'lineup fits at 360');
+    for (const hash of ['stats', 'event', 'compare']) {
+      await s.page.goto(site.url + '#' + hash); await s.page.waitForFunction(h => document.body.dataset.view === h, hash);
+      assert.equal(await s.page.locator('.bnav a[aria-current=page]').getAttribute('data-grp'), look ? 'stats' : 'players');
+      assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), hash + ' fits at 360');
+    }
+    await s.page.goto(site.url + '#signin'); await s.page.waitForSelector('.owner-account [data-owner-out]');
+    assert.ok(await s.page.locator('header.top').isVisible(), 'signed-in account page keeps the header');
+    if (look) {
+      assert.match(await s.page.locator('#owner-account-link').getAttribute('aria-label'), /^Account: /);
+      assert.deepEqual(await s.page.locator('.acct-menu a').evaluateAll(xs => xs.map(x => x.getAttribute('href'))), ['#matchup', '#lineup', '#look', '#alerts']);
+    }
+    await s.page.click('.owner-account [data-owner-out]');
+    await until(() => posted(s.sent, 'owner_session_logout'));
+    const { action, team, session } = posted(s.sent, 'owner_session_logout');
+    assert.deepEqual([action, team, session.length], ['owner_session_logout', 'ar', 96]);
+    await s.page.waitForSelector('#owner-login');
+    assert.equal(await s.page.evaluate(() => localStorage.getItem('fgbf-owner-session-v1')), null);
+    assert.deepEqual(s.errors, []); await s.context.close();
+  }
 
   const before = await actions(browser, site, null), after = await actions(browser, site, 'new');
   assert.equal(Object.keys(before).length, 7);
