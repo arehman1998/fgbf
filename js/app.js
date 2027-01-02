@@ -506,12 +506,12 @@
     const board = `<section class="board sl"><div class="mhead"><h2>${title}</h2>${phaseBadge(group.final ? "final" : "provisional", matchupPhase(group))}</div>
       <div class="mhs">${half(a,row.points,group.final && row.result,"l")}<span class="vs">VS</span>${half(b,other?.points ?? row.against,group.final && other?.result,"r")}</div></section>`;
     if (!current && !group.final) return board;
-    return board + (compact ? "" : h2hView(a,b)) + `
-      <section><div class="mhead"><h2>Starters</h2>${group.final ? '<span class="sub">Final event averages</span>' : ""}</div>${cards("starters")}
+    const players = `<div class="mhead"><h2>Starters</h2>${group.final ? '<span class="sub">Final event averages</span>' : ""}</div>${cards("starters")}
       <h3 class="bhd">Bench <span class="sub">doesn’t count toward the total</span></h3>${cards("bench")}
       ${useLive ? "" : `<p class="fine">${snapshot ? "Final averages come from this event. Roles and logos reflect current player profiles." : "The final player scores haven’t reached the feed yet."}
       ${left?.draftBench || right?.draftBench ? "Chin’s sixth pick was KB per the draft. Kickoff bench spot unconfirmed." : ""}
-      ${snapshot?.rebuilt ? "Bench assignments reconstructed from transaction history." : ""}</p>`}</section>`;
+      ${snapshot?.rebuilt ? "Bench assignments reconstructed from transaction history." : ""}</p>`}`;
+    return board + (compact ? `<details class="fold-players"><summary>Starters and bench</summary><section>${players}</section></details>` : h2hView(a,b) + `<section>${players}</section>`);
   }
 
   // Matchup navigation uses the whole published fantasy schedule (including future, unscored weeks).
@@ -2212,7 +2212,7 @@
   function scheduleView() {
     $("#picker").innerHTML = "";
     const owners = proTeam => D.lineups.flatMap(l => l.starters.filter(p => p.proTeam === proTeam).map(p => `<b>${playerLabel(p.player)}</b> (${tname(team(l.teamId))})`));
-    const side = (n, logo) => n ? `<span class="pt">${proBadge(n, logo)}${esc(n)}</span>` : `<span class="pt tbd"><span class="pro" aria-hidden="true">?</span>TBD</span>`;
+    const side = (n, logo) => n ? `<span class="pt">${proBadge(n, logo)}${esc(n)}</span>` : `<span class="pt tbd">TBD</span>`;
     const now = Date.now(), todayEt = new Intl.DateTimeFormat("en-CA", { timeZone: C.timeZone }).format(new Date(now));
     const list = D.proSchedule.filter(s => s.start ? Date.parse(s.start) > now - 3 * 3600e3 : s.date && s.date >= todayEt)
       .sort((a, b) => (a.start || a.date + "T23:59").localeCompare(b.start || b.date + "T23:59"));
@@ -2483,7 +2483,7 @@
     $("#picker").innerHTML = "";
     const all = D.trades;
     let h = `<section aria-labelledby="trh"><div class="mhead"><h2 id="trh">Trades</h2><span class="sub">league review</span></div>
-      <p class="fine top">Owners trade players only, the same number each way, while rosters are unlocked. Once a trade is accepted, the other 6 owners have 24 hours to veto it, and ${VETOES} vetoes stop it. Votes are anonymous. No trades for teams out of playoff contention, and none once the playoffs start. Every roster has 5 Pro spots and 1 AM spot, so an AM player can only be traded for another AM player. Approved trades update both rosters automatically. Players compete for their new team from the next period.</p>`;
+      <details class="fold-rules"><summary>How trades work</summary><p class="fine top">Owners trade players only, the same number each way, while rosters are unlocked. Once a trade is accepted, the other 6 owners have 24 hours to veto it, and ${VETOES} vetoes stop it. Votes are anonymous. No trades for teams out of playoff contention, and none once the playoffs start. Every roster has 5 Pro spots and 1 AM spot, so an AM player can only be traded for another AM player. Approved trades update both rosters automatically. Players compete for their new team from the next period.</p></details>`;
     if (all == null) h += `<p class="empty">Trades will show here soon.</p>`;
     else {
       const rev = all.filter(x => x.status === "Under review"), done = all.filter(x => x.status !== "Under review");
@@ -3237,7 +3237,7 @@
       <h3>Fantasy matchups</h3><div class="event-games">${games || '<p class="empty">Pairings haven’t been posted yet.</p>'}</div></section>
       <section class="event-scoreboard" aria-labelledby="event-players"><h2 id="event-players">All player scores</h2>
       ${g.final && !active && !archive?.data ? `<p class="fine">${archive?.failed ? 'Archived map stats are unavailable. Published scores still appear below.' : 'Loading archived map stats…'}</p>` : ""}
-      ${list.length ? `<div class="event-toolbar"><label class="event-search"><input type="search" aria-label="Find a player" data-event-filter value="${esc(eventQuery)}" placeholder="Find a player"></label>
+      ${upcoming ? `<p class="empty">Player scores appear here once ${esc(periodName(g.id))} starts.${list.length ? ` ${list.length} players are listed for it.` : ""} <a href="#stats">Season averages ›</a></p>` : list.length ? `<div class="event-toolbar"><label class="event-search"><input type="search" aria-label="Find a player" data-event-filter value="${esc(eventQuery)}" placeholder="Find a player"></label>
         <div class="event-sort" role="group" aria-label="Sort player scores">
           <button type="button" data-event-sort="score" aria-pressed="${eventSort === "score"}">Score</button>
           <button type="button" data-event-sort="team" aria-pressed="${eventSort === "team"}">Team</button>
@@ -3400,12 +3400,12 @@
       .sort((a, b) => (Number.isFinite(b.avg) ? b.avg : -1) - (Number.isFinite(a.avg) ? a.avg : -1));
     const nextOf = p => { const m = proMatches(p, D.period.id).find(x => Date.parse(x.start) > Date.now() - 36e5)
         || (D.nextPeriod && proMatches(p, D.nextPeriod.id)[0]);
-      return m ? `${ymd(etDate(m.start), { weekday: "short" })} ${etClock(m.start)}` : "No match posted"; };
+      return m ? `${ymd(etDate(m.start), { weekday: "short" })} ${etClock(m.start)}` : ""; };
     const row = p => { const r = roleCls(p.role), wait = availLabel(p.player) === "On waivers";
       return `<li>${C.movesOn ? `<button type="button" class="fx-add" data-add="${esc(p.player)}" aria-label="Add ${esc(p.player)}">+</button>` : ""}
         <button type="button" class="fx-pl" data-player="${esc(p.player)}">${portrait(p)}${proLogo(p)}
           <span class="fx-who"><span class="fx-name"><span class="nm ${r}">${esc(p.player)}</span><span class="tag ${r}">${esc(p.role || "Role not set")}</span>${amTag(p.player)}</span>
-            <span class="fx-note">${wait ? "On waivers · " : ""}${nextOf(p)}</span></span>
+            ${wait || nextOf(p) ? `<span class="fx-note">${[wait ? "On waivers" : "", nextOf(p)].filter(Boolean).join(" · ")}</span>` : ""}</span>
           <b class="fx-val">${pointValue(p.avg)}</b></button></li>`; };
     return `<div class="fx-chips" role="group" aria-label="Filter by role">${[["", "All"], ["SMG", "SMG"], ["AR/Flex", "AR/Flex"], ["am", "AM"]].map(([k, l]) =>
         `<button type="button" data-fakind="${k}" aria-pressed="${k === faKind}">${l}</button>`).join("")}</div>
@@ -3909,16 +3909,18 @@
     note.innerHTML = html;
     if (note.classList.contains("snapshot")) document.querySelectorAll(".cdlrail .onair").forEach(el=>{el.textContent="Last reported"; el.classList.remove("onair");});
   }
-  // Seasonal look on/off (kept on this device). Off also stops the snow.
+  // Seasonal look on/off (kept on this device). Off also stops the snow. The switch only shows while a seasonal look is running.
   (function () {
     const on = () => { try { return localStorage.getItem("fgbf-season") !== "off"; } catch (_) { return true; } };
-    const theme = C.christmas;
-    document.body.classList.toggle("xmas", on() && !!(theme && theme.on && (!theme.until || Date.now() < Date.parse(theme.until))));
-    document.addEventListener("click", e => { const b = e.target.closest("#seasonbtn"); if (!b) return;
+    const running = () => { const c = C.christmas; return !!(c && c.on && (!c.until || Date.now() < Date.parse(c.until))); };
+    const paint = () => { document.body.classList.toggle("xmas", on() && running());
+      const b = $("#seasonbtn"); if (!b) return;
+      b.hidden = !running(); b.setAttribute("aria-pressed", String(on())); b.textContent = on() ? "Seasonal theme: on" : "Seasonal theme: off"; };
+    paint();
+    document.addEventListener("click", e => { if (!e.target.closest("#seasonbtn")) return;
       try { localStorage.setItem("fgbf-season", on() ? "off" : "on"); } catch (x) {}
-      const c = C.christmas; document.body.classList.toggle("xmas", on() && !!(c && c.on && (!c.until || Date.now() < Date.parse(c.until))));
-      b.setAttribute("aria-pressed", String(on())); b.textContent = on() ? "Seasonal theme: on" : "Seasonal theme: off"; });
-    window.addEventListener("load", () => { const b = $("#seasonbtn"); if (b) { b.setAttribute("aria-pressed", String(on())); b.textContent = on() ? "Seasonal theme: on" : "Seasonal theme: off"; } });
+      paint(); });
+    window.addEventListener("load", paint);
   })();
   let started = false;
   function show(d) {
