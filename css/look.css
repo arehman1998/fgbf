@@ -508,6 +508,98 @@ html.look-new body #view .mv-date{font-size:12px;color:var(--ink3)}
   html.look-new body #view .mv-order .wvstrip>.sub{margin-top:0}
 }
 
+/* ---- Step 7: Trades ---- */
+html.look-new body #view .tr-new{margin:0;padding:0;background:none;border:0;clip-path:none;box-shadow:none}
+html.look-new body #view .tr-top .ownerbar.who{margin-bottom:var(--sp-3)}
+html.look-new body #view .tr-banner{display:flex;gap:var(--sp-2);margin:0 0 var(--sp-3);padding:var(--sp-3);border:1px solid var(--gold);border-radius:var(--r);font-size:var(--t-md);line-height:1.4;color:var(--ink)}
+html.look-new body #view .tr-banner svg{flex:none;width:18px;height:18px;fill:none;stroke:var(--gold);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html.look-new body #view .tr-note{margin:0;font-size:12px;line-height:1.4;color:var(--mute)}
+html.look-new body #view .tr-new .lumsg{font-size:var(--t-md);border-radius:var(--r)}
+html.look-new body #view .tr-new .trade{margin:0;padding:var(--sp-3);border:0;border-radius:0;box-shadow:none;background:var(--panel);--c:var(--cut-m);clip-path:var(--cut)}
+html.look-new body #view .tr-new .trade+.trade{margin-top:var(--sp-3)}
+html.look-new body #view .tr-new .trade .mhead{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);margin:0;padding:0;border:0}
+html.look-new body #view .tr-new .trade .mhead h3{margin:0;font:700 12px/1.2 var(--f-body);font-style:normal;letter-spacing:.06em;color:var(--ink3)}
+/* Status is never green or blue: those two mean SMG and AR/Flex. */
+html.look-new body #view .tr-new .trs{padding:4px 7px;font-size:12px;border-radius:var(--r);border-color:var(--line);color:var(--mute)}
+html.look-new body #view .tr-new .trs.under-review{border-color:var(--gold);color:var(--gold)}
+html.look-new body #view .tr-new .trs.vetoed{border-color:var(--alert);color:var(--alert)}
+html.look-new body #view .tr-new .trsides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-top:var(--sp-2)}
+html.look-new body #view .tr-new .trside{min-width:0;padding-right:var(--sp-2)}
+html.look-new body #view .tr-new .trside+.trside{padding:0 0 0 var(--sp-3);border-left:1px solid var(--line)}
+html.look-new body #view .tr-cap{font:700 12px/1.3 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);overflow-wrap:anywhere}
+html.look-new body #view .tr-players{list-style:none;margin:var(--sp-2) 0 0;padding:0;display:grid;gap:var(--sp-2)}
+html.look-new body #view .tr-players li{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:var(--sp-1) 6px}
+html.look-new body #view .tr-players .tr-meta{grid-column:1/-1}
+html.look-new body #view .tr-new .portrait{width:24px;height:24px}
+html.look-new body #view .tr-new .nm{font:600 var(--t-md)/1.2 var(--f-body);font-style:normal;text-transform:none;overflow-wrap:anywhere}
+html.look-new body #view .tr-players .nm{cursor:pointer}
+html.look-new body #view .tr-meta{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-1) 6px;min-width:0}
+html.look-new body #view .tr-meta .tag{margin:0;font-size:12px;line-height:1.2;padding:1px 4px;border-radius:var(--r);white-space:nowrap}
+html.look-new body #view .tr-meta .ptag{font-size:12px}
+html.look-new body #view .tr-meta .fx-pro{width:20px;height:20px;clip-path:none;border-radius:3px}
+html.look-new body #view .tr-meta .fx-pro .pro{width:16px;height:16px;font-size:10px;box-shadow:none}
+html.look-new body #view .tr-veto{display:flex;gap:var(--sp-1);margin-top:var(--sp-3)}
+html.look-new body #view .tr-veto i{flex:1;height:6px;border-radius:3px;background:var(--s3)}
+html.look-new body #view .tr-veto i.on{background:var(--gold)}
+html.look-new body #view .tr-new .trade .fine{margin:var(--sp-2) 0 0;font-size:12px;line-height:1.4;color:var(--mute)}
+html.look-new body #view .tr-new .trbtns{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:var(--sp-2) 0 0}
+html.look-new body #view .tr-new .trbtns button{flex:1 1 120px;min-height:44px;margin:0;border:0;border-radius:var(--r);clip-path:none;font:700 var(--t-md)/1 var(--f-body);cursor:pointer}
+html.look-new body #view .tr-new .trbtns .tr-yes:not(:disabled){border-radius:0;background:var(--hot);color:var(--on-hot);--c:var(--cut-s);clip-path:var(--cut)}
+html.look-new body #view .tr-new .trbtns .tr-alt:not(:disabled){background:var(--panel2);color:var(--ink)}
+html.look-new body #view .tr-new .trbtns .tr-no:not(:disabled){border:1px solid var(--alert);background:none;color:var(--alert)}
+html.look-new body #view .tr-new .trbtns .fine{margin:0}
+/* Trade analyzer: a quiet row until asked; the result sits under a dashed line, as every estimate does. */
+html.look-new body #view .tr-new .anbox{margin:var(--sp-2) 0 0;padding:var(--sp-2) 0 0;border:0;border-top:1px dashed var(--line);border-radius:0;background:none}
+html.look-new body #view .tr-new .anbox.ask button[data-an]:not([data-anretry]){display:flex;align-items:center;gap:var(--sp-2);width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;clip-path:none;color:var(--ink);font:600 var(--t-md)/1.2 var(--f-body);cursor:pointer}
+html.look-new body #view .tr-new .anbox.ask svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+html.look-new body #view .tr-new .anbox.ask .th-estb{margin-left:auto}
+html.look-new body #view .tr-new .anbox h4{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);font:700 var(--t-md)/1.2 var(--f-body)}
+html.look-new body #view .tr-new .anbox :is(.fine,.anst,.sub){font-size:12px}
+html.look-new body #view .tr-new .anbox button[data-anretry]{min-height:44px}
+
+html.look-new body #view .tr-form{display:grid;gap:var(--sp-3);margin:0;padding:var(--sp-3);background:var(--panel);--c:var(--cut-m);clip-path:var(--cut)}
+html.look-new body #view .tr-form>label{display:grid;gap:var(--sp-1);min-width:0;font:700 var(--t-md)/1.2 var(--f-body)}
+html.look-new body #view .tr-form select{width:100%;min-width:0;min-height:48px;padding:0 var(--sp-2);border:1px solid var(--line);border-radius:var(--r);background:var(--panel2);color:var(--ink);font:500 var(--t-lg)/1.2 var(--f-body)}
+html.look-new body #view .tr-form h3{margin:0 0 var(--sp-2);font:700 var(--t-md)/1.2 var(--f-body);font-style:normal;text-transform:none;letter-spacing:0;color:var(--ink)}
+html.look-new body #view .tr-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+html.look-new body #view .tr-chips li{min-width:0}
+html.look-new body #view .tr-chips label{position:relative;display:flex;align-items:center;gap:var(--sp-2);min-height:52px;padding:var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-2);border:1px solid var(--line);border-radius:var(--r);background:var(--panel);cursor:pointer}
+html.look-new body #view .tr-chips label>span:last-child{display:grid;gap:3px;min-width:0}
+html.look-new body #view .tr-chips input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+html.look-new body #view .tr-chips label:has(input:checked){border-color:var(--hot);background:var(--panel2);box-shadow:inset 0 0 0 1px var(--hot)}
+html.look-new body #view .tr-chips label:focus-within{outline:2px solid var(--focus);outline-offset:-2px}
+html.look-new body #view .tr-form>button{width:100%;min-height:48px;border:0;font:700 var(--t-lg)/1 var(--f-body);cursor:pointer}
+html.look-new body #view .tr-form>button:not(:disabled){background:var(--hot);color:var(--on-hot);--c:var(--cut-s);clip-path:var(--cut)}
+html.look-new body #view .tr-form .anbox{margin:0}
+
+html.look-new body #view .tr-rules{margin-top:var(--sp-3);padding:0 var(--sp-3);background:var(--panel);--c:var(--cut-m);clip-path:var(--cut)}
+html.look-new body #view .tr-rules summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;font:600 var(--t-md)/1.2 var(--f-body);color:var(--ink);list-style:none;cursor:pointer}
+html.look-new body #view .tr-rules summary::-webkit-details-marker{display:none}
+html.look-new body #view .tr-rules summary::after{content:"›";color:var(--ink3);font-size:20px}
+html.look-new body #view .tr-rules[open] summary::after{transform:rotate(90deg)}
+html.look-new body #view .tr-rules p{margin:0 0 var(--sp-3);font-size:var(--t-md);line-height:1.5;color:var(--mute)}
+
+/* The page's own line says what is under review, so the site-wide review strip is not repeated here. */
+html.look-new body[data-view=trades] #view .league-review{display:none}
+html.look-new body #view .tr-new .anbox.ask button>span:first-of-type{text-align:left}
+/* Two columns only once each is wide enough (as on Moves): offers and the form left, votes and history right. */
+@media (min-width:700px) and (max-width:1099px), (min-width:1400px){
+  html.look-new body #view .tr-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto 1fr;gap:0 var(--sp-4);align-items:start}
+  html.look-new body #view .tr-in{grid-column:1;grid-row:1}
+  html.look-new body #view .tr-make{grid-column:1;grid-row:2/4}
+  html.look-new body #view .tr-cols:not(:has(.tr-in)) .tr-make{grid-row:1/4}
+  html.look-new body #view .tr-cols:not(:has(.tr-vote)) .tr-hist{grid-row:1/4}
+  html.look-new body #view .tr-vote{grid-column:2;grid-row:1}
+  html.look-new body #view .tr-hist{grid-column:2;grid-row:2/4}
+}
+/* PC: the league rail on the right. */
+@media (min-width:1100px){
+  html.look-new body[data-view=trades] #view{display:block}
+  html.look-new body[data-view=trades] main.wrap{grid-template-columns:minmax(0,1fr) 270px}
+  html.look-new body[data-view=trades] main.wrap>#side{display:block;grid-column:2;grid-row:3}
+}
+html.look-new body #view .tr-new .fx-sect>span{font-size:12px}
+
 /* ---- Team logo and name (#look) ---- */
 html.look-new body[data-view=look]:not(#_) header.top #lock{display:none}
 html.look-new body #view .lk-new{max-width:440px;margin:0 auto;padding:0;background:none;border:0;clip-path:none;box-shadow:none}
