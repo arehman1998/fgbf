@@ -2663,8 +2663,16 @@
     const me = myTeam(), types = ["all", ...new Set(tx.map(x => x.type || "Move"))];
     const chips = types.map(t => `<button type="button" class="mfchip${MF.type === t ? " on" : ""}" data-mftype="${esc(t)}">${t === "all" ? "All" : esc(t)}</button>`).join("") + (me ? `<button type="button" class="mfchip${MF.mine ? " on" : ""}" data-mfmine="1">Mine</button>` : "");
     const keep = tx.filter(x => (MF.type === "all" || (x.type || "Move") === MF.type) && (!MF.mine || x.teamId === me));
-    const body = !tx.length ? `<p class="empty">No moves logged yet.</p>` : keep.length ? txListOf(keep, 25, me) : `<p class="empty">Nothing matches.</p>`;
+    const body = !tx.length ? `<p class="empty">No moves logged yet.</p>` : keep.length ? (NEWLOOK ? movesRows(keep.slice(0, 25), me) : txListOf(keep, 25, me)) : `<p class="empty">Nothing matches.</p>`;
     return `<h3 class="pm">Latest moves</h3><div class="chips">${chips}</div>${body}`;
+  }
+  // New look: the same transactions as txListOf, one plain row each ("Added X · dropped Y").
+  function movesRows(tx, me) {
+    return `<ul class="mv-rows mv-tx">${tx.map(x => { const t = team(x.teamId);
+      const added = x.added ? `Added <span data-player="${esc(x.added)}" class="plink">${esc(x.added)}</span>` : "";
+      const dropped = x.dropped ? `${added ? " · dropped" : "Dropped"} ${esc(x.dropped)}` : "";
+      return `<li class="${x.teamId === me ? "mine" : ""}">${t ? crest(t) : "<span></span>"}<span><b>${t ? tname(t) : esc(x.teamId)}</b> <span class="mv-cap">${esc(x.type || "Move")}</span>
+        <span class="mv-what">${added}${dropped}</span><span class="mv-date">${esc(txDate(x.date))}</span></span></li>`; }).join("")}</ul>`;
   }
   document.addEventListener("click", e => {
     const t = e.target.closest && e.target.closest("[data-mftype],[data-mfmine]"); if (!t) return;
@@ -2946,7 +2954,8 @@
       : kind === "running" || kind === "form" ? fact("Free agency", "Opens in a few minutes")
       : fact("Waivers open", "Mon 12:00 AM ET, once the week is Final");
     const go = kind === "claims" ? "Submit claim" : kind === "fa" ? "Add a free agent" : "";
-    return `<div class="wvcard ${S[0]}"><p class="wvstate"><span class="wvdot" aria-hidden="true"></span>${S[1]}</p>
+    const per = NEWLOOK ? (sp && sp.name) || (D.period && periodName(D.period.id)) : "";
+    return `<div class="wvcard ${S[0]}"><p class="wvstate"><span class="wvdot" aria-hidden="true"></span>${S[1]}${per ? `<span class="mv-per">${esc(per)}</span>` : ""}</p>
       <dl class="wvfacts">${when}${fact(t ? "Your priority" : "Priority", spot ? `#${esc(spot)}` : `<span class="mute">Sign in to check</span>`)}${fact("AM players", "1, AM for AM only")}${fact("Roster size", "6 (4 + 2 bench)")}</dl>
       <div class="wvbtns">${go ? `<button type="button" class="wvgo" data-mvgo>${go}</button>` : ""}<button type="button" class="wvmore" data-mvrules aria-expanded="${!!MV.rules}" aria-controls="wvrules">${MV.rules ? "Hide full rules" : "View full rules"}</button></div>
       <div id="wvrules"${MV.rules ? "" : " hidden"}>${RULES}</div></div>`;
@@ -2962,6 +2971,7 @@
   });
   function movesView() {
     $("#picker").innerHTML = "";
+    if (NEWLOOK) return movesNew();
     let h = `<section class="lineup" aria-labelledby="mvh"><div class="mhead"><h2 id="mvh">Waiver claims &amp; pickups</h2></div>`;
     h += waiverCard();
     h += waiverStrip();
@@ -3002,6 +3012,62 @@
     }
     if (MV.msg) h += `<p class="lumsg ${MV.busy ? "wait" : MV.err ? "err" : "ok"}" role="status">${esc(MV.msg)}</p>`;
     return h + movesFeed() + (v ? `</div></div>` : "") + `</section>`;
+  }
+  // New look Moves: the same card, claims, form, buttons and requests as movesView, laid out as rows, with a short list
+  // of the best available players above Your roster. Nothing about how moves work differs.
+  function movesNew() {
+    const v = MV.view, signed = !!owner?.ready, lcn = n => String(canonName(n) || "").toLowerCase();
+    const newAms = D?.newAm?.length ? D.newAm : (v?.newAm || []);
+    const ams = newAms.length ? `<div class="fx-sect"><h2>New AM waivers</h2></div><ul class="mv-rows mv-ams">${newAms.map(x =>
+      `<li><span><b>${playerLabel(x.name)}</b> · ${newAmCountdown(x)}</span></li>`).join("")}</ul>` : "";
+    const msg = MV.msg ? `<p class="lumsg ${MV.busy ? "wait" : MV.err ? "err" : "ok"}" role="status">${esc(MV.msg)}</p>` : "";
+    const feed = `<div class="mv-latest">${movesFeed()}</div>`, order = `<div class="mv-order">${waiverStrip()}</div>`;
+    let h = `<section class="lineup mv-new" aria-labelledby="mvh"><h2 id="mvh" class="sr">Waiver claims &amp; pickups</h2>`;
+    if (!C.lineupUrl) return h + `<div class="mv-top">${waiverCard()}<p class="empty">Moves aren't switched on yet.</p></div>${order}${feed}</section>`;
+    h += `<div class="mv-top">${signed ? ownerBar("moves") : ""}${waiverCard()}${ams}</div>${order}`;
+    if (!signed) h += `<div class="mv-body">${ownerBar("moves")}${msg}</div>`;
+    else if (!v) h += msg ? `<div class="mv-body">${msg}</div>` : "";
+    else {
+      const p = v.phase || {}, roster = v.roster || [], avail = v.available || [], open = p.kind === "claims" || p.kind === "fa";
+      const info = n => { for (const l of D.lineups) { const q = [...l.starters, ...(l.bench || [])].find(x => lcn(x.player) === lcn(n)); if (q) return q; }
+        return (D.stats || []).find(x => lcn(x.player) === lcn(n)) || { player: n }; };
+      const num = a => { const x = parseFloat(a); return isFinite(x) ? `<span class="mv-num"><b>${pointValue(x)}</b><small>season avg</small></span>` : ""; };
+      const avgOf = n => num((D.stats || []).find(x => lcn(x.player) === lcn(n))?.avg);
+      const tags = (n, rl, pl) => `<span class="tag ${roleCls(rl)}">${esc(rl || "Role not set")}</span>${amTag(n)}${proLogo(pl)}${flagTag(flagOfName(n))}`;
+      const who = (n, rl, pl, sub) => `<span class="mv-who"><span class="nm ${roleCls(rl)}" data-player="${esc(n)}">${esc(n)}</span><span class="mv-meta">${tags(n, rl, pl)}${sub ? `<span>${esc(sub)}</span>` : ""}</span></span>`;
+      const line = n => { const rl = roleOf(canonName(n)); return `<span class="mv-pl">${portrait({ player: n })}<span class="nm ${roleCls(rl)}">${esc(n)}</span>${tags(n, rl, info(n))}</span>`; };
+      const claims = v.claims || [], pend = claims.filter(c => c.status === "Pending"), done = claims.filter(c => c.status !== "Pending");
+      const btn = (act, id, label, cls, dis, aria) => `<button type="button" class="${cls}" data-mvact="${act}" data-mvid="${esc(id)}"${aria ? ` aria-label="${aria}"` : ""}${MV.busy || dis ? " disabled" : ""}>${label}</button>`;
+      const arrow = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+      let a = "";
+      if (p.kind === "claims" || pend.length) {
+        a += `<div class="fx-sect"><h2>Your claims</h2><span>Only you see these</span></div>` + (pend.length ? `<ol class="mv-rows mv-claims">${pend.map((c, i) => `<li><span class="sl">${i + 1}</span><div class="mv-claim">
+            <span class="mv-cap">Add</span>${line(c.add)}<span class="mv-cap">Drop</span>${c.drop ? line(c.drop)
+              : `<label class="mv-needdrop"><b class="needdrop">Pick a drop:</b> <select data-mvdrop="${esc(c.id)}"${MV.busy ? " disabled" : ""}><option value="">Who do you drop?</option>${roster.map(n => `<option value="${esc(n)}">${playerLabel(n)}</option>`).join("")}</select></label>`}
+            <div class="mv-btns">${btn("up", c.id, arrow("M6 15l6-6 6 6"), "mv-sq", c.editable === false || i === 0, `Move claim ${i + 1} up`)}${btn("down", c.id, arrow("M6 9l6 6 6-6"), "mv-sq", c.editable === false || i === pend.length - 1, `Move claim ${i + 1} down`)}${btn("moves_cancel", c.id, "Cancel claim", "mv-cancel", c.editable === false)}</div></div></li>`).join("")}</ol>
+          ${pend.some(c => !c.drop) ? `<p class="lumsg err">A claim from the old waiver form needs a drop. Pick one before ${etFull(p.claimsTo)} or it's skipped.</p>` : ""}
+          <p class="mv-note">Claim 1 is tried first. If you win one, your next claim waits until every team above you in the new order has had its turn.</p>` : `<p class="empty">No claims yet.</p>`);
+      }
+      if (done.length) a += `<div class="fx-sect"><h2>Claim results</h2></div><ul class="mv-rows mv-done">${done.map(c => `<li><span><b>Add ${playerLabel(c.add)}</b>, drop ${playerLabel(c.drop)}${c.note ? `<br><small class="mvnote">${esc(c.note)}</small>` : ""}</span>${mvStatus(c.status)}</li>`).join("")}</ul>`;
+      const sorted = avail.slice().sort((x, y) => (parseFloat(y.avg) || 0) - (parseFloat(x.avg) || 0));
+      if (open) {
+        const fa = p.kind === "fa";
+        const list = sorted.map(x => mvOpt(x, x.individualLocked || (x.individualClaim && (!x.deadline || Date.parse(x.deadline) <= Date.now())) || (fa && x.onWaivers && !x.individualClaim))).join("");
+        const individual = avail.some(x => x.name === MV.add && x.individualClaim), claim = !fa || individual;
+        a += `<div class="fx-sect"><h2>${fa ? "Add a free agent" : "Add a claim"}</h2></div><form id="mvnew" class="mv-form">
+          <label><span>Add</span><select name="add" required><option value="">Choose a player</option>${list}</select></label>
+          <label><span>Drop</span><select name="drop" required><option value="">Choose who to drop</option>${roster.map(n => `<option value="${esc(n)}"${n === MV.drop ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+          ${!claim && MV.add && MV.drop ? `<p class="mv-note">This adds <b>${playerLabel(MV.add)}</b> to your roster now and puts <b>${playerLabel(MV.drop)}</b> on waivers for 24 hours. It can't be undone here.</p>` : ""}
+          <button type="submit"${!MV.add || !MV.drop || MV.busy ? " disabled" : ""}>${claim ? "Save claim" : "Add now"}</button>
+          ${MV.busy || (MV.add && MV.drop) ? "" : `<p class="mv-note">Pick ${MV.add ? "who to drop" : MV.drop ? "who to add" : "who to add and who to drop"} to ${claim ? "save this claim" : "add the player"}.</p>`}</form>`;
+      }
+      const top = open ? `<div class="fx-sect"><h2>Available players</h2><span>${p.kind === "claims" ? "On waivers" : "Free agency"}</span></div><ul class="mv-rows mv-avail">${sorted.slice(0, 5).map(x =>
+        `<li>${portrait({ player: x.name })}${who(x.name, x.role || roleOf(canonName(x.name)), { player: x.name, proTeam: x.pro }, x.pro)}${num(x.avg)}</li>`).join("")}<li class="mv-all"><a href="#players">All available players<span aria-hidden="true">›</span></a></li></ul>` : "";
+      const mine = `<div class="fx-sect"><h2>Your roster</h2><span>${roster.length} of 6</span></div>` + (roster.length ? `<ul class="mv-rows mv-roster">${roster.map(n =>
+        `<li>${portrait({ player: n })}${who(n, roleOf(canonName(n)), info(n))}${avgOf(n)}</li>`).join("")}</ul>` : `<p class="empty">Roster not found.</p>`);
+      h += `<div class="mv-body"><div class="mv-cols"><div>${p.kind === "claims" || p.kind === "fa" ? "" : `<p class="lumsg lockd">${esc(p.reason || "Moves are closed right now.")}${p.kind === "form" ? ` <a href="${esc(C.waiverFormUrl)}" target="_blank" rel="noopener">Waiver form ↗</a>` : ""}</p>`}${a}${msg}</div><div>${top}${mine}</div></div></div>`;
+    }
+    return h + feed + `</section>`;
   }
   // Only the original request may write. A lost response is never retried.
   async function submitPickup(body) {

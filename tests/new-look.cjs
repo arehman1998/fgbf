@@ -256,6 +256,44 @@ async function actions(browser, site, look) {
   assert.deepEqual(lineup.new, lineup.null, 'Lineup: same players, roles, averages and swap result in both looks');
   assert.notDeepEqual(lineup.new.swapped, lineup.new.start);
 
+  // Moves in the new look: same claims, choices, roster and latest moves as the current look; a short list of the best
+  // available players; claim buttons at least 44px; fits at every width; waiver order and latest moves on the right on PC.
+  const moves = {};
+  for (const look of [null, 'new']) {
+    s = await open(browser, site, { look, hash: '#moves' });
+    await s.page.waitForSelector('#mvnew');
+    moves[look] = await s.page.evaluate(look => ({
+      options: [...document.querySelectorAll('#mvnew select')].map(x => [...x.options].map(o => [o.textContent, o.disabled])),
+      claims: [...document.querySelectorAll('[data-mvact]')].map(b => [b.dataset.mvact, b.dataset.mvid, b.disabled]),
+      order: [...document.querySelectorAll('.wvstrip li')].map(li => [li.title, li.textContent.trim(), li.className]),
+      latest: document.querySelectorAll(look ? '.mv-tx li' : '#view .txl li').length,
+      facts: [...document.querySelectorAll('.wvfacts dd')].map(x => x.textContent)
+    }), look);
+    if (look) {
+      assert.equal(await s.page.locator('.mv-avail li:not(.mv-all)').count(), 5);
+      assert.equal(await s.page.locator('.mv-all a').getAttribute('href'), '#players');
+      assert.equal(await s.page.locator('.mv-roster li').count(), 6);
+      assert.equal(await s.page.locator('#mvnew button[type=submit]').isDisabled(), true);
+      assert.match(await s.page.locator('#mvnew .mv-note').textContent(), /to save this claim/);
+      await s.page.click('[data-mvrules]');
+      assert.equal(await s.page.locator('.wvrules').isVisible(), true);
+      for (const width of [360, 768, 1100, 1440]) {
+        await s.page.setViewportSize({ width, height: 800 });
+        assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'moves fits at ' + width);
+        assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.mv-btns button, .mv-latest .mfchip, #mvnew :is(select,button)')].filter(b => b.getBoundingClientRect().height < 43.5).map(b => b.textContent)), [], '44px targets at ' + width);
+        assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.mv-rows li')].filter(li => {
+          const box = li.getBoundingClientRect();
+          return [...li.querySelectorAll('.nm, .tag, .fx-pro, button')].some(x => x.getBoundingClientRect().right > box.right + 1);
+        }).map(li => li.textContent.trim().slice(0, 30))), [], 'nothing spills out of a row at ' + width);
+      }
+      await s.page.setViewportSize({ width: 1100, height: 800 });
+      assert.ok(await s.page.evaluate(() => document.querySelector('.mv-order').getBoundingClientRect().left >= document.querySelector('.mv-body').getBoundingClientRect().right), 'waiver order on the right on PC');
+      assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('#view .mv-new *')].filter(x => !x.matches('.initials') && x.children.length === 0 && x.textContent.trim() && x.getClientRects().length && parseFloat(getComputedStyle(x).fontSize) < 12).map(x => x.className + ':' + x.textContent.trim().slice(0, 20))), [], 'no text under 12px');
+    }
+    assert.deepEqual(s.errors, []); await s.context.close();
+  }
+  assert.deepEqual(moves.new, moves.null, 'Moves: same choices, claim buttons, waiver order and facts in both looks');
+
   const before = await actions(browser, site, null), after = await actions(browser, site, 'new');
   assert.equal(Object.keys(before).length, 7);
   assert.deepEqual(after, before, 'same requests in both looks');
