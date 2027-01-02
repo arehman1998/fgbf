@@ -294,6 +294,23 @@ async function actions(browser, site, look) {
   }
   assert.deepEqual(moves.new, moves.null, 'Moves: same choices, claim buttons, waiver order and facts in both looks');
 
+  // League in the new look: the same standings as the current look, a green win streak, nothing wider than a phone.
+  const league = {};
+  for (const look of [null, 'new']) {
+    s = await open(browser, site, { look, hash: '#league' });
+    await s.page.waitForSelector('table.stand');
+    league[look] = await s.page.$$eval('table.stand tbody tr', rows => rows.map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+    if (look) {
+      assert.equal(await s.page.locator('.stand .stk.up').first().evaluate(x => getComputedStyle(x).color), 'rgb(95, 224, 143)');
+      for (const hash of ['odds', 'activity', 'power', 'rosters', 'history', 'recap', 'hof', 'draft', 'scoring']) {
+        await s.page.goto(site.url + '#' + hash); await s.page.waitForFunction(h => document.body.dataset.view === h, hash);
+        assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), hash + ' fits at 360');
+      }
+    }
+    assert.deepEqual(s.errors, []); await s.context.close();
+  }
+  assert.deepEqual(league.new, league.null, 'League: same standings in both looks');
+
   const before = await actions(browser, site, null), after = await actions(browser, site, 'new');
   assert.equal(Object.keys(before).length, 7);
   assert.deepEqual(after, before, 'same requests in both looks');
