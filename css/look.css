@@ -16,7 +16,8 @@ html.look-new:root[data-theme]{
   --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px;
   --cut-s:6px;--cut-m:12px;--r:4px;--dur-1:120ms;--dur-2:220ms;--ease:cubic-bezier(.2,.7,.2,1)}
 
-html.look-new a{color:var(--hot-text)}
+/* :where keeps this as weak as the rule it replaces, so names that are links keep their own colour. */
+:where(html.look-new) a{color:var(--hot-text)}
 
 /* Keyboard focus: one white ring. Drawn inside, because cut corners clip anything outside. */
 html.look-new body :is(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:-2px}

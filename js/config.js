@@ -91,7 +91,7 @@ if (new URLSearchParams(location.search).get("backend") === "1") {
   document.documentElement.classList.add("look-new");
   const css = document.createElement("link");
   // Not "?v=": the open-tab update check in app.js compares those with index.html, which doesn't list this file.
-  css.rel = "stylesheet"; css.href = "css/look.css?look=2";
+  css.rel = "stylesheet"; css.href = "css/look.css?look=3";
   document.head.appendChild(css);
   const strip = document.createElement("div"), off = document.createElement("button");
   strip.id = "look-strip"; strip.textContent = "New look preview";
