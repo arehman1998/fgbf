@@ -4,10 +4,12 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { serve, fakeLeague, signedIn, NOW } = require('./lib/site.cjs');
 
-async function open(browser, site, { look, hash = '#matchup', session = true, width = 360 }) {
+async function open(browser, site, { look, hash = '#matchup', session = true, width = 360, permission }) {
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height: 800 } });
   const league = await fakeLeague(context);
   if (session) await signedIn(context);
+  // Headless Chrome reports alerts as blocked; a test can ask for the not-yet-asked state.
+  if (permission) await context.addInitScript(p => Object.defineProperty(Notification, 'permission', { get: () => p }), permission);
   const page = await context.newPage(), errors = [], files = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => files.push(r.url()));
@@ -293,6 +295,42 @@ async function actions(browser, site, look) {
     assert.deepEqual(s.errors, []); await s.context.close();
   }
   assert.deepEqual(moves.new, moves.null, 'Moves: same choices, claim buttons, waiver order and facts in both looks');
+
+  // Alerts in the new look: the same alerts, links and order as the current look; an unread count per group; the phone
+  // alerts card keeps its button; fits at every width; phone alerts on the left and trades on the right on PC.
+  const alerts = {};
+  for (const look of [null, 'new']) {
+    s = await open(browser, site, { look, hash: '#alerts', permission: 'default' });
+    await s.page.waitForFunction(() => /offers/.test(document.querySelector('#view').textContent) && document.querySelector('#push-settings button'));
+    alerts[look] = await s.page.evaluate(look => [...document.querySelectorAll(look ? '.al-rows a' : '.alist a')].map(a =>
+      [a.getAttribute('href'), a.querySelector(look ? '.al-text' : 'span:not(.rdot):not(.go)').innerHTML]), look);
+    assert.ok(alerts[look].length >= 3);
+    const button = await s.page.locator('#push-settings button').textContent();
+    assert.equal(button, look ? 'Set up phone alerts' : 'Set up notifications');
+    if (look) {
+      assert.equal(await s.page.locator('[data-push-status]').textContent(), 'Off on this device');
+      assert.equal(await s.page.locator('#ptitle').textContent(), 'Alerts');
+      assert.match(await s.page.locator('.al-push .ownerbar.who').textContent(), /Signed in as/);
+      assert.equal(await s.page.locator('.al-trade .fx-sect h2').textContent(), 'Trades');
+      assert.match(await s.page.locator('.al-trade .fx-sect span').textContent(), /^\d+ unread$/, 'marks stay while the screen is open');
+      for (const width of [360, 768, 1100, 1440]) {
+        await s.page.setViewportSize({ width, height: 800 });
+        assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'alerts fits at ' + width);
+        assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.al-rows a, #push-settings button')].filter(b => b.getBoundingClientRect().height < 43.5).map(b => b.textContent)), [], '44px targets at ' + width);
+      }
+      await s.page.setViewportSize({ width: 1100, height: 800 });
+      assert.ok(await s.page.evaluate(() => document.querySelector('.al-main').getBoundingClientRect().left >= document.querySelector('.al-push').getBoundingClientRect().right), 'two columns on PC');
+      assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('#view .al-new *')].filter(x => !x.matches('.initials') && x.children.length === 0 && x.textContent.trim() && x.getClientRects().length && parseFloat(getComputedStyle(x).fontSize) < 12).map(x => x.className + ':' + x.textContent.trim().slice(0, 20))), [], 'no text under 12px');
+    }
+    assert.deepEqual(s.errors, []); await s.context.close();
+  }
+  assert.deepEqual(alerts.new, alerts.null, 'Alerts: same alerts, links and order in both looks');
+  // Blocked alerts: the new look says which setting to change and shows no button that would do nothing.
+  s = await open(browser, site, { look: 'new', hash: '#alerts', permission: 'denied' });
+  await s.page.waitForSelector('[data-push-note]:not(:empty)');
+  assert.match(await s.page.locator('[data-push-note]').textContent(), /blocked/);
+  assert.equal(await s.page.locator('#push-settings button').count(), 0);
+  await s.context.close();
 
   const before = await actions(browser, site, null), after = await actions(browser, site, 'new');
   assert.equal(Object.keys(before).length, 7);

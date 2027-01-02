@@ -9,24 +9,27 @@
   const ios = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
   const standalone = () => !!navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   const permission = () => typeof Notification==='undefined'?'unsupported':Notification.permission;
+  // The new look preview (?look=new) words this card as the mockup does.
+  const newLook = () => !!document.documentElement?.classList.contains('look-new');
   function render() {
     const el=mounted;
     if (!el || !el.isConnected) return;
-    const o=currentOwner(), prior=local(), denied=permission()==='denied';
+    const o=currentOwner(), prior=local(), denied=permission()==='denied', fresh=newLook();
     const active=sdk ? sdk.User.PushSubscription.optedIn && prior && sdk.User.PushSubscription.id===prior.id : prior && permission()==='granted';
-    el.innerHTML='<div class="mhead"><h3>Push notifications</h3><span data-push-status class="sub"></span></div>'+
+    el.innerHTML='<div class="mhead"><h3>'+(fresh?'Phone alerts':'Push notifications')+'</h3><span data-push-status class="sub"></span></div>'+
       '<p class="fine">New chat messages, plus game day (once a day, as your starters first play), lineup, trade, waiver, roster and weekly-result alerts. No map-by-map pings. OneSignal delivers notifications to this device; sensitive league details stay inside FGBF.</p>'+
       '<p class="fine" data-push-note></p><div data-push-actions class="push-actions"></div><p role="status" class="fine" data-push-message></p>';
     const status=el.querySelector('[data-push-status]'), note=el.querySelector('[data-push-note]'), actions=el.querySelector('[data-push-actions]');
-    status.textContent=loading?'Working…':active?'On':denied?'Blocked by browser':'Off';
+    status.textContent=loading?'Working…':active?(fresh?'On for this device':'On'):denied?'Blocked by browser':fresh?'Off on this device':'Off';
     el.querySelector('[data-push-message]').textContent=message;
-    function button(label, fn) {const b=document.createElement('button');b.type='button';b.className='btn push-button';b.textContent=label;b.disabled=loading;b.addEventListener('click',fn);actions.append(b);}
+    function button(label, fn) {const b=document.createElement('button');b.type='button';b.className='btn push-button';b.textContent=label;b.disabled=loading;if(fn===enable||(fn===prepare&&!active))b.dataset.primary='';b.addEventListener('click',fn);actions.append(b);}
     if(ios()&&!standalone()) {note.textContent='On iPhone or iPad (iOS 16.4+), add FGBF to your Home Screen from Safari, then open the installed app and enable notifications there.';return;}
     if(denied) {note.textContent='Notifications are blocked. Use your browser or device notification settings to allow FGBF again.';}
     else if(active) {note.textContent='Alerts are on for '+String(prior.team).toUpperCase()+' on this device and stay on when you close the app. You do not need to turn them on again.';}
     else if(!o) {note.textContent='Sign in with your league PIN first to connect this device to your team.';const a=document.createElement('a');a.href='#signin';a.textContent='Sign in';actions.append(a);}
     else {note.textContent=testOnly?'Commissioner test mode (AR only).':'Enabling links this device to '+o.team.toUpperCase()+'. You can turn alerts off any time.';}
-    if(!sdk && (o||prior)) button(active?'Turn off or change':'Set up notifications',prepare);
+    // New look: a browser that has blocked alerts gets the setting to change, not a set-up button that can do nothing.
+    if(!sdk && (o||prior) && !(fresh && denied && !prior)) button(active?'Turn off or change':fresh?'Set up phone alerts':'Set up notifications',prepare);
     if(sdk && o && !denied && (!active || prior.team!==o.team)) button('Enable notifications',enable);
     if(sdk && (prior||sdk.User.PushSubscription.optedIn)) button('Turn off notifications',disable);
   }
