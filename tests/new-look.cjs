@@ -332,6 +332,23 @@ async function actions(browser, site, look) {
   assert.match(await s.page.locator('[data-push-note]').textContent(), /blocked/);
   assert.equal(await s.page.locator('#push-settings button').count(), 0);
   await s.context.close();
+  // League in the new look: the same standings as the current look, a green win streak, nothing wider than a phone.
+  const league = {};
+  for (const look of [null, 'new']) {
+    s = await open(browser, site, { look, hash: '#league' });
+    await s.page.waitForSelector('table.stand');
+    league[look] = await s.page.$$eval('table.stand tbody tr', rows => rows.map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+    if (look) {
+      assert.equal(await s.page.locator('.stand .stk.up').first().evaluate(x => getComputedStyle(x).color), 'rgb(95, 224, 143)');
+      for (const hash of ['odds', 'activity', 'power', 'rosters', 'history', 'recap', 'hof', 'draft', 'scoring']) {
+        await s.page.goto(site.url + '#' + hash); await s.page.waitForFunction(h => document.body.dataset.view === h, hash);
+        assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), hash + ' fits at 360');
+      }
+    }
+    assert.deepEqual(s.errors, []); await s.context.close();
+  }
+  assert.deepEqual(league.new, league.null, 'League: same standings in both looks');
+
   // Trades in the new look: same offers, votes, choices and recent trades as the current look; the trade under review
   // shows once; rules open on request; the same pair rules for sending; fits at every width; two columns on PC.
   const trades = {};
